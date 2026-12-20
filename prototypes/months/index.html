@@ -305,8 +305,9 @@ function toggleLockA(k) {
 }
 
 // ---------- Variant B: one Month at a time with ‹ ›, auto-open, soft "invoiced" mark ----------
-function renderB() {
+function renderB(withList) {
   const k = ui.k || curKey(), M = state.months[k], t = totals(k);
+  if (withList && ui.list) return renderListD(k);
   let body;
   if (!M) {
     const r = inheritedRate(k);
@@ -320,11 +321,23 @@ function renderB() {
       ${M.rate == null ? `<div class="warn">Zadej hodinovou sazbu, jinak nejde spočítat částka. <button class="chip" onclick="setRate('${k}')">Zadat</button></div>` : ''}
       ${entriesByDay(t.es, false, 'delB')}`;
   }
-  return `<header class="bar center"><button onclick="go({k:'${addMonths(k, -1)}'})">‹</button><h1>${cap(mName(k))}</h1>
+  return `<header class="bar center"><button onclick="go({k:'${addMonths(k, -1)}'})">‹</button><h1 ${withList ? `style="cursor:pointer" onclick="go({list:true})"` : ''}>${cap(mName(k))}${withList ? ' ▾' : ''}</h1>
       <button onclick="go({k:'${addMonths(k, 1)}'})">›</button></header>
     ${k !== curKey() ? `<div style="text-align:center;padding:4px"><button class="chip" onclick="go({k:null})">Zpět na aktuální měsíc</button></div>` : ''}
     <div class="scroll">${body}</div>
     <div class="fabs"><button class="fab" onclick="openSheetB('${k}')">+</button></div>`;
+}
+// ---------- Variant D: B, plus tapping the Month title opens the Month list from A ----------
+function renderListD(k) {
+  const ks = sortedKeys();
+  if (!ks.includes(curKey())) ks.unshift(curKey());
+  return `<header class="bar"><button onclick="go({list:false})">‹</button><h1>Měsíce</h1></header>
+    <div class="scroll">${ks.map(x => {
+      const t = totals(x), M = state.months[x];
+      return `<button class="row" style="${x === k ? 'background:#f4f2ff' : ''}" onclick="go({k:'${x}',list:false})">
+        <div><b>${cap(mName(x))}</b> ${M?.invoiced ? '✓' : ''}<div class="sub">${M ? fmtRate(M.rate) : 'zatím neotevřen'}</div></div>
+        <div class="r"><b>${fmtDur(t.min)}</b><div class="sub">${M ? fmtMoney(t.amount) : ''}</div></div></button>`;
+    }).join('')}</div>`;
 }
 function openSheetB(k) {
   ui.sheet = `<div><form class="f" id="fb" onsubmit="event.preventDefault();saveB()"><b>Nový záznam</b>${entryFields(defaultDay(k))}
@@ -417,6 +430,13 @@ const VARIANTS = {
     '<b>Entry in unopened Month:</b> just works; Month opens with previous rate.',
     '<b>First Month:</b> opens with no rate; Amount shows "—" and a banner asks for the rate.',
     '<b>Lock:</b> none; soft "Vyfakturováno" mark, edits only warn.',
+  ] },
+  D: { name: 'B + seznam z A', render: () => renderB(true), notes: [
+    '<b>Layout:</b> B (one Month, ‹ ›). Tap the Month title → list of Months as in A → tap a row to jump.',
+    '<b>Opening:</b> automatic, by the first Entry (as B).',
+    '<b>Entry in unopened Month:</b> just works (as B).',
+    '<b>First Month:</b> no rate, Amount "—", banner asks for it (as B).',
+    '<b>Lock:</b> soft "Vyfakturováno" mark (as B), shown as ✓ in the list.',
   ] },
   C: { name: 'Rok + kontinuální feed', render: renderC, notes: [
     '<b>Layout:</b> 12-month strip for the year (hours per Month) + one scrolling feed with sticky Month headers; quick-add bar always at the bottom.',
