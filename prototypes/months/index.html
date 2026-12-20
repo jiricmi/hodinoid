@@ -1,0 +1,445 @@
+<!doctype html>
+<!--
+  PROTOTYPE, throwaway. Wayfinder ticket: "How do Months and their Hourly Rate look and behave?"
+  Three structurally different variants of the Month UI, switchable via ?variant=A|B|C
+  (bottom bar or arrow keys). Each variant also embodies a different answer to the
+  behaviour questions (opening a Month, Entry in an unopened Month, first Month, locking).
+  State is in memory only; reload resets it. Entry logging is deliberately crude:
+  that is a separate ticket.
+-->
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PROTOTYPE: Months and Hourly Rate</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.35 system-ui, sans-serif; background: #e9e7e2; color: #1d1d1f; }
+  #proto-banner { background: #b00020; color: #fff; text-align: center; padding: 4px; font-size: 12px; }
+  main { display: flex; gap: 28px; padding: 20px; justify-content: center; align-items: flex-start; }
+  #phone { width: 360px; height: 740px; background: #fff; border-radius: 28px; border: 10px solid #111;
+           position: relative; overflow: hidden; display: flex; flex-direction: column; flex-shrink: 0; }
+  #screen { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  aside { width: 420px; font-size: 13px; }
+  aside h3 { margin: 14px 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: #555; }
+  aside pre { background: #fff; padding: 8px; border-radius: 6px; max-height: 260px; overflow: auto; font-size: 11px; }
+  aside ul { margin: 0; padding-left: 18px; }
+  aside li { margin-bottom: 4px; }
+  #log li { font-family: monospace; font-size: 11px; }
+  .scen button { margin: 0 6px 6px 0; }
+
+  /* app chrome */
+  .bar { display: flex; align-items: center; gap: 8px; padding: 14px 16px; border-bottom: 1px solid #eee; }
+  .bar h1 { font-size: 20px; margin: 0; flex: 1; }
+  .bar.center h1 { text-align: center; }
+  .bar button { background: none; border: 0; font-size: 22px; padding: 0 8px; cursor: pointer; }
+  .scroll { flex: 1; overflow: auto; min-height: 0; }
+  .sub { color: #777; font-size: 12px; }
+  .row { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 12px 16px;
+         background: none; border: 0; border-bottom: 1px solid #f0f0f0; text-align: left; font: inherit; cursor: pointer; }
+  .row .r { text-align: right; }
+  .entry { display: flex; justify-content: space-between; padding: 8px 16px; border-bottom: 1px solid #f5f5f5; }
+  .entry .x { background: none; border: 0; color: #b00020; cursor: pointer; }
+  .entry .x:disabled { color: #ccc; cursor: default; }
+  .dayhead { padding: 8px 16px 2px; font-size: 12px; color: #777; font-weight: 600; }
+  .empty { padding: 40px 24px; text-align: center; color: #777; }
+  .card { margin: 12px 16px; padding: 14px; border-radius: 14px; background: #f4f2ff; }
+  .card .kv { display: flex; justify-content: space-between; padding: 4px 0; }
+  .big { font-size: 40px; font-weight: 700; text-align: center; margin-top: 18px; }
+  .big + .sub { text-align: center; font-size: 18px; color: #333; }
+  .warn { margin: 10px 16px; padding: 10px; border-radius: 10px; background: #fff4d6; font-size: 13px; }
+  .err { margin: 8px 0; padding: 8px; border-radius: 8px; background: #fde4e7; color: #8a0018; font-size: 13px; }
+  .btn { padding: 10px 14px; border-radius: 10px; border: 0; background: #5b3df5; color: #fff; font: inherit; cursor: pointer; }
+  .btn.ghost { background: #ecebf5; color: #333; }
+  .btn:disabled { opacity: .4; cursor: default; }
+  .chip { display: inline-block; padding: 3px 10px; border-radius: 999px; background: #ecebf5; border: 0; font: inherit; font-size: 12px; cursor: pointer; }
+  .chip.on { background: #d7f5dd; }
+  .fabs { position: absolute; right: 16px; bottom: 16px; display: flex; gap: 8px; }
+  .fab { width: 56px; height: 56px; border-radius: 18px; border: 0; background: #5b3df5; color: #fff; font-size: 28px; cursor: pointer; box-shadow: 0 3px 8px #0003; }
+  form.f { padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  form.f label { font-size: 12px; color: #555; display: flex; flex-direction: column; gap: 3px; }
+  form.f input, form.f select { font: inherit; padding: 8px; border: 1px solid #ccc; border-radius: 8px; }
+  #sheet { position: absolute; inset: 0; background: #0005; display: none; align-items: flex-end; }
+  #sheet.open { display: flex; }
+  #sheet > div { background: #fff; width: 100%; border-radius: 18px 18px 0 0; }
+  #toast { position: absolute; left: 16px; right: 16px; bottom: 84px; background: #222; color: #fff; padding: 10px 12px;
+           border-radius: 10px; font-size: 13px; display: none; }
+  /* variant C */
+  .yearbar { display: flex; align-items: center; padding: 6px 8px 0; font-size: 13px; }
+  .yearbar button { background: none; border: 0; cursor: pointer; font-size: 16px; }
+  .strip { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; padding: 6px 8px 10px; border-bottom: 1px solid #eee; }
+  .strip button { border: 0; border-radius: 8px; padding: 4px 0; font: inherit; font-size: 11px; background: #f3f3f3; color: #aaa; cursor: pointer; }
+  .strip button.open { background: #ecebf5; color: #222; }
+  .strip button.locked { background: #dde9dd; color: #222; }
+  .strip button.cur { outline: 2px solid #5b3df5; }
+  .sect { position: sticky; top: 0; background: #faf9ff; padding: 10px 16px; border-bottom: 1px solid #eee; z-index: 1; }
+  .sect .t { display: flex; justify-content: space-between; align-items: center; }
+  .quick { display: flex; gap: 4px; padding: 8px; border-top: 1px solid #eee; background: #fafafa; }
+  .quick input { font: inherit; font-size: 13px; padding: 6px; border: 1px solid #ccc; border-radius: 6px; min-width: 0; }
+  .locked-entries { opacity: .6; }
+
+  #switcher { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: #111; color: #fff;
+              border-radius: 999px; padding: 6px 10px; display: flex; gap: 10px; align-items: center; box-shadow: 0 4px 14px #0005; z-index: 99; }
+  #switcher button { background: #333; color: #fff; border: 0; border-radius: 999px; width: 30px; height: 30px; cursor: pointer; }
+</style>
+</head>
+<body>
+<div id="proto-banner">PROTOTYPE (throwaway). Nothing persists; reload resets. Switch variants with the bottom bar or ← →.</div>
+<main>
+  <div id="phone">
+    <div id="screen"></div>
+    <div id="sheet"></div>
+    <div id="toast"></div>
+  </div>
+  <aside>
+    <h3>Scenario</h3>
+    <div class="scen">
+      <button onclick="seed()">3 months of data</button>
+      <button onclick="firstRun()">First run (empty)</button>
+    </div>
+    <h3>What this variant decides</h3>
+    <ul id="notes"></ul>
+    <h3>Event log</h3>
+    <ul id="log"></ul>
+    <h3>State</h3>
+    <pre id="state"></pre>
+  </aside>
+</main>
+<div id="switcher">
+  <button onclick="cycle(-1)">‹</button>
+  <span id="vlabel"></span>
+  <button onclick="cycle(1)">›</button>
+</div>
+
+<script>
+// ---------- domain helpers ----------
+const MONTHS = ['leden','únor','březen','duben','květen','červen','červenec','srpen','září','říjen','listopad','prosinec'];
+const MONTHS_SHORT = ['led','úno','bře','dub','kvě','čvn','čvc','srp','zář','říj','lis','pro'];
+const pad = n => String(n).padStart(2, '0');
+const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const today = () => iso(new Date());
+const curKey = () => today().slice(0, 7);
+const mKey = day => day.slice(0, 7);
+const mName = k => MONTHS[+k.slice(5) - 1] + ' ' + k.slice(0, 4);
+const cap = s => s[0].toUpperCase() + s.slice(1);
+const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function addMonths(k, n) {
+  let y = +k.slice(0, 4), m = +k.slice(5) + n;
+  while (m > 12) { m -= 12; y++; }
+  while (m < 1) { m += 12; y--; }
+  return `${y}-${pad(m)}`;
+}
+const fmtDur = min => `${Math.floor(min / 60)}:${pad(min % 60)}`;
+function parseDur(s) {
+  s = s.trim(); let m;
+  if ((m = s.match(/^(\d+):(\d{1,2})$/))) return +m[1] * 60 + +m[2];
+  if ((m = s.match(/^(\d+)(?:[.,](\d+))?$/))) return Math.round(parseFloat(`${m[1]}.${m[2] || 0}`) * 60);
+  return null;
+}
+const fmtMoney = x => x == null ? '—' : x.toLocaleString('cs-CZ', { maximumFractionDigits: 2 }) + ' Kč';
+const fmtRate = r => r == null ? 'nezadána' : `${r.toLocaleString('cs-CZ')} Kč/h`;
+const fmtDay = d => { const [y, m, dd] = d.split('-'); return `${+dd}. ${+m}.`; };
+
+// ---------- state ----------
+let state, ui = {}, logLines = [];
+function log(s) { logLines.unshift(s); logLines = logLines.slice(0, 10); }
+
+function seed() {
+  const c = curKey(), p1 = addMonths(c, -1), p2 = addMonths(c, -2);
+  state = {
+    initialRate: null,
+    months: {
+      [p2]: { rate: 500, locked: true },
+      [p1]: { rate: 550, locked: false, invoiced: true },
+      [c]: { rate: 550, locked: false },
+    },
+    entries: [], nextId: 1,
+  };
+  const add = (k, d, desc, min) => state.entries.push({ id: state.nextId++, day: `${k}-${pad(d)}`, description: desc, minutes: min });
+  add(p2, 3, 'server backend', 240); add(p2, 3, 'code review', 45); add(p2, 10, 'factory visit', 480); add(p2, 21, 'server backend', 300);
+  add(p1, 4, 'server backend', 190); add(p1, 12, 'meeting', 60); add(p1, 12, 'server backend', 200); add(p1, 25, 'factory visit', 420);
+  add(c, 2, 'server backend', 150); add(c, 9, 'code review', 80); add(c, 15, 'server backend', 330);
+  ui = {}; logLines = []; log('seeded 3 months'); render();
+}
+function firstRun() {
+  state = { initialRate: null, months: {}, entries: [], nextId: 1 };
+  ui = {}; logLines = []; log('first run: empty'); render();
+}
+
+function totals(k) {
+  const es = state.entries.filter(e => mKey(e.day) === k).sort((a, b) => b.day.localeCompare(a.day) || b.id - a.id);
+  const min = es.reduce((a, e) => a + e.minutes, 0);
+  const rate = state.months[k]?.rate;
+  return { es, min, amount: rate == null ? null : Math.round(min / 60 * rate * 100) / 100 };
+}
+// A new Month starts with the rate of the closest earlier opened Month.
+// Open question surfaced by the prototype: back-filling a Month before every opened one.
+function inheritedRate(k) {
+  const ks = Object.keys(state.months).filter(x => x < k).sort();
+  return ks.length ? state.months[ks.at(-1)].rate : state.initialRate;
+}
+function openMonth(k, rate) {
+  state.months[k] = { rate: rate === undefined ? inheritedRate(k) : rate, locked: false };
+  log(`opened ${k}, rate ${state.months[k].rate}`);
+}
+function addEntry(day, description, minutes) {
+  state.entries.push({ id: state.nextId++, day, description, minutes });
+  log(`entry ${day} ${fmtDur(minutes)} "${description}"`);
+}
+function delEntry(id) { state.entries = state.entries.filter(e => e.id !== id); log(`deleted entry ${id}`); }
+function setRate(k) {
+  const v = prompt(`Hodinová sazba pro ${mName(k)} (Kč/h)`, state.months[k].rate ?? '');
+  if (v == null || v.trim() === '' || isNaN(+v)) return;
+  state.months[k].rate = +v; log(`rate ${k} = ${v}`); render();
+}
+const sortedKeys = () => Object.keys(state.months).sort().reverse();
+
+function entriesByDay(es, locked, onDel) {
+  if (!es.length) return '<div class="empty">Žádné záznamy.</div>';
+  let out = '', lastDay = null;
+  for (const e of es) {
+    if (e.day !== lastDay) { out += `<div class="dayhead">${fmtDay(e.day)}</div>`; lastDay = e.day; }
+    out += `<div class="entry"><span>${esc(e.description)}</span><span>${fmtDur(e.minutes)}
+      <button class="x" ${locked ? 'disabled' : ''} onclick="${onDel}(${e.id})">✕</button></span></div>`;
+  }
+  return out;
+}
+function toast(s) {
+  const t = document.getElementById('toast'); t.textContent = s; t.style.display = 'block';
+  clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = 'none', 3000);
+}
+function go(patch) { ui = { ...ui, ...patch }; render(); }
+function closeSheet() { ui.sheet = null; render(); }
+function readForm(id) {
+  const f = document.getElementById(id);
+  return { day: f.day.value, description: f.desc.value.trim(), minutes: parseDur(f.dur.value) };
+}
+function entryFields(day) {
+  return `<label>Den<input name="day" type="date" value="${day}"></label>
+    <label>Popis<input name="desc" placeholder="server backend"></label>
+    <label>Doba (1:20 nebo 1,5)<input name="dur" placeholder="1:30"></label>`;
+}
+function defaultDay(k) { return k === curKey() ? today() : `${k}-01`; }
+
+// ---------- Variant A: Month list, explicit opening, lock once invoiced ----------
+function renderA() {
+  const s = ui.screen || 'list';
+  if (s === 'list') {
+    const ks = sortedKeys();
+    return `<header class="bar"><h1>Měsíce</h1></header>
+      <div class="scroll">${ks.map(k => {
+        const t = totals(k), M = state.months[k];
+        return `<button class="row" onclick="go({screen:'month',k:'${k}'})">
+          <div><b>${cap(mName(k))}</b> ${M.locked ? '🔒' : ''}<div class="sub">${fmtRate(M.rate)}</div></div>
+          <div class="r"><b>${fmtDur(t.min)}</b><div class="sub">${fmtMoney(t.amount)}</div></div></button>`;
+      }).join('') || '<div class="empty">Zatím žádný otevřený měsíc.<br><br><button class="btn" onclick="go({screen:\'open\'})">Otevřít první měsíc</button></div>'}</div>
+      <div class="fabs"><button class="btn ghost" onclick="go({screen:'open',back:'list'})">+ Měsíc</button>
+        <button class="fab" onclick="go({screen:'add',back:'list',err:null})">+</button></div>`;
+  }
+  if (s === 'open') {
+    const options = [];
+    for (let i = -12; i <= 1; i++) { const k = addMonths(curKey(), i); if (!state.months[k]) options.push(k); }
+    const sel = ui.openK && !state.months[ui.openK] ? ui.openK : (options.includes(curKey()) ? curKey() : options.at(-1));
+    const r = inheritedRate(sel);
+    return `<header class="bar"><button onclick="go({screen:ui.back||'list',pending:null})">‹</button><h1>Otevřít měsíc</h1></header>
+      <form class="f" id="fo" onsubmit="event.preventDefault();doOpenA()">
+        <label>Měsíc<select name="k" onchange="go({openK:this.value})">${options.map(k => `<option value="${k}" ${k === sel ? 'selected' : ''}>${cap(mName(k))}</option>`).join('')}</select></label>
+        <label>Hodinová sazba (Kč/h)<input name="rate" type="number" required value="${r ?? ''}" placeholder="např. 500"></label>
+        <div class="sub">${r == null ? 'První měsíc: sazbu je nutné zadat.' : 'Předvyplněno z předchozího měsíce. Změna platí jen pro tento měsíc.'}</div>
+        ${ui.pending ? `<div class="warn">Po otevření se uloží záznam ${fmtDay(ui.pending.day)} ${fmtDur(ui.pending.minutes)} „${esc(ui.pending.description)}“.</div>` : ''}
+        <button class="btn">Otevřít</button></form>`;
+  }
+  if (s === 'month') {
+    const k = ui.k, M = state.months[k], t = totals(k);
+    return `<header class="bar"><button onclick="go({screen:'list'})">‹</button><h1>${cap(mName(k))} ${M.locked ? '🔒' : ''}</h1></header>
+      <div class="scroll">
+        <div class="card">
+          <div class="kv"><span>Doba</span><b>${fmtDur(t.min)}</b></div>
+          <div class="kv"><span>Hodinová sazba</span><span>${fmtRate(M.rate)} ${M.locked ? '' : `<button class="chip" onclick="setRate('${k}')">Změnit</button>`}</span></div>
+          <div class="kv"><span>Částka k fakturaci</span><b>${fmtMoney(t.amount)}</b></div>
+        </div>
+        <div style="padding:0 16px 8px"><button class="btn ghost" onclick="toggleLockA('${k}')">${M.locked ? 'Odemknout' : 'Uzavřít (vyfakturováno)'}</button>
+          <button class="btn ghost" onclick="toast('Výkaz PDF: jiný ticket')">Výkaz PDF</button></div>
+        <div class="${M.locked ? 'locked-entries' : ''}">${entriesByDay(t.es, M.locked, 'delA')}</div>
+      </div>
+      ${M.locked ? '' : `<div class="fabs"><button class="fab" onclick="go({screen:'add',back:'month',err:null,addDay:'${defaultDay(k)}'})">+</button></div>`}`;
+  }
+  if (s === 'add') {
+    const e = ui.err;
+    return `<header class="bar"><button onclick="go({screen:ui.back})">‹</button><h1>Nový záznam</h1></header>
+      <form class="f" id="fa" onsubmit="event.preventDefault();saveA()">${entryFields(ui.addDay || today())}
+        ${e ? `<div class="err">${e.msg}${e.k && !state.months[e.k] ? `<br><br><button type="button" class="btn" onclick="go({screen:'open',openK:'${e.k}',pending:ui.pendingTry})">Otevřít ${mName(e.k)} a uložit</button>` : ''}</div>` : ''}
+        <button class="btn">Uložit</button></form>`;
+  }
+}
+function doOpenA() {
+  const f = document.getElementById('fo'); const k = f.k.value;
+  openMonth(k, +f.rate.value);
+  if (ui.pending) { addEntry(ui.pending.day, ui.pending.description, ui.pending.minutes); }
+  go({ screen: 'month', k, pending: null, openK: null, err: null });
+}
+function saveA() {
+  const v = readForm('fa');
+  if (!v.description || v.minutes == null) return go({ err: { msg: 'Vyplň popis a dobu.' }, addDay: v.day });
+  const k = mKey(v.day), M = state.months[k];
+  if (!M) return go({ err: { msg: `${cap(mName(k))} není otevřen. Záznam nejde uložit do neotevřeného měsíce.`, k }, pendingTry: v, addDay: v.day });
+  if (M.locked) return go({ err: { msg: `${cap(mName(k))} je uzavřen (vyfakturováno). Nejdřív ho odemkni.` }, addDay: v.day });
+  addEntry(v.day, v.description, v.minutes);
+  go({ screen: 'month', k, err: null, addDay: null });
+}
+function delA(id) { delEntry(id); render(); }
+function toggleLockA(k) {
+  const M = state.months[k];
+  if (M.locked && !confirm(`Odemknout ${mName(k)}? Je už vyfakturovaný.`)) return;
+  M.locked = !M.locked; log(`${k} ${M.locked ? 'locked' : 'unlocked'}`); render();
+}
+
+// ---------- Variant B: one Month at a time with ‹ ›, auto-open, soft "invoiced" mark ----------
+function renderB() {
+  const k = ui.k || curKey(), M = state.months[k], t = totals(k);
+  let body;
+  if (!M) {
+    const r = inheritedRate(k);
+    body = `<div class="empty">Zatím žádné záznamy.<br><br><span class="sub">Měsíc se otevře sám prvním záznamem<br>se sazbou ${fmtRate(r)}${r == null ? '' : ' (z předchozího měsíce)'}.</span></div>`;
+  } else {
+    body = `<div class="big">${fmtDur(t.min)}</div><div class="sub">${fmtMoney(t.amount)}</div>
+      <div style="text-align:center;margin:10px 0 4px">
+        <button class="chip" onclick="setRate('${k}')">${fmtRate(M.rate)} ✎</button>
+        <button class="chip ${M.invoiced ? 'on' : ''}" onclick="toggleInvB('${k}')">${M.invoiced ? '✓ Vyfakturováno' : 'Označit jako vyfakturované'}</button>
+      </div>
+      ${M.rate == null ? `<div class="warn">Zadej hodinovou sazbu, jinak nejde spočítat částka. <button class="chip" onclick="setRate('${k}')">Zadat</button></div>` : ''}
+      ${entriesByDay(t.es, false, 'delB')}`;
+  }
+  return `<header class="bar center"><button onclick="go({k:'${addMonths(k, -1)}'})">‹</button><h1>${cap(mName(k))}</h1>
+      <button onclick="go({k:'${addMonths(k, 1)}'})">›</button></header>
+    ${k !== curKey() ? `<div style="text-align:center;padding:4px"><button class="chip" onclick="go({k:null})">Zpět na aktuální měsíc</button></div>` : ''}
+    <div class="scroll">${body}</div>
+    <div class="fabs"><button class="fab" onclick="openSheetB('${k}')">+</button></div>`;
+}
+function openSheetB(k) {
+  ui.sheet = `<div><form class="f" id="fb" onsubmit="event.preventDefault();saveB()"><b>Nový záznam</b>${entryFields(defaultDay(k))}
+    <div style="display:flex;gap:8px"><button type="button" class="btn ghost" onclick="closeSheet()">Zrušit</button><button class="btn">Uložit</button></div></form></div>`;
+  render();
+}
+function saveB() {
+  const v = readForm('fb');
+  if (!v.description || v.minutes == null) return alert('Vyplň popis a dobu.');
+  const k = mKey(v.day);
+  if (state.months[k]?.invoiced && !confirm(`${cap(mName(k))} je označen jako vyfakturovaný. Přesto přidat?`)) return;
+  if (!state.months[k]) { openMonth(k); toast(`Otevřen ${mName(k)} se sazbou ${fmtRate(state.months[k].rate)}`); }
+  addEntry(v.day, v.description, v.minutes);
+  ui.sheet = null; go({ k });
+}
+function delB(id) {
+  const e = state.entries.find(x => x.id === id), M = state.months[mKey(e.day)];
+  if (M.invoiced && !confirm('Měsíc je vyfakturovaný. Přesto smazat?')) return;
+  delEntry(id); render();
+}
+function toggleInvB(k) { const M = state.months[k]; M.invoiced = !M.invoiced; log(`${k} invoiced=${M.invoiced}`); render(); }
+
+// ---------- Variant C: year strip + continuous feed, onboarding asks the rate, hard lock ----------
+function renderC() {
+  if (!Object.keys(state.months).length && state.initialRate == null) {
+    return `<div class="scroll"><form class="f" id="fc0" style="margin-top:80px" onsubmit="event.preventDefault();onboardC()">
+      <h1 style="margin:0">Vítej v Hodinoidu</h1>
+      <div class="sub">Než začneš, kolik účtuješ za hodinu? Každý měsíc ji převezme z předchozího a jde změnit.</div>
+      <label>Hodinová sazba (Kč/h)<input name="rate" type="number" required placeholder="např. 500"></label>
+      <button class="btn">Pokračovat</button></form></div>`;
+  }
+  const year = ui.year || +curKey().slice(0, 4);
+  const strip = MONTHS_SHORT.map((n, i) => {
+    const k = `${year}-${pad(i + 1)}`, M = state.months[k];
+    const cls = [M ? (M.locked ? 'locked' : 'open') : '', k === curKey() ? 'cur' : ''].join(' ');
+    return `<button class="${cls}" onclick="jumpC('${k}')">${n}<br>${M ? fmtDur(totals(k).min).split(':')[0] + ' h' : '·'}</button>`;
+  }).join('');
+  const feed = sortedKeys().map(k => {
+    const M = state.months[k], t = totals(k);
+    return `<div id="sect-${k}"><div class="sect"><div class="t"><b>${cap(mName(k))}</b>
+        <button class="chip ${M.locked ? 'on' : ''}" onclick="toggleLockC('${k}')">${M.locked ? '🔒 Uzavřeno' : 'Uzavřít'}</button></div>
+      <div class="t sub" style="margin-top:4px"><span>${fmtDur(t.min)} · ${fmtMoney(t.amount)}</span>
+        ${M.locked ? `<span>${fmtRate(M.rate)}</span>` : `<button class="chip" onclick="setRate('${k}')">${fmtRate(M.rate)} ✎</button>`}</div></div>
+      <div class="${M.locked ? 'locked-entries' : ''}">${entriesByDay(t.es, M.locked, 'delC')}</div></div>`;
+  }).join('') || '<div class="empty">Zatím žádné záznamy. Přidej první dole.</div>';
+  return `<header class="bar"><h1>Hodinoid</h1></header>
+    <div class="yearbar"><button onclick="go({year:${year - 1}})">‹</button><b>${year}</b><button onclick="go({year:${year + 1}})">›</button></div>
+    <div class="strip">${strip}</div>
+    <div class="scroll" id="feedC">${feed}</div>
+    <form class="quick" id="fq" onsubmit="event.preventDefault();saveC()">
+      <input name="day" type="date" value="${today()}" style="width:120px">
+      <input name="desc" placeholder="popis" style="flex:1">
+      <input name="dur" placeholder="1:30" style="width:52px">
+      <button class="btn" style="padding:6px 10px">+</button></form>`;
+}
+function onboardC() {
+  state.initialRate = +document.getElementById('fc0').rate.value; log(`initial rate ${state.initialRate}`); render();
+}
+function jumpC(k) {
+  const el = document.getElementById('sect-' + k);
+  if (el) el.scrollIntoView({ block: 'start' }); else toast(`${cap(mName(k))}: zatím žádné záznamy`);
+}
+function saveC() {
+  const f = document.getElementById('fq'); const v = readForm('fq');
+  if (!v.description || v.minutes == null) return toast('Vyplň popis a dobu.');
+  const k = mKey(v.day);
+  if (state.months[k]?.locked) return toast(`${cap(mName(k))} je uzavřen. Odemkni ho v hlavičce měsíce.`);
+  if (!state.months[k]) { openMonth(k); toast(`Otevřen ${mName(k)} se sazbou ${fmtRate(state.months[k].rate)}`); }
+  addEntry(v.day, v.description, v.minutes); render();
+}
+function delC(id) { delEntry(id); render(); }
+function toggleLockC(k) {
+  const M = state.months[k];
+  if (!confirm(M.locked ? `Odemknout ${mName(k)}? Výkaz už mohl odejít.` : `Uzavřít ${mName(k)}? Záznamy a sazba pak nepůjdou měnit.`)) return;
+  M.locked = !M.locked; log(`${k} ${M.locked ? 'locked' : 'unlocked'}`); render();
+}
+
+// ---------- variants, switcher, render ----------
+const VARIANTS = {
+  A: { name: 'Seznam měsíců', render: renderA, notes: [
+    '<b>Layout:</b> list of opened Months (totals per row) → tap → Month detail.',
+    '<b>Opening:</b> explicit "+ Měsíc" button; pick month, rate prefilled from previous Month.',
+    '<b>Entry in unopened Month:</b> refused, with "Otevřít a uložit" shortcut.',
+    '<b>First Month:</b> open dialog demands the rate.',
+    '<b>Lock:</b> "Uzavřít (vyfakturováno)" → read-only; unlock with confirm.',
+  ] },
+  B: { name: 'Přepínač měsíců', render: renderB, notes: [
+    '<b>Layout:</b> one Month on screen, ‹ › to move; big total Duration and Amount.',
+    '<b>Opening:</b> automatic, by the first Entry whose Day falls in it (toast says so).',
+    '<b>Entry in unopened Month:</b> just works; Month opens with previous rate.',
+    '<b>First Month:</b> opens with no rate; Amount shows "—" and a banner asks for the rate.',
+    '<b>Lock:</b> none; soft "Vyfakturováno" mark, edits only warn.',
+  ] },
+  C: { name: 'Rok + kontinuální feed', render: renderC, notes: [
+    '<b>Layout:</b> 12-month strip for the year (hours per Month) + one scrolling feed with sticky Month headers; quick-add bar always at the bottom.',
+    '<b>Opening:</b> automatic, by the first Entry.',
+    '<b>Entry in unopened Month:</b> just works.',
+    '<b>First Month:</b> onboarding asks the rate up front, before anything else.',
+    '<b>Lock:</b> hard lock in the Month header; Entries and rate read-only until unlocked.',
+  ] },
+};
+const KEYS = Object.keys(VARIANTS);
+let variant = new URLSearchParams(location.search).get('variant');
+if (!KEYS.includes(variant)) variant = 'A';
+function cycle(d) {
+  variant = KEYS[(KEYS.indexOf(variant) + d + KEYS.length) % KEYS.length];
+  const u = new URL(location); u.searchParams.set('variant', variant); history.replaceState(null, '', u);
+  ui = {}; render();
+}
+document.addEventListener('keydown', e => {
+  if (e.target.closest('input,textarea,select,[contenteditable]')) return;
+  if (e.key === 'ArrowLeft') cycle(-1);
+  if (e.key === 'ArrowRight') cycle(1);
+});
+function render() {
+  const V = VARIANTS[variant];
+  document.getElementById('screen').innerHTML = V.render();
+  const sh = document.getElementById('sheet');
+  sh.innerHTML = ui.sheet || ''; sh.className = ui.sheet ? 'open' : '';
+  document.getElementById('vlabel').textContent = `${variant} (${V.name})`;
+  document.getElementById('notes').innerHTML = V.notes.map(n => `<li>${n}</li>`).join('');
+  document.getElementById('log').innerHTML = logLines.map(l => `<li>${esc(l)}</li>`).join('');
+  document.getElementById('state').textContent = JSON.stringify({ variant, ui: { ...ui, sheet: ui.sheet ? '(open)' : null }, ...state }, null, 1);
+}
+seed();
+</script>
+</body>
+</html>
