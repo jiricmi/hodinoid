@@ -97,6 +97,8 @@
       <button onclick="seed()">3 months of data</button>
       <button onclick="firstRun()">First run (empty)</button>
     </div>
+    <h3>Settings: currency</h3>
+    <div class="scen" id="cur"></div>
     <h3>What this variant decides</h3>
     <ul id="notes"></ul>
     <h3>Event log</h3>
@@ -136,8 +138,16 @@ function parseDur(s) {
   if ((m = s.match(/^(\d+)(?:[.,](\d+))?$/))) return Math.round(parseFloat(`${m[1]}.${m[2] || 0}`) * 60);
   return null;
 }
-const fmtMoney = x => x == null ? '—' : x.toLocaleString('cs-CZ', { maximumFractionDigits: 2 }) + ' Kč';
-const fmtRate = r => r == null ? 'nezadána' : `${r.toLocaleString('cs-CZ')} Kč/h`;
+// Currency is a global Setting (CZK/EUR/USD), only a label: no conversion.
+const CURRENCIES = { CZK: 'Kč', EUR: '€', USD: '$' };
+let currency = 'CZK';
+function money(x) {
+  const n = x.toLocaleString('cs-CZ', { maximumFractionDigits: 2 });
+  return currency === 'USD' ? `$${n}` : `${n} ${CURRENCIES[currency]}`;
+}
+const fmtMoney = x => x == null ? '—' : money(x);
+const fmtRate = r => r == null ? 'nezadána' : `${money(r)}/h`;
+function setCurrency(c) { currency = c; log(`currency ${c}`); render(); }
 const fmtDay = d => { const [y, m, dd] = d.split('-'); return `${+dd}. ${+m}.`; };
 
 // ---------- state ----------
@@ -188,7 +198,7 @@ function addEntry(day, description, minutes) {
 }
 function delEntry(id) { state.entries = state.entries.filter(e => e.id !== id); log(`deleted entry ${id}`); }
 function setRate(k) {
-  const v = prompt(`Hodinová sazba pro ${mName(k)} (Kč/h)`, state.months[k].rate ?? '');
+  const v = prompt(`Hodinová sazba pro ${mName(k)} (${CURRENCIES[currency]}/h)`, state.months[k].rate ?? '');
   if (v == null || v.trim() === '' || isNaN(+v)) return;
   state.months[k].rate = +v; log(`rate ${k} = ${v}`); render();
 }
@@ -244,7 +254,7 @@ function renderA() {
     return `<header class="bar"><button onclick="go({screen:ui.back||'list',pending:null})">‹</button><h1>Otevřít měsíc</h1></header>
       <form class="f" id="fo" onsubmit="event.preventDefault();doOpenA()">
         <label>Měsíc<select name="k" onchange="go({openK:this.value})">${options.map(k => `<option value="${k}" ${k === sel ? 'selected' : ''}>${cap(mName(k))}</option>`).join('')}</select></label>
-        <label>Hodinová sazba (Kč/h)<input name="rate" type="number" required value="${r ?? ''}" placeholder="např. 500"></label>
+        <label>Hodinová sazba (${CURRENCIES[currency]}/h)<input name="rate" type="number" required value="${r ?? ''}" placeholder="např. 500"></label>
         <div class="sub">${r == null ? 'První měsíc: sazbu je nutné zadat.' : 'Předvyplněno z předchozího měsíce. Změna platí jen pro tento měsíc.'}</div>
         ${ui.pending ? `<div class="warn">Po otevření se uloží záznam ${fmtDay(ui.pending.day)} ${fmtDur(ui.pending.minutes)} „${esc(ui.pending.description)}“.</div>` : ''}
         <button class="btn">Otevřít</button></form>`;
@@ -343,7 +353,7 @@ function renderC() {
     return `<div class="scroll"><form class="f" id="fc0" style="margin-top:80px" onsubmit="event.preventDefault();onboardC()">
       <h1 style="margin:0">Vítej v Hodinoidu</h1>
       <div class="sub">Než začneš, kolik účtuješ za hodinu? Každý měsíc ji převezme z předchozího a jde změnit.</div>
-      <label>Hodinová sazba (Kč/h)<input name="rate" type="number" required placeholder="např. 500"></label>
+      <label>Hodinová sazba (${CURRENCIES[currency]}/h)<input name="rate" type="number" required placeholder="např. 500"></label>
       <button class="btn">Pokračovat</button></form></div>`;
   }
   const year = ui.year || +curKey().slice(0, 4);
@@ -434,10 +444,11 @@ function render() {
   document.getElementById('screen').innerHTML = V.render();
   const sh = document.getElementById('sheet');
   sh.innerHTML = ui.sheet || ''; sh.className = ui.sheet ? 'open' : '';
+  document.getElementById('cur').innerHTML = Object.keys(CURRENCIES).map(c => `<button ${c === currency ? 'disabled' : ''} onclick="setCurrency('${c}')">${c}</button>`).join('');
   document.getElementById('vlabel').textContent = `${variant} (${V.name})`;
   document.getElementById('notes').innerHTML = V.notes.map(n => `<li>${n}</li>`).join('');
   document.getElementById('log').innerHTML = logLines.map(l => `<li>${esc(l)}</li>`).join('');
-  document.getElementById('state').textContent = JSON.stringify({ variant, ui: { ...ui, sheet: ui.sheet ? '(open)' : null }, ...state }, null, 1);
+  document.getElementById('state').textContent = JSON.stringify({ variant, currency, ui: { ...ui, sheet: ui.sheet ? '(open)' : null }, ...state }, null, 1);
 }
 seed();
 </script>
