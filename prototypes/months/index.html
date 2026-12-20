@@ -321,8 +321,11 @@ function renderB(withList) {
       ${M.rate == null ? `<div class="warn">Zadej hodinovou sazbu, jinak nejde spočítat částka. <button class="chip" onclick="setRate('${k}')">Zadat</button></div>` : ''}
       ${entriesByDay(t.es, false, 'delB')}`;
   }
-  return `<header class="bar center"><button onclick="go({k:'${addMonths(k, -1)}'})">‹</button><h1 ${withList ? `style="cursor:pointer" onclick="go({list:true})"` : ''}>${cap(mName(k))}${withList ? ' ▾' : ''}</h1>
-      <button onclick="go({k:'${addMonths(k, 1)}'})">›</button></header>
+  // D: current Month is the front; › goes back in time, ‹ forward but not past the current Month.
+  const prev = `<button onclick="go({k:'${addMonths(k, -1)}'})">${withList ? '›' : '‹'}</button>`;
+  const next = withList && k >= curKey() ? '<button disabled style="opacity:.2">‹</button>' : `<button onclick="go({k:'${addMonths(k, 1)}'})">${withList ? '‹' : '›'}</button>`;
+  return `<header class="bar center">${withList ? next : prev}<h1 ${withList ? `style="cursor:pointer" onclick="go({list:true})"` : ''}>${cap(mName(k))}${withList ? ' ▾' : ''}</h1>
+      ${withList ? prev : next}</header>
     ${k !== curKey() ? `<div style="text-align:center;padding:4px"><button class="chip" onclick="go({k:null})">Zpět na aktuální měsíc</button></div>` : ''}
     <div class="scroll">${body}</div>
     <div class="fabs"><button class="fab" onclick="openSheetB('${k}')">+</button></div>`;
@@ -432,7 +435,7 @@ const VARIANTS = {
     '<b>Lock:</b> none; soft "Vyfakturováno" mark, edits only warn.',
   ] },
   D: { name: 'B + seznam z A', render: () => renderB(true), notes: [
-    '<b>Layout:</b> B (one Month, ‹ ›). Tap the Month title → list of Months as in A → tap a row to jump.',
+    '<b>Layout:</b> B (one Month), but reversed: current Month at the front, › goes back in time, no future Months. Tap the Month title → list of Months as in A → tap a row to jump.',
     '<b>Opening:</b> automatic, by the first Entry (as B).',
     '<b>Entry in unopened Month:</b> just works (as B).',
     '<b>First Month:</b> no rate, Amount "—", banner asks for it (as B).',
