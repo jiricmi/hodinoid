@@ -54,6 +54,7 @@
   .a-sum { margin-left: auto; width: 85mm; margin-top: 5mm; }
   .a-sum td { padding: 1.2mm 2mm; }
   .a-sum tr.amt td { border-top: 2px solid #111; font-weight: 700; font-size: 12pt; }
+  .a-tab tr.we td { background: #fde3e3; }
 
   /* B: summary first, grouped by Day */
   .b-head { background: #222; color: #fff; padding: 5mm 6mm; border-radius: 2mm; display: flex; justify-content: space-between; }
@@ -284,11 +285,12 @@ const VARIANTS = {
       'Totals block at the end, right-aligned: total Duration, Hourly Rate, Amount to Invoice.',
       'Header: title + Month left, name right. Table header repeats on every printed page.',
     ],
-    render(M, X) {
+    render(M, X, redWeekends) {
       let prev = null;
       const rows = M.entries.map(e => {
         const first = e.day !== prev; prev = e.day;
-        return `<tr class="${first ? 'newday' : ''}"><td>${first ? dayLbl(e.day) : ''}</td><td class="num">${rangeLbl(e)}</td><td>${esc(e.description)}</td><td class="num">${dur(e.minutes)}</td></tr>`;
+        const wd = parse(e.day).getDay(), we = redWeekends && (wd === 0 || wd === 6) ? 'we' : '';
+        return `<tr class="${first ? 'newday' : ''} ${we}"><td>${first ? dayLbl(e.day) : ''}</td><td class="num">${rangeLbl(e)}</td><td>${esc(e.description)}</td><td class="num">${dur(e.minutes)}</td></tr>`;
       }).join('');
       return `<div class="a-head"><div><h1>${t().title}</h1><div>${monthTitle(M.key)}</div></div>
         <div class="who">${name() ? `<b>${esc(name())}</b>` : ''}${sub() ? `<div class="muted">${esc(sub())}</div>` : ''}</div></div>
@@ -365,6 +367,14 @@ const VARIANTS = {
         <div class="d-list">${list}</div>${foot()}`;
     },
   },
+  G: {
+    name: 'A with red weekends',
+    notes: [
+      '<b>Exactly A</b> (only Days with Entries, totals block with Hourly Rate and Amount to Invoice).',
+      'The only change: rows of Entries on a Saturday or Sunday are filled light red.',
+    ],
+    render(M, X) { return VARIANTS.A.render(M, X, true); },
+  },
   E: {
     name: 'Spreadsheet, every Day',
     notes: [
@@ -431,7 +441,7 @@ function fileName(M) {
 }
 
 // ---------- wiring ----------
-const KEYS = Object.keys(VARIANTS);
+const KEYS = Object.keys(VARIANTS).sort();
 let variant = new URLSearchParams(location.search).get('variant');
 if (!KEYS.includes(variant)) variant = 'A';
 function cycle(n) {
