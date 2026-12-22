@@ -1,0 +1,402 @@
+<!doctype html>
+<!--
+  PROTOTYPE, throwaway. Wayfinder ticket: "What goes in the Timesheet PDF?"
+  Four structurally different Timesheet layouts for one Month, switchable via
+  ?variant=A|B|C|D (bottom bar or arrow keys). The page is A4 HTML, the same input
+  the app would hand to an HTML-to-PDF printer. Ctrl+P (Chrome) prints only the
+  page, with real A4 pagination and page numbers: that is the honest preview.
+  Data is generated in memory; nothing persists.
+-->
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PROTOTYPE: Timesheet PDF</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.35 system-ui, sans-serif; background: #d9d7d2; color: #1d1d1f; }
+  #proto-banner { background: #b00020; color: #fff; text-align: center; padding: 4px; font-size: 12px; }
+  main { display: flex; gap: 28px; padding: 20px 20px 80px; justify-content: center; align-items: flex-start; }
+  aside { width: 360px; font-size: 13px; position: sticky; top: 10px; }
+  aside h3 { margin: 14px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: #555; }
+  aside ul { margin: 0; padding-left: 18px; }
+  aside li { margin-bottom: 4px; }
+  aside input[type=text] { font: inherit; padding: 5px 8px; width: 100%; border: 1px solid #bbb; border-radius: 6px; }
+  .opts { display: flex; flex-wrap: wrap; gap: 4px; }
+  .opts button { border: 1px solid #aaa; background: #fff; border-radius: 6px; padding: 4px 8px; font: inherit; font-size: 12px; cursor: pointer; }
+  .opts button.on { background: #222; color: #fff; border-color: #222; }
+  .fname { font-family: monospace; background: #fff; padding: 6px 8px; border-radius: 6px; word-break: break-all; }
+  .calc { background: #fff; padding: 6px 8px; border-radius: 6px; font-size: 12px; }
+  .calc .bad { color: #b00020; font-weight: 600; }
+  pre { background: #fff; padding: 6px 8px; border-radius: 6px; font-size: 11px; max-height: 160px; overflow: auto; }
+
+  /* the A4 sheet (screen preview) */
+  #page { width: 210mm; min-height: 297mm; padding: 15mm 15mm 18mm; background: #fff; box-shadow: 0 2px 12px #0003;
+          font: 10pt/1.35 "Noto Sans", "DejaVu Sans", Arial, sans-serif; color: #111; position: relative;
+          background-image: repeating-linear-gradient(to bottom, transparent 0, transparent calc(297mm - 1px), #e33 calc(297mm - 1px), #e33 297mm); }
+  #page::after { content: "red lines ≈ A4 page breaks; Ctrl+P for the real pagination"; position: absolute; top: -18px; right: 0; font: 11px system-ui; color: #666; }
+  #page table { border-collapse: collapse; width: 100%; }
+  #page th { text-align: left; font-weight: 600; }
+  #page tr { break-inside: avoid; }
+  .num { text-align: right !important; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .muted { color: #777; }
+  .dec { color: #777; font-size: 8.5pt; margin-left: 4px; }
+  .ovn { font-size: 7pt; vertical-align: super; color: #555; }
+  .foot { margin-top: 10mm; font-size: 8pt; color: #888; }
+
+  /* A: classic Entry table */
+  .a-head { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #111; padding-bottom: 3mm; margin-bottom: 4mm; }
+  .a-head h1 { font-size: 18pt; margin: 0; }
+  .a-head .who { text-align: right; }
+  .a-tab th { border-bottom: 1px solid #111; padding: 1.5mm 2mm; font-size: 9pt; }
+  .a-tab td { padding: .9mm 2mm; border-bottom: 1px solid #e4e4e4; vertical-align: top; }
+  .a-tab tr.newday td { border-top: 1px solid #bbb; }
+  .a-sum { margin-left: auto; width: 85mm; margin-top: 5mm; }
+  .a-sum td { padding: 1.2mm 2mm; }
+  .a-sum tr.amt td { border-top: 2px solid #111; font-weight: 700; font-size: 12pt; }
+
+  /* B: summary first, grouped by Day */
+  .b-head { background: #222; color: #fff; padding: 5mm 6mm; border-radius: 2mm; display: flex; justify-content: space-between; }
+  .b-head h1 { margin: 0; font-size: 16pt; }
+  .b-tiles { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 3mm; margin: 4mm 0 6mm; }
+  .b-tile { border: 1px solid #ccc; border-radius: 2mm; padding: 3mm 4mm; }
+  .b-tile .l { font-size: 8pt; text-transform: uppercase; letter-spacing: .05em; color: #666; }
+  .b-tile .v { font-size: 15pt; font-weight: 700; margin-top: 1mm; }
+  .b-tile.main { background: #f2f2f2; border-color: #222; }
+  .b-day { break-inside: avoid; margin-bottom: 3mm; }
+  .b-dh { display: flex; justify-content: space-between; font-weight: 700; border-bottom: 1px solid #222; padding: 1mm 0; }
+  .b-day td { padding: .8mm 0 .8mm 0; }
+  .b-day td:first-child { width: 28mm; color: #444; padding-left: 4mm; }
+
+  /* C: one line per Day */
+  .c-head { display: grid; grid-template-columns: 1fr auto; border: 1px solid #111; margin-bottom: 4mm; }
+  .c-head > div { padding: 2.5mm 4mm; }
+  .c-head h1 { font-size: 14pt; margin: 0; }
+  .c-head .tot { border-left: 1px solid #111; text-align: right; }
+  .c-head .tot b { font-size: 14pt; }
+  .c-tab { font-size: 9pt; }
+  .c-tab th { background: #eee; padding: 1.2mm 2mm; font-size: 8.5pt; }
+  .c-tab td { padding: 1mm 2mm; border-bottom: 1px solid #e4e4e4; vertical-align: top; }
+  .c-tab tr:nth-child(even) td { background: #fafafa; }
+  .c-bottom { display: grid; grid-template-columns: 1.3fr 1fr; gap: 6mm; margin-top: 6mm; break-inside: avoid; }
+  .c-bottom h2 { font-size: 10pt; margin: 0 0 1.5mm; }
+  .c-bottom td { padding: .8mm 1.5mm; border-bottom: 1px solid #eee; }
+  .c-box { border: 2px solid #111; padding: 3mm 4mm; align-self: start; }
+  .c-box div { display: flex; justify-content: space-between; padding: .8mm 0; }
+  .c-box .amt { font-weight: 700; font-size: 12pt; border-top: 1px solid #111; margin-top: 1mm; padding-top: 2mm; }
+
+  /* D: calendar + compact list */
+  .d-head { text-align: center; margin-bottom: 4mm; }
+  .d-head h1 { margin: 0; font-size: 20pt; font-weight: 300; letter-spacing: .02em; }
+  .d-cal { display: grid; grid-template-columns: repeat(7, 1fr); border-top: 1px solid #999; border-left: 1px solid #999; }
+  .d-cal > div { border-right: 1px solid #999; border-bottom: 1px solid #999; height: 15mm; padding: 1mm 1.5mm; position: relative; }
+  .d-cal .wh { height: auto; background: #eee; font-size: 8pt; text-align: center; font-weight: 600; }
+  .d-cal .out { background: repeating-linear-gradient(45deg, #fff, #fff 2mm, #f3f3f3 2mm, #f3f3f3 4mm); }
+  .d-cal .we { background: #f7f7f7; }
+  .d-cal .dn { font-size: 8pt; color: #666; }
+  .d-cal .dv { position: absolute; right: 2mm; bottom: 1.5mm; font-size: 12pt; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .d-formula { text-align: center; font-size: 13pt; margin: 5mm 0; padding: 3mm; border-top: 1px solid #999; border-bottom: 1px solid #999; }
+  .d-formula b { font-size: 15pt; }
+  .d-list { columns: 2; column-gap: 8mm; font-size: 8.5pt; }
+  .d-list div { display: grid; grid-template-columns: 16mm 22mm 1fr auto; gap: 1.5mm; break-inside: avoid; padding: .4mm 0; border-bottom: 1px dotted #ddd; }
+
+  #switcher { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: #111; color: #fff;
+              border-radius: 999px; padding: 6px 10px; display: flex; gap: 10px; align-items: center; box-shadow: 0 4px 14px #0005; z-index: 99; font-size: 13px; }
+  #switcher button { background: #333; color: #fff; border: 0; border-radius: 999px; width: 30px; height: 30px; cursor: pointer; }
+
+  @page { size: A4; margin: 15mm 15mm 18mm;
+          @bottom-right { content: counter(page) " / " counter(pages); font: 8pt sans-serif; color: #888; } }
+  @media print {
+    body { background: #fff; }
+    #proto-banner, aside, #switcher { display: none !important; }
+    main { display: block; padding: 0; }
+    #page { width: auto; min-height: 0; padding: 0; box-shadow: none; background-image: none; }
+    #page::after { display: none; }
+    .foot { display: none; }
+    .a-tab thead, .c-tab thead { display: table-header-group; }
+  }
+</style>
+<style id="pagefoot"></style>
+</head>
+<body>
+<div id="proto-banner">PROTOTYPE (throwaway). Generated data, nothing persists. Switch variants with the bottom bar or ← →. Ctrl+P prints just the page.</div>
+<main>
+  <div id="page"></div>
+  <aside>
+    <h3>Month (scenario)</h3>
+    <div class="opts" id="o-scen"></div>
+    <h3>Duration format</h3>
+    <div class="opts" id="o-dur"></div>
+    <h3>Language (follows UI?)</h3>
+    <div class="opts" id="o-lang"></div>
+    <h3>Currency (global Setting)</h3>
+    <div class="opts" id="o-cur"></div>
+    <h3>Amount rounding</h3>
+    <div class="opts" id="o-round"></div>
+    <h3>Header: name (Setting, empty = none)</h3>
+    <input type="text" id="i-name" value="Jan Novák">
+    <h3>Header: second line (Setting, empty = none)</h3>
+    <input type="text" id="i-sub" value="" placeholder="e.g. IČO 12345678, or a contract number">
+    <h3>File name</h3>
+    <div class="opts" id="o-file"></div>
+    <div class="fname" id="fname" style="margin-top:6px"></div>
+    <h3>Footer "Created … in Hodinoid"</h3>
+    <div class="opts" id="o-foot"></div>
+    <h3>Arithmetic check</h3>
+    <div class="calc" id="calc"></div>
+    <h3>What this variant decides</h3>
+    <ul id="notes"></ul>
+    <h3>State</h3>
+    <pre id="state"></pre>
+  </aside>
+</main>
+<div id="switcher">
+  <button onclick="cycle(-1)">‹</button>
+  <span id="vlabel"></span>
+  <button onclick="cycle(1)">›</button>
+</div>
+
+<script>
+// ---------- settings (side panel) ----------
+const S = { scen: 'normal', dur: 'hm', lang: 'cs', cur: 'CZK', round: 'whole', file: 'slug', foot: 'on' };
+const OPTS = {
+  scen: [['normal', 'November 2026, typical'], ['long', 'Busy month (2+ pages)'], ['norate', 'No Hourly Rate'], ['few', '3 Entries']],
+  dur: [['hm', 'h:mm (7:20)'], ['dec', 'decimal (7,33 h)'], ['both', 'both']],
+  lang: [['cs', 'čeština'], ['en', 'English']],
+  cur: [['CZK', 'CZK'], ['EUR', 'EUR'], ['USD', 'USD']],
+  round: [['whole', 'whole units'], ['cents', '2 decimals']],
+  file: [['slug', 'type-YYYY-MM'], ['words', 'Type Month YYYY'], ['name', 'name-type-YYYY-MM']],
+  foot: [['on', 'show'], ['off', 'hide']],
+};
+
+// ---------- data ----------
+const pad = n => String(n).padStart(2, '0');
+function rng(seed) { return () => (seed = (seed * 16807) % 2147483647) / 2147483647; }
+const DESCS = ['server backend', 'factory visit', 'meeting', 'documentation', 'code review', 'deploy', 'support', 'data migration'];
+function gen(y, m, perDay, prob, seed) {
+  const r = rng(seed), out = [], days = new Date(y, m, 0).getDate();
+  for (let d = 1; d <= days; d++) {
+    const wd = new Date(y, m - 1, d).getDay();
+    if ((wd === 0 || wd === 6) ? r() > 0.08 : r() > prob) continue;
+    let t = 7 * 60 + Math.floor(r() * 8) * 15;
+    const n = 1 + Math.floor(r() * perDay);
+    for (let i = 0; i < n; i++) {
+      const len = 30 + Math.floor(r() * 16) * 15;
+      const desc = DESCS[Math.floor(r() * DESCS.length)];
+      if (r() < 0.12) out.push({ day: `${y}-${pad(m)}-${pad(d)}`, minutes: len, description: desc });
+      else out.push({ day: `${y}-${pad(m)}-${pad(d)}`, start: t, end: t + len, minutes: len, description: desc });
+      t += len + Math.floor(r() * 3) * 15;
+    }
+  }
+  return out;
+}
+function month() {
+  const base = { key: '2026-11', rate: 650 };
+  if (S.scen === 'few') return { ...base, entries: [
+    { day: '2026-11-04', start: 540, end: 690, minutes: 150, description: 'factory visit' },
+    { day: '2026-11-12', minutes: 90, description: 'meeting' },
+    { day: '2026-11-12', start: 1380, end: 1530, minutes: 150, description: 'deploy' },
+  ] };
+  const entries = S.scen === 'long' ? gen(2026, 11, 4, 0.95, 7) : gen(2026, 11, 2, 0.75, 42);
+  entries.push({ day: '2026-11-12', start: 1380, end: 1530, minutes: 150, description: 'deploy' }); // overnight
+  entries.sort((a, b) => a.day.localeCompare(b.day) || (a.start ?? 9999) - (b.start ?? 9999));
+  return { ...base, rate: S.scen === 'norate' ? null : base.rate, entries };
+}
+
+// ---------- i18n + formatting ----------
+const T = {
+  cs: { title: 'Výkaz práce', date: 'Datum', range: 'Od–do', desc: 'Popis', dur: 'Doba', total: 'Doba celkem', rate: 'Hodinová sazba',
+        amount: 'Částka k fakturaci', work: 'Práce', dayTotal: 'Za den', byDesc: 'Podle popisu', share: 'Podíl', entries: 'záznamů',
+        days: 'dní', created: 'Vytvořeno', inApp: 'v aplikaci Hodinoid', noRate: 'sazba nezadána', perH: '/h',
+        months: ['leden','únor','březen','duben','květen','červen','červenec','srpen','září','říjen','listopad','prosinec'],
+        wd: ['ne','po','út','st','čt','pá','so'], wdCal: ['po','út','st','čt','pá','so','ne'], loc: 'cs-CZ', file: 'vykaz', fileW: 'Vykaz' },
+  en: { title: 'Timesheet', date: 'Date', range: 'From–to', desc: 'Description', dur: 'Duration', total: 'Total duration', rate: 'Hourly rate',
+        amount: 'Amount to invoice', work: 'Work', dayTotal: 'Day', byDesc: 'By description', share: 'Share', entries: 'entries',
+        days: 'days', created: 'Created', inApp: 'in Hodinoid', noRate: 'rate not set', perH: '/h',
+        months: ['January','February','March','April','May','June','July','August','September','October','November','December'],
+        wd: ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'], wdCal: ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'], loc: 'en-GB', file: 'timesheet', fileW: 'Timesheet' },
+};
+const t = () => T[S.lang];
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const hm = min => `${Math.floor(min / 60)}:${pad(min % 60)}`;
+const clock = min => `${pad(Math.floor(min / 60) % 24)}:${pad(min % 60)}`;
+const decH = min => (min / 60).toLocaleString(t().loc, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function dur(min, bold) {
+  if (S.dur === 'hm') return hm(min);
+  if (S.dur === 'dec') return `${decH(min)} h`;
+  return `${hm(min)}<span class="dec">${decH(min)} h</span>`;
+}
+const digits = () => S.round === 'whole' ? 0 : 2;
+const money = v => v == null ? `— <span class="muted">(${t().noRate})</span>` :
+  new Intl.NumberFormat(t().loc, { style: 'currency', currency: S.cur, minimumFractionDigits: digits(), maximumFractionDigits: digits() }).format(v);
+const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const dayLbl = s => { const d = parse(s); return S.lang === 'cs' ? `${t().wd[d.getDay()]} ${d.getDate()}. ${d.getMonth() + 1}.` : `${t().wd[d.getDay()]} ${d.getDate()} ${t().months[d.getMonth()].slice(0, 3)}`; };
+const rangeLbl = e => e.start == null ? '<span class="muted">—</span>' : `${clock(e.start)}–${clock(e.end)}${e.end >= 1440 ? '<span class="ovn">+1</span>' : ''}`;
+const monthTitle = k => { const m = t().months[+k.slice(5) - 1]; return `${S.lang === 'cs' ? m : m} ${k.slice(0, 4)}`; };
+const name = () => document.getElementById('i-name').value.trim();
+const sub = () => document.getElementById('i-sub').value.trim();
+const today = () => { const d = new Date(); return S.lang === 'cs' ? `${d.getDate()}. ${d.getMonth() + 1}. ${d.getFullYear()}` : `${d.getDate()} ${t().months[d.getMonth()]} ${d.getFullYear()}`; };
+// in print the footer line goes into the page margin (every page, next to the page number), so it never spills onto its own page
+const foot = () => {
+  const txt = `${t().created} ${today()} ${t().inApp}`;
+  document.getElementById('pagefoot').textContent = S.foot === 'on'
+    ? `@page { @bottom-left { content: "${txt}"; font: 8pt sans-serif; color: #888; } }` : '';
+  return S.foot === 'on' ? `<div class="foot">${txt} <span class="muted">(printed in the page footer)</span></div>` : '';
+};
+
+function totals(M) {
+  const minutes = M.entries.reduce((a, e) => a + e.minutes, 0);
+  const amount = M.rate == null ? null : Math.round(minutes * M.rate / 60 * 10 ** digits()) / 10 ** digits();
+  const byDay = {}; M.entries.forEach(e => (byDay[e.day] ??= []).push(e));
+  const byDesc = {}; M.entries.forEach(e => byDesc[e.description] = (byDesc[e.description] || 0) + e.minutes);
+  return { minutes, amount, byDay, byDesc };
+}
+const rateLbl = M => M.rate == null ? money(null) : `${money(M.rate)}${t().perH}`;
+
+// ---------- variants ----------
+const VARIANTS = {
+  A: {
+    name: 'Entry table',
+    notes: [
+      '<b>One row per Entry</b>: Date | From–to | Description | Duration. Date printed on the first row of each Day only.',
+      'Duration-only Entries show "—" in From–to; overnight ends carry <sup>+1</sup>.',
+      'Totals block at the end, right-aligned: total Duration, Hourly Rate, Amount to Invoice.',
+      'Header: title + Month left, name right. Table header repeats on every printed page.',
+    ],
+    render(M, X) {
+      let prev = null;
+      const rows = M.entries.map(e => {
+        const first = e.day !== prev; prev = e.day;
+        return `<tr class="${first ? 'newday' : ''}"><td>${first ? dayLbl(e.day) : ''}</td><td class="num">${rangeLbl(e)}</td><td>${esc(e.description)}</td><td class="num">${dur(e.minutes)}</td></tr>`;
+      }).join('');
+      return `<div class="a-head"><div><h1>${t().title}</h1><div>${monthTitle(M.key)}</div></div>
+        <div class="who">${name() ? `<b>${esc(name())}</b>` : ''}${sub() ? `<div class="muted">${esc(sub())}</div>` : ''}</div></div>
+        <table class="a-tab"><thead><tr><th style="width:22mm">${t().date}</th><th class="num" style="width:26mm">${t().range}</th><th>${t().desc}</th><th class="num" style="width:24mm">${t().dur}</th></tr></thead>
+        <tbody>${rows}</tbody></table>
+        <table class="a-sum"><tr><td>${t().total}</td><td class="num">${dur(X.minutes)}</td></tr>
+        <tr><td>${t().rate}</td><td class="num">${rateLbl(M)}</td></tr>
+        <tr class="amt"><td>${t().amount}</td><td class="num">${money(X.amount)}</td></tr></table>${foot()}`;
+    },
+  },
+  B: {
+    name: 'Summary first, by Day',
+    notes: [
+      '<b>The answer on top</b>: three tiles (total Duration, Hourly Rate, Amount to Invoice) before any detail.',
+      'Entries grouped under a heading per Day with the Day\'s total; a Day never splits across pages.',
+      'Dark header band with title, Month and name.',
+      'Longest of the four: one heading line per Day.',
+    ],
+    render(M, X) {
+      const days = Object.entries(X.byDay).map(([d, es]) => `<div class="b-day"><div class="b-dh"><span>${dayLbl(d)}</span><span class="num">${dur(es.reduce((a, e) => a + e.minutes, 0))}</span></div>
+        <table>${es.map(e => `<tr><td>${rangeLbl(e)}</td><td>${esc(e.description)}</td><td class="num">${dur(e.minutes)}</td></tr>`).join('')}</table></div>`).join('');
+      return `<div class="b-head"><div><h1>${t().title} · ${monthTitle(M.key)}</h1></div><div style="text-align:right">${name() ? `<b>${esc(name())}</b>` : ''}${sub() ? `<div style="opacity:.75">${esc(sub())}</div>` : ''}</div></div>
+        <div class="b-tiles"><div class="b-tile"><div class="l">${t().total}</div><div class="v">${dur(X.minutes)}</div><div class="muted">${M.entries.length} ${t().entries}</div></div>
+        <div class="b-tile"><div class="l">${t().rate}</div><div class="v">${rateLbl(M)}</div></div>
+        <div class="b-tile main"><div class="l">${t().amount}</div><div class="v">${money(X.amount)}</div></div></div>
+        ${days}${foot()}`;
+    },
+  },
+  C: {
+    name: 'One line per Day',
+    notes: [
+      '<b>One row per Day</b>: Date | the Day\'s work ("server backend 3:30, meeting 1:00") | Day total. No From–to times at all.',
+      'Below: Duration per Description with share, next to a boxed calculation.',
+      'Header is a ruled box: title, Month, name; total Duration and Amount repeated in the header.',
+      'Aims to fit a typical Month on one page.',
+    ],
+    render(M, X) {
+      const rows = Object.entries(X.byDay).map(([d, es]) => {
+        const agg = {}; es.forEach(e => agg[e.description] = (agg[e.description] || 0) + e.minutes);
+        return `<tr><td style="width:20mm">${dayLbl(d)}</td><td>${Object.entries(agg).map(([k, v]) => `${esc(k)} <span class="muted">${dur(v)}</span>`).join(', ')}</td><td class="num" style="width:22mm"><b>${dur(es.reduce((a, e) => a + e.minutes, 0))}</b></td></tr>`;
+      }).join('');
+      const descs = Object.entries(X.byDesc).sort((a, b) => b[1] - a[1]).map(([k, v]) =>
+        `<tr><td>${esc(k)}</td><td class="num">${dur(v)}</td><td class="num muted">${Math.round(v / X.minutes * 100)} %</td></tr>`).join('');
+      return `<div class="c-head"><div><h1>${t().title} — ${monthTitle(M.key)}</h1>${name() ? esc(name()) : ''}${sub() ? ` · <span class="muted">${esc(sub())}</span>` : ''}</div>
+        <div class="tot">${dur(X.minutes)}<br><b>${money(X.amount)}</b></div></div>
+        <table class="c-tab"><thead><tr><th>${t().date}</th><th>${t().work}</th><th class="num">${t().dayTotal}</th></tr></thead><tbody>${rows}</tbody></table>
+        <div class="c-bottom"><div><h2>${t().byDesc}</h2><table>${descs}</table></div>
+        <div class="c-box"><div><span>${t().total}</span><span class="num">${dur(X.minutes)}</span></div>
+        <div><span>${t().rate}</span><span class="num">${rateLbl(M)}</span></div>
+        <div class="amt"><span>${t().amount}</span><span class="num">${money(X.amount)}</span></div></div></div>${foot()}`;
+    },
+  },
+  D: {
+    name: 'Calendar + formula',
+    notes: [
+      '<b>Month as a calendar grid</b>, each Day showing its total Duration: rhythm of the Month at a glance.',
+      'One line formula: total Duration × Hourly Rate = Amount to Invoice.',
+      'Then every Entry in a small two-column list (Date, From–to, Description, Duration).',
+      'Header centred, light; name and second line under the title.',
+    ],
+    render(M, X) {
+      const [y, m] = M.key.split('-').map(Number), days = new Date(y, m, 0).getDate();
+      const lead = (new Date(y, m - 1, 1).getDay() + 6) % 7;
+      let cells = t().wdCal.map(w => `<div class="wh">${w}</div>`).join('') + '<div class="out"></div>'.repeat(lead);
+      for (let d = 1; d <= days; d++) {
+        const k = `${M.key}-${pad(d)}`, es = X.byDay[k], wd = new Date(y, m - 1, d).getDay();
+        cells += `<div class="${wd === 0 || wd === 6 ? 'we' : ''}"><span class="dn">${d}.</span>${es ? `<span class="dv">${dur(es.reduce((a, e) => a + e.minutes, 0))}</span>` : ''}</div>`;
+      }
+      const trail = (7 - (lead + days) % 7) % 7; cells += '<div class="out"></div>'.repeat(trail);
+      const list = M.entries.map(e => `<div><span>${dayLbl(e.day)}</span><span>${rangeLbl(e)}</span><span>${esc(e.description)}</span><span class="num">${dur(e.minutes)}</span></div>`).join('');
+      return `<div class="d-head"><h1>${t().title} · ${monthTitle(M.key)}</h1>${name() ? `<div>${esc(name())}</div>` : ''}${sub() ? `<div class="muted">${esc(sub())}</div>` : ''}</div>
+        <div class="d-cal">${cells}</div>
+        <div class="d-formula">${dur(X.minutes)} × ${rateLbl(M)} = <b>${money(X.amount)}</b></div>
+        <div class="d-list">${list}</div>${foot()}`;
+    },
+  },
+};
+
+// ---------- file name ----------
+function fileName(M) {
+  const [y, m] = M.key.split('-'), slug = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  if (S.file === 'slug') return `${t().file}-${y}-${m}.pdf`;
+  if (S.file === 'words') return `${t().fileW} ${t().months[+m - 1]} ${y}.pdf`;
+  return `${name() ? slug(name()) + '-' : ''}${t().file}-${y}-${m}.pdf`;
+}
+
+// ---------- wiring ----------
+const KEYS = Object.keys(VARIANTS);
+let variant = new URLSearchParams(location.search).get('variant');
+if (!KEYS.includes(variant)) variant = 'A';
+function cycle(n) {
+  variant = KEYS[(KEYS.indexOf(variant) + n + KEYS.length) % KEYS.length];
+  const u = new URL(location); u.searchParams.set('variant', variant); history.replaceState(null, '', u);
+  render();
+}
+document.addEventListener('keydown', e => {
+  if (e.target.closest('input, textarea, [contenteditable]')) return;
+  if (e.key === 'ArrowLeft') cycle(-1);
+  if (e.key === 'ArrowRight') cycle(1);
+});
+['i-name', 'i-sub'].forEach(id => document.getElementById(id).addEventListener('input', render));
+function opts() {
+  for (const [k, list] of Object.entries(OPTS))
+    document.getElementById('o-' + k).innerHTML = list.map(([v, l]) => `<button class="${S[k] === v ? 'on' : ''}" onclick="S.${k}='${v}';render()">${l}</button>`).join('');
+}
+function render() {
+  opts();
+  const M = month(), X = totals(M), V = VARIANTS[variant];
+  document.documentElement.lang = S.lang;
+  document.getElementById('page').innerHTML = V.render(M, X);
+  document.getElementById('vlabel').textContent = `${variant} (${V.name})`;
+  document.getElementById('notes').innerHTML = V.notes.map(n => `<li>${n}</li>`).join('');
+  document.getElementById('fname').textContent = fileName(M);
+  document.title = `PROTOTYPE: ${fileName(M)}`; // Chrome uses the title as the default PDF file name
+  // decimal hours: does "shown hours × rate" equal the Amount?
+  let c = `minutes: ${X.minutes} → ${hm(X.minutes)} = ${decH(X.minutes)} h (exact ${(X.minutes / 60).toFixed(4)})`;
+  if (M.rate != null) {
+    const shown = Math.round(X.minutes / 60 * 100) / 100 * M.rate, exact = X.minutes * M.rate / 60;
+    c += `<br>exact: ${X.minutes}/60 × ${M.rate} = ${exact.toFixed(4)} → printed ${money(X.amount)}`;
+    c += `<br>reader recomputing from decimal hours: ${decH(X.minutes)} × ${M.rate} = ${shown.toFixed(2)}`;
+    const diff = Math.abs(shown - exact);
+    c += diff >= 0.005 ? `<br><span class="bad">differs by ${diff.toFixed(2)} ${S.cur} from the exact amount</span>` : '<br>matches';
+    const rowsDec = M.entries.reduce((a, e) => a + Math.round(e.minutes / 60 * 100) / 100, 0);
+    c += `<br>sum of per-row decimal hours: ${rowsDec.toFixed(2)} h vs total ${decH(X.minutes)} h` + (Math.abs(rowsDec - Math.round(X.minutes / 60 * 100) / 100) > 0.001 ? ' <span class="bad">(rows don\'t add up)</span>' : '');
+  }
+  document.getElementById('calc').innerHTML = c;
+  document.getElementById('state').textContent = JSON.stringify({ variant, settings: S, name: name(), sub: sub(), month: M.key, rate: M.rate, entries: M.entries.length, days: Object.keys(X.byDay).length, totalMinutes: X.minutes, amount: X.amount }, null, 1);
+}
+render();
+</script>
+</body>
+</html>
