@@ -1,0 +1,793 @@
+<!doctype html>
+<!--
+  PROTOTYPE, throwaway. Wayfinder ticket: "How does logging an Entry look and feel?"
+  Four structurally different ways to log, edit and delete an Entry, switchable via
+  ?variant=A|B|C|D (bottom bar or arrow keys). The host is the Month screen chosen in
+  "How do Months and their Hourly Rate look and behave?" (variant D there), kept crude.
+  State is in memory only; reload resets it. Visual style is out of this ticket's question.
+-->
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PROTOTYPE: Logging an Entry</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.35 system-ui, sans-serif; background: #e9e7e2; color: #1d1d1f; }
+  #proto-banner { background: #b00020; color: #fff; text-align: center; padding: 4px; font-size: 12px; }
+  main { display: flex; gap: 28px; padding: 20px; justify-content: center; align-items: flex-start; }
+  #phone { width: 360px; height: 740px; background: #fff; border-radius: 28px; border: 10px solid #111;
+           position: relative; overflow: hidden; display: flex; flex-direction: column; flex-shrink: 0; }
+  #screen { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  aside { width: 420px; font-size: 13px; }
+  aside h3 { margin: 14px 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: #555; }
+  aside pre { background: #fff; padding: 8px; border-radius: 6px; max-height: 240px; overflow: auto; font-size: 11px; }
+  aside ul { margin: 0; padding-left: 18px; }
+  aside li { margin-bottom: 4px; }
+  #log li { font-family: monospace; font-size: 11px; }
+  .scen button { margin: 0 6px 6px 0; }
+
+  /* host: Month screen */
+  .bar { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid #eee; }
+  .bar h1 { font-size: 19px; margin: 0; flex: 1; }
+  .bar.center h1 { text-align: center; }
+  .bar button { background: none; border: 0; font-size: 22px; padding: 0 8px; cursor: pointer; }
+  .scroll { flex: 1; overflow: auto; min-height: 0; }
+  .sub { color: #777; font-size: 12px; }
+  .big { font-size: 40px; font-weight: 700; text-align: center; margin-top: 14px; }
+  .big + .sub { text-align: center; font-size: 15px; color: #333; margin-bottom: 8px; }
+  .dayhead { display: flex; justify-content: space-between; padding: 10px 16px 2px; font-size: 12px; color: #777; font-weight: 600; }
+  .erow { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 8px 16px; background: #fff;
+          border: 0; border-bottom: 1px solid #f3f3f3; text-align: left; font: inherit; cursor: pointer; }
+  .rc-l { display: flex; flex-direction: column; }
+  .ovw { color: #a15c00; }
+  sup { font-size: 10px; color: #5b3df5; }
+  .empty { padding: 40px 24px; text-align: center; color: #777; }
+  .fabs { position: absolute; right: 16px; bottom: 16px; display: flex; gap: 8px; z-index: 2; }
+  .fab { width: 56px; height: 56px; border-radius: 18px; border: 0; background: #5b3df5; color: #fff; font-size: 28px; cursor: pointer; box-shadow: 0 3px 8px #0003; }
+
+  /* shared bits */
+  .chip { display: inline-block; padding: 5px 11px; border-radius: 999px; background: #ecebf5; border: 0; font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
+  .chip.on { background: #5b3df5; color: #fff; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .btn { padding: 10px 16px; border-radius: 10px; border: 0; background: #5b3df5; color: #fff; font: inherit; cursor: pointer; }
+  .btn.ghost { background: #ecebf5; color: #333; }
+  .btn.danger { background: #fde4e7; color: #8a0018; }
+  .btn.wide { width: 100%; }
+  .inp { font: inherit; padding: 9px 10px; border: 1px solid #ccc; border-radius: 10px; width: 100%; }
+  .lbl { font-size: 12px; color: #555; margin: 10px 0 4px; }
+  .warn { margin: 8px 0; padding: 8px 10px; border-radius: 10px; background: #fff4d6; font-size: 13px; }
+  .err { margin: 8px 0; padding: 8px 10px; border-radius: 10px; background: #fde4e7; color: #8a0018; font-size: 13px; }
+  .derived { font-size: 13px; margin-top: 6px; }
+  .night { color: #3a2a9c; }
+  .seg { display: flex; background: #ecebf5; border-radius: 10px; padding: 3px; margin: 12px 0 4px; }
+  .seg button { flex: 1; border: 0; background: none; padding: 7px; border-radius: 8px; font: inherit; cursor: pointer; }
+  .seg button.on { background: #fff; box-shadow: 0 1px 3px #0002; font-weight: 600; }
+  .actions { display: flex; gap: 8px; margin-top: 12px; align-items: center; }
+  .hiddenDate { position: absolute; opacity: 0; width: 0; height: 0; border: 0; padding: 0; }
+  #overlay { position: absolute; inset: 0; display: none; z-index: 5; }
+  #overlay.open { display: block; }
+  .backdrop { position: absolute; inset: 0; background: #0005; }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; background: #fff; border-radius: 18px 18px 0 0; padding: 14px 16px 16px; max-height: 92%; overflow: auto; }
+  .sh-title { display: flex; justify-content: space-between; align-items: center; }
+  .x { background: none; border: 0; font-size: 18px; cursor: pointer; }
+  .full { position: absolute; inset: 0; background: #fff; display: flex; flex-direction: column; }
+  #toast { position: absolute; left: 16px; right: 16px; bottom: 84px; background: #222; color: #fff; padding: 10px 12px;
+           border-radius: 10px; font-size: 13px; display: none; z-index: 9; justify-content: space-between; align-items: center; }
+  #toast button { background: none; border: 0; color: #b9a8ff; font: inherit; font-weight: 700; cursor: pointer; }
+
+  /* A: wheels */
+  .wheels { display: flex; align-items: center; justify-content: center; gap: 4px; margin: 8px 0 2px; }
+  .wl { font-size: 12px; color: #555; margin: 0 4px 0 10px; }
+  .wheel { height: 108px; width: 46px; overflow-y: scroll; scroll-snap-type: y mandatory; scrollbar-width: none;
+           background: linear-gradient(#fff 36px, #ecebf5 36px, #ecebf5 72px, #fff 72px); border-radius: 8px; cursor: ns-resize; }
+  .wheel::-webkit-scrollbar { display: none; }
+  .wheel .sp { height: 36px; }
+  .wheel .wi { height: 36px; line-height: 36px; text-align: center; scroll-snap-align: center; font-size: 18px; font-variant-numeric: tabular-nums; }
+
+  /* B: one line */
+  .bbar { border-top: 1px solid #ddd; background: #fafafa; padding: 8px 10px 10px; }
+  .bday { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+  .bday > button:not(.chip) { background: none; border: 0; font-size: 20px; cursor: pointer; padding: 0 6px; }
+  .bday > button:disabled { opacity: .2; }
+  .bform { display: flex; gap: 6px; }
+  .bform .btn { padding: 8px 14px; font-size: 18px; }
+  #b-prev { font-size: 12px; margin: 4px 0 6px; min-height: 22px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .pc { padding: 2px 8px; border-radius: 6px; background: #e6f4ea; }
+  .pc.bad { background: #fde4e7; color: #8a0018; }
+  .pc.w { background: #fff4d6; }
+  #b-sugg { margin-bottom: 6px; }
+  .bedit { font-size: 12px; color: #5b3df5; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center; }
+  .sw { position: relative; overflow: hidden; }
+  .swdel { position: absolute; right: 0; top: 0; bottom: 0; width: 88px; border: 0; background: #b00020; color: #fff; font: inherit; cursor: pointer; }
+  .swc { position: relative; transition: transform .15s; touch-action: pan-y; user-select: none; }
+
+  /* C: timeline */
+  .week { display: flex; align-items: center; border-bottom: 1px solid #eee; padding: 4px 2px; }
+  .week > button:not(.wd) { background: none; border: 0; font-size: 18px; cursor: pointer; padding: 0 4px; }
+  .wd { flex: 1; display: flex; flex-direction: column; align-items: center; border: 0; background: none; border-radius: 10px; padding: 3px 0; font: inherit; font-size: 11px; cursor: pointer; }
+  .wd b { font-size: 15px; }
+  .wd.today b { color: #5b3df5; }
+  .wd.on { background: #5b3df5; color: #fff; }
+  .wd.on .sub, .wd.on.today b { color: #fff; }
+  .lane { display: flex; gap: 6px; align-items: center; padding: 6px 10px; border-bottom: 1px solid #eee; overflow-x: auto; }
+  .draftchip { outline: 2px dashed #5b3df5; background: #fff; }
+  .tlwrap { flex: 1; overflow: auto; min-height: 0; }
+  .tl { position: relative; touch-action: pan-y; user-select: none; cursor: crosshair; }
+  .hr { position: absolute; left: 0; right: 0; border-top: 1px solid #eee; }
+  .hr span { position: absolute; left: 6px; top: -8px; font-size: 10px; color: #999; background: #fff; padding: 0 2px; border-radius: 3px; }
+  .nextday { position: absolute; left: 0; right: 0; bottom: 0; padding-top: 10px !important; background: repeating-linear-gradient(45deg, #f6f5fb, #f6f5fb 8px, #efedf8 8px, #efedf8 16px);
+             font-size: 11px; color: #777; padding: 2px 46px; pointer-events: none; }
+  .blk { position: absolute; left: 46px; right: 8px; background: #dcd5ff; border-left: 4px solid #5b3df5; border-radius: 6px; padding: 2px 6px;
+         font-size: 12px; overflow: hidden; cursor: pointer; }
+  .blk.lane1 { left: calc(46px + (100% - 54px) / 2); }
+  .blk.ov { outline: 2px solid #d26a00; width: calc((100% - 54px) / 2); right: auto; }
+  .blk.spill { background: #eceaf3; border-left-color: #9a93c0; color: #555; }
+  .blk.draft { background: #fff; outline: 2px dashed #5b3df5; cursor: default; }
+  .blk.ghost { background: #5b3df555; border-left-color: #5b3df5; pointer-events: none; }
+  .cpanel .actions { gap: 6px; }
+  .cpanel .actions .btn { padding: 8px 11px; }
+  .cpanel { border-top: 1px solid #ddd; padding: 10px 12px; max-height: 300px; overflow: auto; background: #fafafa; }
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 6px 0; }
+  .tiles button { border: 0; border-radius: 10px; background: #ecebf5; padding: 10px 6px; font: inherit; font-size: 13px; cursor: pointer; }
+  .adj { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 13px; }
+  .adj button { width: 30px; height: 30px; border-radius: 8px; border: 0; background: #ecebf5; font-size: 16px; cursor: pointer; }
+  .adj b { font-size: 17px; font-variant-numeric: tabular-nums; min-width: 46px; text-align: center; }
+
+  /* D: wizard */
+  .dots { display: flex; gap: 5px; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: #ddd; }
+  .dot.on { background: #5b3df5; }
+  .dbody { padding: 14px 16px; }
+  .dfoot { padding: 12px 16px; border-top: 1px solid #eee; display: flex; gap: 8px; }
+  .dlist button { display: flex; justify-content: space-between; width: 100%; padding: 14px 6px; border: 0; border-bottom: 1px solid #f0f0f0;
+                  background: none; font: inherit; font-size: 17px; text-align: left; cursor: pointer; }
+  .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 10px; }
+  .cal .h { text-align: center; font-size: 11px; color: #888; }
+  .cal button { aspect-ratio: 1; border: 0; border-radius: 10px; background: #f4f4f6; font: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .cal button span { font-size: 9px; color: #5b3df5; }
+  .cal button.on { background: #5b3df5; color: #fff; }
+  .cal button.on span { color: #fff; }
+  .cal button.today { outline: 2px solid #5b3df5; }
+  .cal button:disabled { opacity: .3; cursor: default; }
+  .calhead { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; }
+  .calhead button { background: none; border: 0; font-size: 20px; cursor: pointer; }
+  .dtimes { display: flex; gap: 10px; justify-content: center; align-items: center; margin: 10px 0; }
+  .tf { border: 2px solid #ecebf5; background: #fff; border-radius: 12px; padding: 6px 12px; font: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; }
+  .tf b { font-size: 28px; font-variant-numeric: tabular-nums; }
+  .tf.on { border-color: #5b3df5; }
+  .tf .hl { background: #5b3df5; color: #fff; border-radius: 6px; padding: 0 2px; }
+  #dial { display: block; margin: 0 auto; cursor: pointer; }
+  .durbig { font-size: 56px; font-weight: 700; text-align: center; margin: 24px 0 10px; font-variant-numeric: tabular-nums; }
+  .durbtns { display: flex; gap: 8px; justify-content: center; margin-bottom: 14px; }
+  .durbtns button { border: 0; background: #ecebf5; border-radius: 12px; padding: 12px 14px; font: inherit; cursor: pointer; }
+  .sumcard button { display: flex; justify-content: space-between; width: 100%; padding: 14px 4px; border: 0; border-bottom: 1px solid #f0f0f0;
+                    background: none; font: inherit; text-align: left; cursor: pointer; }
+  .sumcard button span:first-child { color: #777; }
+
+  #switcher { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: #111; color: #fff;
+              border-radius: 999px; padding: 6px 10px; display: flex; gap: 10px; align-items: center; box-shadow: 0 4px 14px #0005; z-index: 99; }
+  #switcher button { background: #333; color: #fff; border: 0; border-radius: 999px; width: 30px; height: 30px; cursor: pointer; }
+</style>
+</head>
+<body>
+<div id="proto-banner">PROTOTYPE (throwaway). Nothing persists; reload resets. Switch variants with the bottom bar or ← →.</div>
+<main>
+  <div id="phone">
+    <div id="screen"></div>
+    <div id="overlay"></div>
+    <div id="toast"></div>
+  </div>
+  <aside>
+    <h3>Scenario</h3>
+    <div class="scen">
+      <button onclick="seed()">Data (overlap + overnight included)</button>
+      <button onclick="emptyData()">Empty</button>
+    </div>
+    <h3>Setting: time step</h3>
+    <div class="scen" id="steps"></div>
+    <h3>What this variant decides</h3>
+    <ul id="notes"></ul>
+    <h3>Event log</h3>
+    <ul id="log"></ul>
+    <h3>State</h3>
+    <pre id="state"></pre>
+  </aside>
+</main>
+<div id="switcher">
+  <button onclick="cycle(-1)">‹</button>
+  <span id="vlabel"></span>
+  <button onclick="cycle(1)">›</button>
+</div>
+
+<script>
+// ---------- helpers ----------
+const MONTHS = ['leden','únor','březen','duben','květen','červen','červenec','srpen','září','říjen','listopad','prosinec'];
+const WD = ['ne','po','út','st','čt','pá','so'];
+const pad = n => String(n).padStart(2, '0');
+const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const parseIso = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const addDays = (s, n) => { const d = parseIso(s); d.setDate(d.getDate() + n); return iso(d); };
+const today = () => iso(new Date());
+const mKey = day => day.slice(0, 7);
+const curKey = () => today().slice(0, 7);
+const mName = k => MONTHS[+k.slice(5) - 1] + ' ' + k.slice(0, 4);
+const cap = s => s[0].toUpperCase() + s.slice(1);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const range = (a, b, s) => { const r = []; for (let i = a; i <= b; i += s) r.push(i); return r; };
+function addMonths(k, n) {
+  let y = +k.slice(0, 4), m = +k.slice(5) + n;
+  while (m > 12) { m -= 12; y++; }
+  while (m < 1) { m += 12; y--; }
+  return `${y}-${pad(m)}`;
+}
+const toMin = s => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
+const hm = min => { min = ((min % 1440) + 1440) % 1440; return `${pad(Math.floor(min / 60))}:${pad(min % 60)}`; };
+const fmtDur = min => `${Math.floor(min / 60)}:${pad(min % 60)}`;
+const dayNo = s => { const [y, m, d] = s.split('-').map(Number); return Math.round(Date.UTC(y, m - 1, d) / 86400000); };
+const fmtDay = s => { const d = parseIso(s); return `${WD[d.getDay()]} ${d.getDate()}. ${d.getMonth() + 1}.`; };
+const relDay = s => s === today() ? 'Dnes' : s === addDays(today(), -1) ? 'Včera' : s === addDays(today(), -2) ? 'Předevčírem' : '';
+const dayLabel = s => relDay(s) ? `${relDay(s)}, ${fmtDay(s)}` : cap(fmtDay(s));
+function parseDur(s) {
+  s = s.trim(); let m;
+  if ((m = s.match(/^(\d+):(\d{1,2})$/))) return +m[2] < 60 ? +m[1] * 60 + +m[2] : null;
+  if ((m = s.match(/^(\d+)(?:[.,](\d+))?$/))) return Math.round(parseFloat(`${m[1]}.${m[2] || 0}`) * 60);
+  return null;
+}
+let step = 5;
+const RATE = 550;
+const money = x => Math.round(x).toLocaleString('cs-CZ') + ' Kč';
+const rangeMin = (s, e) => (toMin(e) - toMin(s) + 1440) % 1440;
+const isOvernight = e => e.start && toMin(e.end) <= toMin(e.start);
+
+// ---------- state ----------
+let state, ui = {}, logLines = [], lastDeleted = null;
+function log(s) { logLines.unshift(s); logLines = logLines.slice(0, 12); }
+function add(e) { if (e.start) e.minutes = rangeMin(e.start, e.end); e.id = state.nextId++; state.entries.push(e); return e; }
+function seed() {
+  const t = today(); state = { entries: [], nextId: 1 };
+  const R = (off, desc, s, e) => add({ day: addDays(t, -off), description: desc, start: s, end: e });
+  const D = (off, desc, min) => add({ day: addDays(t, -off), description: desc, start: null, end: null, minutes: min });
+  R(0, 'server backend', '08:00', '10:30'); R(0, 'code review', '13:00', '15:15');
+  R(1, 'factory visit', '09:00', '12:00'); R(1, 'meeting', '11:30', '12:30'); R(1, 'server backend', '23:00', '01:00');
+  D(2, 'server backend', 120);
+  R(4, 'factory visit', '08:30', '16:30');
+  D(7, 'meeting', 90); R(7, 'server backend', '14:00', '18:00');
+  R(9, 'code review', '10:00', '11:00'); D(12, 'documentation', 150);
+  R(35, 'server backend', '09:00', '13:00'); D(38, 'factory visit', 480);
+  ui = {}; logLines = []; log('seeded'); render();
+}
+function emptyData() { state = { entries: [], nextId: 1 }; ui = {}; logLines = []; log('empty'); render(); }
+const find = id => state.entries.find(e => e.id === id);
+
+function absRange(e) { if (!e.start) return null; const s = dayNo(e.day) * 1440 + toMin(e.start); return [s, s + e.minutes]; }
+function overlapsOf(x, excludeId) {
+  const r = absRange(x); if (!r) return [];
+  return state.entries.filter(e => { if (e.id === excludeId) return false; const q = absRange(e); return q && q[0] < r[1] && r[0] < q[1]; });
+}
+// Distinct Descriptions, most recently used first, filtered by what's typed.
+function recentDescs(q = '') {
+  q = q.trim().toLowerCase(); const seen = new Set(), out = [];
+  [...state.entries].sort((a, b) => b.day.localeCompare(a.day) || b.id - a.id)
+    .forEach(e => { if (!seen.has(e.description)) { seen.add(e.description); out.push(e.description); } });
+  return out.filter(d => !q || (d.toLowerCase().includes(q) && d.toLowerCase() !== q)).slice(0, 6);
+}
+
+// ---------- draft (the Entry being created or edited) ----------
+// Default start: end of that Day's last Entry, else 8:00. Default end: now (if today), else start + 1 h.
+function defaultTimes(day) {
+  const ends = state.entries.filter(e => e.day === day && e.start && !isOvernight(e)).map(e => toMin(e.end));
+  const s = ends.length ? Math.max(...ends) : 8 * 60; let e = s + 60;
+  if (day === today()) { const n = new Date(); const now = Math.floor((n.getHours() * 60 + n.getMinutes()) / step) * step; if (now - s >= step) e = now; }
+  return { start: hm(s), end: hm(e) };
+}
+function defaultDay() {
+  const k = ui.k || curKey(); if (k === curKey()) return today();
+  return state.entries.filter(e => mKey(e.day) === k).map(e => e.day).sort().at(-1) || `${k}-01`;
+}
+function newDraft(day) { day = day || defaultDay(); return { id: null, day, description: '', mode: ui.lastMode || 'range', ...defaultTimes(day), minutes: 60 }; }
+function draftFrom(id) {
+  const e = find(id), dt = defaultTimes(e.day);
+  return { id, day: e.day, description: e.description, mode: e.start ? 'range' : 'dur', start: e.start || dt.start, end: e.end || dt.end, minutes: e.minutes };
+}
+function calc(d) {
+  let minutes, overnight = false, err = null;
+  if (d.mode === 'range') {
+    minutes = rangeMin(d.start, d.end); overnight = toMin(d.end) <= toMin(d.start);
+    if (!minutes) err = 'Konec je stejný jako začátek (24 h nejde).';
+  } else { minutes = d.minutes; if (!minutes) err = 'Doba musí být větší než 0.'; }
+  const entry = { id: d.id, day: d.day, start: d.mode === 'range' ? d.start : null, end: d.mode === 'range' ? d.end : null, minutes };
+  return { minutes, overnight, err, entry, overlaps: err ? [] : overlapsOf(entry, d.id) };
+}
+function derivedHTML(d) {
+  const c = calc(d); let out = '';
+  if (c.err) return `<div class="err">${c.err}</div>`;
+  if (d.mode === 'range') out += `<div class="derived">Doba <b>${fmtDur(c.minutes)}</b>${c.overnight ? `<br><span class="night">☾ končí ${fmtDay(addDays(d.day, 1))} v ${d.end}, počítá se do ${fmtDay(d.day)}</span>` : ''}</div>`;
+  if (c.overlaps.length) out += `<div class="warn">⚠ Překrývá se s: ${c.overlaps.map(o => `${o.start}–${o.end} ${esc(o.description)}${o.day !== d.day ? ` (${fmtDay(o.day)})` : ''}`).join(', ')}. Uložit jde i tak.</div>`;
+  return out;
+}
+function commit(d) {
+  const c = calc(d);
+  if (!d.description.trim()) return 'Vyplň popis.';
+  if (c.err) return c.err;
+  const e = { day: d.day, description: d.description.trim(), start: c.entry.start, end: c.entry.end, minutes: c.minutes };
+  if (d.id) { Object.assign(find(d.id), e); log(`edited #${d.id}`); }
+  else { const n = add(e); log(`added #${n.id} ${e.day} ${e.start ? e.start + '–' + e.end : ''} ${fmtDur(e.minutes)} "${e.description}"`); }
+  ui.lastMode = d.mode;
+  if (mKey(d.day) !== (ui.k || curKey())) { ui.k = mKey(d.day); toast(`Uloženo do: ${mName(ui.k)}`); }
+  return null;
+}
+function del(id, undo) {
+  const i = state.entries.findIndex(e => e.id === id); lastDeleted = state.entries.splice(i, 1)[0]; log(`deleted #${id}`);
+  if (undo) toast('Záznam smazán', 'Zpět', 'undoDel()');
+}
+function undoDel() { if (!lastDeleted) return; state.entries.push(lastDeleted); log(`restored #${lastDeleted.id}`); lastDeleted = null; hideToast(); render(); }
+function toast(msg, btn, action) {
+  const t = document.getElementById('toast');
+  t.innerHTML = `<span>${msg}</span>${btn ? `<button onclick="${action}">${btn}</button>` : ''}`; t.style.display = 'flex';
+  clearTimeout(toast.h); toast.h = setTimeout(hideToast, 4000);
+}
+function hideToast() { document.getElementById('toast').style.display = 'none'; }
+function go(patch) { ui = { ...ui, ...patch }; render(); }
+function closeOv() { ui.overlay = false; ui.draft = null; ui.err = null; render(); }
+
+// ---------- host: the Month screen (from the Months ticket, variant D) ----------
+function rowContent(e) {
+  const ov = overlapsOf(e, e.id).length;
+  const t = e.start ? `${e.start}–${e.end}${isOvernight(e) ? '<sup>+1</sup>' : ''}` : 'jen doba';
+  return `<span class="rc-l"><span>${esc(e.description)}</span><span class="sub">${t}${ov ? ' <span class="ovw">⚠ překryv</span>' : ''}</span></span><b>${fmtDur(e.minutes)}</b>`;
+}
+function host() {
+  const v = V(), k = ui.k || curKey();
+  const es = state.entries.filter(e => mKey(e.day) === k)
+    .sort((a, b) => b.day.localeCompare(a.day) || (a.start || '99:99').localeCompare(b.start || '99:99') || a.id - b.id);
+  const min = es.reduce((a, e) => a + e.minutes, 0);
+  let list = '', last = null;
+  for (const e of es) {
+    if (e.day !== last) {
+      const dm = es.filter(x => x.day === e.day).reduce((a, x) => a + x.minutes, 0);
+      list += `<div class="dayhead"><span>${dayLabel(e.day)}</span><span>${fmtDur(dm)}</span></div>`; last = e.day;
+    }
+    list += v.row ? v.row(e) : `<button class="erow" onclick="V().tap(${e.id})">${rowContent(e)}</button>`;
+  }
+  // As decided for Months: current Month in front, › goes back in time, ‹ forward up to the current Month.
+  return `<header class="bar center">
+      <button ${k >= curKey() ? 'disabled style="opacity:.2"' : ''} onclick="go({k:'${addMonths(k, 1)}'})">‹</button>
+      <h1>${cap(mName(k))}</h1>
+      <button onclick="go({k:'${addMonths(k, -1)}'})">›</button></header>
+    <div class="scroll" id="hostScroll"><div class="big">${fmtDur(min)}</div><div class="sub">${money(min / 60 * RATE)} · ${RATE} Kč/h</div>
+      ${list || '<div class="empty">Zatím žádné záznamy.</div>'}<div style="height:90px"></div></div>
+    ${v.footer ? v.footer() : `<div class="fabs"><button class="fab" onclick="V().add()">+</button></div>`}`;
+}
+
+// ---------- Variant A: bottom-sheet form with scroll wheels ----------
+const IT = 36;
+function initWheel(id, vals, cur, onChange) {
+  const el = document.getElementById(id); if (!el) return;
+  el.innerHTML = '<div class="sp"></div>' + vals.map((v, i) => `<div class="wi" data-i="${i}">${pad(v)}</div>`).join('') + '<div class="sp"></div>';
+  let idx = vals.reduce((b, v, i) => Math.abs(v - cur) < Math.abs(vals[b] - cur) ? i : b, 0);
+  el.scrollTop = idx * IT;
+  if (vals[idx] !== cur) onChange(vals[idx]);
+  el.onscroll = () => {
+    clearTimeout(el._t);
+    el._t = setTimeout(() => { const i = Math.max(0, Math.min(vals.length - 1, Math.round(el.scrollTop / IT))); if (i !== idx) { idx = i; onChange(vals[i]); } }, 90);
+  };
+  el.onclick = ev => { const w = ev.target.closest('.wi'); if (w) el.scrollTo({ top: w.dataset.i * IT, behavior: 'smooth' }); };
+}
+const A = {
+  name: 'Formulář s kolečky',
+  notes: [
+    '<b>Form:</b> bottom sheet over the Month. Tap an Entry to edit it in the same sheet; Delete inside it, with a confirm.',
+    '<b>Day:</b> chips Dnes / Včera / 📅 Jiný (native date picker). Default today; in a past Month, its last Day with an Entry.',
+    '<b>Description:</b> text field; chips of recently used Descriptions under it, filtered as you type.',
+    '<b>Time Range vs Duration:</b> segmented switch; remembers the last used mode.',
+    '<b>Time input:</b> scroll wheels (hours; minutes by the step). Defaults: start = end of that Day\'s last Entry (else 8:00), end = now if today, else start + 1 h.',
+    '<b>Overnight / overlap:</b> a line under the wheels; saving is still allowed.',
+  ],
+  add() { ui.draft = newDraft(); ui.overlay = true; ui.err = null; render(); },
+  tap(id) { ui.draft = draftFrom(id); ui.overlay = true; ui.err = null; render(); },
+  overlay() {
+    const d = ui.draft, t = today(), y = addDays(t, -1), other = d.day !== t && d.day !== y;
+    const chip = (day, l) => `<button class="chip ${d.day === day ? 'on' : ''}" onclick="A.day('${day}')">${l}</button>`;
+    return `<div class="backdrop" onclick="closeOv()"></div><div class="sheet">
+      <div class="sh-title"><b>${d.id ? 'Upravit záznam' : 'Nový záznam'}</b><button class="x" onclick="closeOv()">✕</button></div>
+      <div class="lbl">Den</div>
+      <div class="chips">${chip(t, 'Dnes')}${chip(y, 'Včera')}
+        <button class="chip ${other ? 'on' : ''}" onclick="this.nextElementSibling.showPicker()">📅 ${other ? fmtDay(d.day) : 'Jiný…'}</button>
+        <input type="date" class="hiddenDate" value="${d.day}" max="${t}" onchange="A.day(this.value)"></div>
+      <div class="lbl">Popis</div>
+      <input class="inp" id="a-desc" autocomplete="off" value="${esc(d.description)}" placeholder="např. server backend" oninput="ui.draft.description=this.value;A.sugg()">
+      <div class="chips" id="a-sugg" style="margin-top:6px"></div>
+      <div class="seg"><button class="${d.mode === 'range' ? 'on' : ''}" onclick="A.mode('range')">Od – do</button><button class="${d.mode === 'dur' ? 'on' : ''}" onclick="A.mode('dur')">Jen doba</button></div>
+      ${d.mode === 'range'
+        ? `<div class="wheels"><span class="wl">Od</span><div class="wheel" id="a-sh"></div>:<div class="wheel" id="a-sm"></div><span class="wl">Do</span><div class="wheel" id="a-eh"></div>:<div class="wheel" id="a-em"></div></div>`
+        : `<div class="wheels"><span class="wl">Doba</span><div class="wheel" id="a-dh"></div><span>h</span><div class="wheel" id="a-dm"></div><span>min</span></div>`}
+      <div id="a-derived"></div>
+      ${ui.err ? `<div class="err">${ui.err}</div>` : ''}
+      <div class="actions">${d.id ? `<button class="btn danger" onclick="A.del()">Smazat</button>` : ''}<span style="flex:1"></span><button class="btn" onclick="A.save()">Uložit</button></div>
+    </div>`;
+  },
+  after() {
+    if (!ui.overlay) return;
+    const d = ui.draft, H = range(0, 23, 1), M = range(0, 59, step);
+    const setH = f => v => { d[f] = hm(v * 60 + toMin(d[f]) % 60); A.refresh(); };
+    const setM = f => v => { d[f] = hm(Math.floor(toMin(d[f]) / 60) * 60 + v); A.refresh(); };
+    if (d.mode === 'range') {
+      initWheel('a-sh', H, Math.floor(toMin(d.start) / 60), setH('start')); initWheel('a-sm', M, toMin(d.start) % 60, setM('start'));
+      initWheel('a-eh', H, Math.floor(toMin(d.end) / 60), setH('end')); initWheel('a-em', M, toMin(d.end) % 60, setM('end'));
+    } else {
+      initWheel('a-dh', range(0, 16, 1), Math.floor(d.minutes / 60), v => { d.minutes = v * 60 + d.minutes % 60; A.refresh(); });
+      initWheel('a-dm', M, d.minutes % 60, v => { d.minutes = Math.floor(d.minutes / 60) * 60 + v; A.refresh(); });
+    }
+    A.sugg(); A.refresh();
+  },
+  sugg() { ui.sugg = recentDescs(ui.draft.description); document.getElementById('a-sugg').innerHTML = ui.sugg.map((s, i) => `<button class="chip" onclick="A.pick(${i})">${esc(s)}</button>`).join(''); },
+  pick(i) { ui.draft.description = ui.sugg[i]; document.getElementById('a-desc').value = ui.sugg[i]; A.sugg(); },
+  refresh() { const el = document.getElementById('a-derived'); if (el) el.innerHTML = derivedHTML(ui.draft); renderSide(); },
+  day(v) { if (v) { ui.draft.day = v; render(); } },
+  mode(m) { ui.draft.mode = m; render(); },
+  save() { const err = commit(ui.draft); if (err) { ui.err = err; return render(); } closeOv(); },
+  del() { if (!confirm('Smazat tento záznam?')) return; del(ui.draft.id, false); closeOv(); },
+};
+
+// ---------- Variant B: one typed line at the bottom ----------
+function parseLine(s) {
+  const r = { start: null, end: null, minutes: null, timeTok: '', description: '', err: null };
+  let rest = ' ' + s + ' ', m = rest.match(/\s(\d{1,2})(?:[:.](\d{2}))?\s*[-–]\s*(\d{1,2})(?:[:.](\d{2}))?(?=\s)/);
+  if (m) {
+    const sh = +m[1], sm = +(m[2] || 0), eh = +m[3], em = +(m[4] || 0);
+    if (sh > 23 || eh > 24 || sm > 59 || em > 59) r.err = 'neplatný čas'; else { r.start = hm(sh * 60 + sm); r.end = hm(eh * 60 + em); }
+    r.timeTok = m[0].trim(); rest = rest.replace(m[0], ' ');
+  } else if ((m = rest.match(/\s(\d+:\d{2}|\d+(?:[.,]\d+)?)\s*h?(?=\s)/))) {
+    r.minutes = parseDur(m[1]); if (r.minutes == null) r.err = 'neplatná doba';
+    r.timeTok = m[0].trim(); rest = rest.replace(m[0], ' ');
+  }
+  r.description = rest.trim().replace(/\s+/g, ' ');
+  return r;
+}
+const B = {
+  name: 'Jeden řádek (psaní)',
+  notes: [
+    '<b>Form:</b> none. One text line at the bottom, always visible: "9-11:30 server backend", "1,5 meeting", "1:20 code review". A live preview shows how it was understood; Enter saves.',
+    '<b>Day:</b> stepper ‹ Dnes › above the line (tap the label for a date picker). It stays put between Entries, for logging several at once.',
+    '<b>Time Range vs Duration:</b> decided by what you type: a range ("9-11") or a single number.',
+    '<b>Description:</b> chips of recent Descriptions above the line, filtered by the typed text; tap completes it.',
+    '<b>Edit:</b> tap an Entry, it is loaded back into the line. <b>Delete:</b> swipe the row left → Smazat; undo in the toast.',
+    '<b>Overnight</b> shows as 23:00–01:00<sup>+1</sup>; <b>overlap</b> as ⚠ in the preview and on the row.',
+  ],
+  add() { document.getElementById('b-in')?.focus(); },
+  tap(id) {
+    const e = find(id); ui.bEdit = id; ui.bDay = e.day;
+    ui.bText = e.start ? `${e.start}-${e.end} ${e.description}` : `${fmtDur(e.minutes)} ${e.description}`; ui.bFocus = true; render();
+  },
+  footer() {
+    const day = ui.bDay || defaultDay();
+    return `<div class="bbar">
+      ${ui.bEdit ? `<div class="bedit"><span>Upravuješ záznam</span><button class="chip" onclick="B.cancel()">Zrušit úpravu</button></div>` : ''}
+      <div class="bday"><button onclick="B.shift(-1)">‹</button>
+        <button class="chip on" onclick="this.nextElementSibling.showPicker()">${dayLabel(day)}</button>
+        <input type="date" class="hiddenDate" value="${day}" max="${today()}" onchange="B.setDay(this.value)">
+        <button onclick="B.shift(1)" ${day >= today() ? 'disabled' : ''}>›</button></div>
+      <div id="b-sugg" class="chips"></div>
+      <div id="b-prev"></div>
+      <form class="bform" onsubmit="event.preventDefault();B.save()">
+        <input id="b-in" class="inp" autocomplete="off" placeholder="9-11:30 server backend" value="${esc(ui.bText || '')}" oninput="ui.bText=this.value;B.refresh()">
+        <button class="btn">${ui.bEdit ? '✓' : '+'}</button></form>
+    </div>`;
+  },
+  row(e) { return `<div class="sw" data-id="${e.id}"><button class="swdel" onclick="B.del(${e.id})">Smazat</button><div class="swc erow">${rowContent(e)}</div></div>`; },
+  draft() {
+    const p = parseLine(ui.bText || ''), day = ui.bDay || defaultDay();
+    return { p, d: { id: ui.bEdit || null, day, description: p.description, mode: p.start ? 'range' : 'dur', start: p.start || '08:00', end: p.end || '09:00', minutes: p.minutes } };
+  },
+  refresh() {
+    const { p, d } = B.draft(), prev = document.getElementById('b-prev'); if (!prev) return;
+    if (!(ui.bText || '').trim()) prev.innerHTML = '<span class="sub">Napiš čas a popis: „9-11:30 server backend“ nebo „1,5 meeting“. Enter uloží.</span>';
+    else {
+      const chips = [];
+      if (p.err) chips.push(`<span class="pc bad">${p.err}</span>`);
+      else if (p.start) {
+        const c = calc(d);
+        chips.push(`<span class="pc">${p.start}–${p.end}${c.overnight ? '<sup>+1</sup>' : ''}</span>`, `<span class="pc">${c.err ? '<span class="pc bad">0 h</span>' : fmtDur(c.minutes)}</span>`);
+        if (c.overlaps.length) chips.push(`<span class="pc w">⚠ překryv: ${c.overlaps.map(o => esc(o.description)).join(', ')}</span>`);
+      } else if (p.minutes != null) chips.push(`<span class="pc">${fmtDur(p.minutes)}</span>`);
+      else chips.push('<span class="pc bad">chybí čas nebo doba</span>');
+      chips.push(p.description ? `<span class="pc">${esc(p.description)}</span>` : '<span class="pc bad">chybí popis</span>');
+      prev.innerHTML = chips.join('');
+    }
+    ui.sugg = recentDescs(p.description).slice(0, 4);
+    document.getElementById('b-sugg').innerHTML = ui.sugg.map((s, i) => `<button class="chip" onclick="B.pick(${i})">${esc(s)}</button>`).join('');
+    renderSide();
+  },
+  pick(i) {
+    const p = parseLine(ui.bText || ''); ui.bText = (p.timeTok ? p.timeTok + ' ' : '') + ui.sugg[i];
+    const el = document.getElementById('b-in'); el.value = ui.bText; el.focus(); B.refresh();
+  },
+  save() {
+    const { p, d } = B.draft();
+    if (p.err) return toast(p.err);
+    if (!p.start && p.minutes == null) return toast('Chybí čas („9-11“) nebo doba („1,5“).');
+    const err = commit(d); if (err) return toast(err);
+    ui.bText = ''; ui.bEdit = null; ui.bFocus = true; render();
+  },
+  cancel() { ui.bText = ''; ui.bEdit = null; render(); },
+  shift(n) { ui.bDay = addDays(ui.bDay || defaultDay(), n); render(); },
+  setDay(v) { if (v) { ui.bDay = v; render(); } },
+  del(id) { if (ui.bEdit === id) B.cancel(); del(id, true); render(); },
+  after() {
+    B.refresh();
+    if (ui.bFocus) { const el = document.getElementById('b-in'); el.focus(); el.setSelectionRange(el.value.length, el.value.length); ui.bFocus = false; }
+    document.querySelectorAll('.sw').forEach(sw => {
+      const c = sw.querySelector('.swc'); let x0 = null, dx = 0, open = false;
+      c.onpointerdown = ev => { x0 = ev.clientX; dx = 0; c.setPointerCapture(ev.pointerId); c.style.transition = 'none'; };
+      c.onpointermove = ev => { if (x0 == null) return; dx = ev.clientX - x0; c.style.transform = `translateX(${Math.min(0, Math.max(-120, (open ? -88 : 0) + dx))}px)`; };
+      c.onpointercancel = () => { x0 = null; c.style.transition = ''; c.style.transform = open ? 'translateX(-88px)' : ''; };
+      c.onpointerup = () => {
+        if (x0 == null) return; c.style.transition = ''; x0 = null;
+        if (Math.abs(dx) < 6) { if (open) { open = false; c.style.transform = ''; } else B.tap(+sw.dataset.id); return; }
+        open = (open ? -88 : 0) + dx < -44; c.style.transform = open ? 'translateX(-88px)' : '';
+      };
+    });
+  },
+};
+
+// ---------- Variant C: the Day as a timeline ----------
+const PX = 0.8; // px per minute
+const C = {
+  name: 'Časová osa dne',
+  notes: [
+    '<b>Form:</b> + opens the Day as a calendar-like timeline (0:00 to 6:00 next morning), a week strip on top to switch Days.',
+    '<b>Create:</b> drag along the timeline with the mouse (on a phone: tap = 1 h block), then type the Description; recent ones as big tiles.',
+    '<b>Adjust:</b> Od / Do with ± by the step. Duration-only Entries live in a "Bez času" lane, set with a slider; a button moves an Entry between lane and timeline.',
+    '<b>Overlap</b> is visible: blocks side by side with an orange outline. <b>Overnight:</b> the block runs into the shaded next-day area, and appears on the next Day as a grey spill-over.',
+    '<b>Edit:</b> tap a block (or an Entry in the Month). <b>Delete</b> in the panel; undo in the toast.',
+  ],
+  add() { ui.cDay = defaultDay(); ui.draft = null; ui.overlay = true; ui.cScroll = null; ui.err = null; render(); },
+  tap(id) { const e = find(id); ui.cDay = e.day; ui.draft = draftFrom(id); ui.overlay = true; ui.err = null; ui.cScroll = e.start ? Math.max(0, toMin(e.start) * PX - 60) : null; render(); },
+  overlay() {
+    const day = ui.cDay, d = ui.draft, editing = e => d && d.id === e.id;
+    const mon = addDays(day, -((parseIso(day).getDay() + 6) % 7));
+    const week = range(0, 6, 1).map(i => {
+      const x = addDays(mon, i), tot = state.entries.filter(e => e.day === x).reduce((a, e) => a + e.minutes, 0);
+      return `<button class="wd ${x === day ? 'on' : ''} ${x === today() ? 'today' : ''}" onclick="C.day('${x}')"><span>${WD[parseIso(x).getDay()]}</span><b>${parseIso(x).getDate()}</b><span class="sub">${tot ? fmtDur(tot) : '·'}</span></button>`;
+    }).join('');
+    let lane = state.entries.filter(e => e.day === day && !e.start && !editing(e))
+      .map(e => `<button class="chip" onclick="C.sel(${e.id})">${esc(e.description)} ${fmtDur(e.minutes)}</button>`).join('');
+    if (d && d.mode === 'dur' && d.day === day) lane += `<span class="chip draftchip">${esc(d.description || 'nový')} ${fmtDur(d.minutes)}</span>`;
+    const items = [];
+    state.entries.filter(e => e.start && e.day === day && !editing(e)).forEach(e => items.push({ e, s: toMin(e.start), len: e.minutes }));
+    state.entries.filter(e => e.day === addDays(day, -1) && isOvernight(e) && !editing(e)).forEach(e => items.push({ e, s: toMin(e.start) - 1440, len: e.minutes, spill: true }));
+    if (d && d.mode === 'range' && d.day === day) items.push({ draft: true, s: toMin(d.start), len: calc(d).minutes || step, e: { description: d.description || 'nový záznam', start: d.start, end: d.end } });
+    items.sort((a, b) => a.s - b.s);
+    const hit = (a, b) => a.s < b.s + b.len && b.s < a.s + a.len;
+    items.forEach((it, i) => { it.lane = items.slice(0, i).some(o => o.lane === 0 && hit(o, it)) ? 1 : 0; it.ov = items.some(o => o !== it && hit(o, it)); });
+    const blocks = items.filter(it => it.s + it.len > 0).map(it => {
+      const s0 = Math.max(0, it.s);
+      return `<div class="blk ${it.draft ? 'draft' : ''} ${it.spill ? 'spill' : ''} ${it.ov ? 'ov' : ''} lane${it.lane}" style="top:${s0 * PX}px;height:${(it.s + it.len - s0) * PX}px"
+        ${it.draft ? '' : `onclick="C.sel(${it.e.id})"`}><b>${esc(it.e.description)}</b> <span>${it.e.start}–${it.e.end}${it.spill ? ' (od předchozího dne)' : ''}</span></div>`;
+    }).join('');
+    const hours = range(0, 29, 1).map(h => `<div class="hr" style="top:${h * 60 * PX}px"><span>${pad(h % 24)}:00</span></div>`).join('');
+    return `<div class="full">
+      <header class="bar"><button onclick="closeOv()">‹</button><h1>${dayLabel(day)}</h1></header>
+      <div class="week"><button onclick="C.day('${addDays(day, -7)}')">‹</button>${week}<button onclick="C.day('${addDays(day, 7)}')">›</button></div>
+      <div class="lane"><span class="sub">Bez času:</span>${lane}<button class="chip" onclick="C.newDur()">+ jen doba</button></div>
+      <div class="tlwrap" id="c-wrap"><div class="tl" id="c-tl" style="height:${30 * 60 * PX}px"><div class="nextday" style="top:${1440 * PX}px">následující den</div>
+        ${hours}${blocks}<div class="blk ghost" id="c-ghost" style="display:none"></div></div></div>
+      <div class="cpanel">${C.panel()}</div></div>`;
+  },
+  panel() {
+    const d = ui.draft;
+    if (!d) return '<div class="sub">Táhni myší po ose (na telefonu ťukni) a vznikne nový záznam. Ťuknutím na blok ho upravíš.</div>';
+    return `<input id="c-desc" class="inp" autocomplete="off" placeholder="Popis" value="${esc(d.description)}" oninput="ui.draft.description=this.value;C.tiles()">
+      <div class="tiles" id="c-tiles"></div>
+      ${d.mode === 'range'
+        ? `<div class="adj"><span>Od</span><button onclick="C.nudge('start',-1)">−</button><b>${d.start}</b><button onclick="C.nudge('start',1)">+</button>
+             <span style="margin-left:6px">Do</span><button onclick="C.nudge('end',-1)">−</button><b>${d.end}</b><button onclick="C.nudge('end',1)">+</button></div>`
+        : `<div class="adj"><span>Doba</span><button onclick="C.durBy(-${step})">−</button><b id="c-durv">${fmtDur(d.minutes)}</b><button onclick="C.durBy(${step})">+</button></div>
+           <input type="range" min="0" max="720" step="${step}" value="${d.minutes}" oninput="C.durSet(+this.value)" style="width:100%">`}
+      <div id="c-derived">${derivedHTML(d)}</div>
+      ${ui.err ? `<div class="err">${ui.err}</div>` : ''}
+      <div class="actions">${d.id ? `<button class="btn danger" onclick="C.del()">Smazat</button>` : ''}
+        <button class="chip" onclick="C.toggleMode()">${d.mode === 'range' ? '→ bez času' : '→ na osu'}</button>
+        <span style="flex:1"></span><button class="btn ghost" onclick="C.cancel()">Zrušit</button><button class="btn" onclick="C.save()">Uložit</button></div>`;
+  },
+  tiles() {
+    const el = document.getElementById('c-tiles'); if (!el) return;
+    ui.sugg = recentDescs(ui.draft.description).slice(0, 4);
+    el.innerHTML = ui.sugg.map((s, i) => `<button onclick="C.pick(${i})">${esc(s)}</button>`).join(''); renderSide();
+  },
+  pick(i) { ui.draft.description = ui.sugg[i]; render(); },
+  sel(id) { ui.draft = draftFrom(id); ui.err = null; render(); },
+  day(x) { ui.cDay = x; ui.draft = null; ui.err = null; render(); },
+  newDur() { ui.draft = { id: null, day: ui.cDay, description: '', mode: 'dur', ...defaultTimes(ui.cDay), minutes: 60 }; ui.err = null; render(); },
+  nudge(f, dir) { ui.draft[f] = hm(toMin(ui.draft[f]) + dir * step); render(); },
+  durBy(n) { ui.draft.minutes = Math.max(0, ui.draft.minutes + n); render(); },
+  durSet(v) { ui.draft.minutes = v; document.getElementById('c-durv').textContent = fmtDur(v); document.getElementById('c-derived').innerHTML = derivedHTML(ui.draft); },
+  toggleMode() {
+    const d = ui.draft;
+    if (d.mode === 'range') { d.minutes = calc(d).minutes; d.mode = 'dur'; }
+    else { const s = toMin(defaultTimes(d.day).start); d.start = hm(s); d.end = hm(s + d.minutes); d.mode = 'range'; ui.cScroll = Math.max(0, s * PX - 60); }
+    render();
+  },
+  save() { const err = commit(ui.draft); if (err) { ui.err = err; return render(); } ui.draft = null; ui.err = null; render(); },
+  cancel() { ui.draft = null; ui.err = null; render(); },
+  del() { const id = ui.draft.id; ui.draft = null; del(id, true); render(); },
+  after() {
+    if (!ui.overlay) return;
+    const wrap = document.getElementById('c-wrap'), tl = document.getElementById('c-tl'), ghost = document.getElementById('c-ghost');
+    wrap.scrollTop = ui.cScroll ?? 7 * 60 * PX;
+    wrap.onscroll = () => { ui.cScroll = wrap.scrollTop; };
+    if (ui.draft) C.tiles();
+    let drag = null;
+    const minAt = ev => { const r = tl.getBoundingClientRect(); return Math.max(0, Math.min(30 * 60, Math.round((ev.clientY - r.top) / PX / step) * step)); };
+    tl.onpointerdown = ev => {
+      if (ev.target.closest('.blk')) return;
+      drag = { a: minAt(ev), b: minAt(ev), mouse: ev.pointerType === 'mouse' };
+      if (drag.mouse) { tl.setPointerCapture(ev.pointerId); ev.preventDefault(); }
+    };
+    tl.onpointermove = ev => {
+      if (!drag || !drag.mouse) return; drag.b = minAt(ev);
+      const s = Math.min(drag.a, drag.b), e = Math.max(drag.a, drag.b);
+      Object.assign(ghost.style, { display: 'block', top: s * PX + 'px', height: Math.max(e - s, step) * PX + 'px' }); ghost.textContent = `${hm(s)}–${hm(e)}`;
+    };
+    tl.onpointercancel = () => { drag = null; };
+    tl.onpointerup = () => {
+      if (!drag) return;
+      let s = Math.min(drag.a, drag.b), e = Math.max(drag.a, drag.b); drag = null;
+      if (e - s < step) { s = Math.floor(s / 30) * 30; e = s + 60; }
+      if (s >= 1440) return toast('Začátek musí být v tento den.');
+      if (e - s >= 1440) e = s + 1440 - step;
+      ui.draft = { id: null, day: ui.cDay, description: '', mode: 'range', start: hm(s), end: hm(e), minutes: e - s }; ui.err = null;
+      render(); document.getElementById('c-desc')?.focus();
+    };
+  },
+};
+
+// ---------- Variant D: full-screen wizard with an Android-style clock face ----------
+const STEPS = ['desc', 'day', 'time', 'sum'];
+function dialSVG() {
+  const d = ui.draft, f = ui.dField, val = toMin(d[f]), h = Math.floor(val / 60), m = val % 60;
+  const pos = (i, r) => [120 + r * Math.sin(i * Math.PI / 6), 120 - r * Math.cos(i * Math.PI / 6)];
+  const txt = ([x, y], t, on, small) => `<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="central" font-size="${small ? 12 : 15}" fill="${on ? '#fff' : small ? '#666' : '#222'}" pointer-events="none">${t}</text>`;
+  let nums = '', sel;
+  if (ui.dPart === 'h') {
+    for (let i = 0; i < 12; i++) { const o = i === 0 ? 12 : i, inn = i === 0 ? 0 : i + 12; nums += txt(pos(i, 96), o, o === h) + txt(pos(i, 62), pad(inn), inn === h, true); }
+    sel = h >= 1 && h <= 12 ? pos(h % 12, 96) : pos(h % 12, 62);
+  } else {
+    for (let i = 0; i < 12; i++) nums += txt(pos(i, 96), pad(i * 5), i * 5 === m);
+    sel = pos(m / 5, 96);
+  }
+  return `<svg id="dial" viewBox="0 0 240 240" width="240" height="240" onclick="D.dialClick(event)">
+    <circle cx="120" cy="120" r="118" fill="#eeeaf6"/><line x1="120" y1="120" x2="${sel[0]}" y2="${sel[1]}" stroke="#5b3df5" stroke-width="2"/>
+    <circle cx="${sel[0]}" cy="${sel[1]}" r="17" fill="#5b3df5"/><circle cx="120" cy="120" r="3" fill="#5b3df5"/>${nums}</svg>`;
+}
+const D = {
+  name: 'Ciferník, krok za krokem',
+  notes: [
+    '<b>Form:</b> full-screen wizard, one question per screen: Popis → Den → Čas → Shrnutí.',
+    '<b>Description:</b> big list of recent Descriptions; one tap chooses and continues.',
+    '<b>Day:</b> chips Dnes / Včera / Předevčírem + month calendar (hours per Day; no future Days).',
+    '<b>Time:</b> Android-style clock face: hour (outer ring 1–12, inner 13–00), then minutes by the step; moves on from start to end by itself. <b>Duration:</b> big number with ± buttons and presets.',
+    '<b>Edit:</b> tap an Entry → the summary; tap a row to change it. <b>Delete</b> there, with a confirm. Overnight and overlap shown on the time screen and the summary.',
+  ],
+  add() { ui.draft = newDraft(); ui.dStep = 'desc'; ui.dBack = null; ui.dField = 'start'; ui.dPart = 'h'; ui.overlay = true; ui.err = null; render(); },
+  tap(id) { ui.draft = draftFrom(id); ui.dStep = 'sum'; ui.dBack = 'sum'; ui.dField = 'start'; ui.dPart = 'h'; ui.overlay = true; ui.err = null; render(); },
+  overlay() {
+    const d = ui.draft, s = ui.dStep, i = STEPS.indexOf(s);
+    const dots = STEPS.map(x => `<span class="dot ${x === s ? 'on' : ''}"></span>`).join('');
+    const back = ui.dBack === 'sum' && s !== 'sum' ? "D.step('sum')" : i === 0 || (s === 'sum' && d.id) ? 'closeOv()' : `D.step('${STEPS[i - 1]}')`;
+    let title, body, foot = `<button class="btn wide" onclick="D.next()">Dál</button>`;
+    if (s === 'desc') {
+      title = 'Co jsi dělal?';
+      body = `<input id="d-desc" class="inp" style="font-size:18px" autocomplete="off" placeholder="např. server backend" value="${esc(d.description)}" oninput="ui.draft.description=this.value;D.list()">
+        <div class="dlist" id="d-list" style="margin-top:8px"></div>`;
+    } else if (s === 'day') {
+      title = 'Kdy?';
+      const t = today(), k = ui.dCal || mKey(d.day), first = parseIso(`${k}-01`), n = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+      const chip = (x, l) => `<button class="chip ${d.day === x ? 'on' : ''}" onclick="D.day('${x}')">${l}</button>`;
+      let cal = ['po', 'út', 'st', 'čt', 'pá', 'so', 'ne'].map(w => `<div class="h">${w}</div>`).join('') + '<div></div>'.repeat((first.getDay() + 6) % 7);
+      for (let dd = 1; dd <= n; dd++) {
+        const x = `${k}-${pad(dd)}`, tot = state.entries.filter(e => e.day === x).reduce((a, e) => a + e.minutes, 0);
+        cal += `<button class="${x === d.day ? 'on' : ''} ${x === t ? 'today' : ''}" ${x > t ? 'disabled' : ''} onclick="D.day('${x}')">${dd}<span>${tot ? fmtDur(tot) : ''}</span></button>`;
+      }
+      body = `<div class="chips">${chip(t, 'Dnes')}${chip(addDays(t, -1), 'Včera')}${chip(addDays(t, -2), 'Předevčírem')}</div>
+        <div class="calhead"><button onclick="go({dCal:'${addMonths(k, -1)}'})">‹</button><b>${cap(mName(k))}</b><button ${k >= curKey() ? 'disabled style="opacity:.2"' : ''} onclick="go({dCal:'${addMonths(k, 1)}'})">›</button></div>
+        <div class="cal">${cal}</div>`;
+    } else if (s === 'time') {
+      title = dayLabel(d.day);
+      const part = (f, p, t) => `<span class="${ui.dField === f && ui.dPart === p ? 'hl' : ''}" onclick="event.stopPropagation();D.field('${f}','${p}')">${t}</span>`;
+      const tf = (f, l) => `<button class="tf ${ui.dField === f ? 'on' : ''}" onclick="D.field('${f}','h')"><span class="sub">${l}</span><b>${part(f, 'h', d[f].slice(0, 2))}:${part(f, 'm', d[f].slice(3))}</b></button>`;
+      body = `<div class="seg"><button class="${d.mode === 'range' ? 'on' : ''}" onclick="D.mode('range')">Od – do</button><button class="${d.mode === 'dur' ? 'on' : ''}" onclick="D.mode('dur')">Jen doba</button></div>
+        ${d.mode === 'range'
+          ? `<div class="dtimes">${tf('start', 'Od')}<span>→</span>${tf('end', 'Do')}</div>${dialSVG()}`
+          : `<div class="durbig">${fmtDur(d.minutes)}</div>
+             <div class="durbtns"><button onclick="D.dur(-60)">−1 h</button><button onclick="D.dur(-${step})">−${step}</button><button onclick="D.dur(${step})">+${step}</button><button onclick="D.dur(60)">+1 h</button></div>
+             <div class="chips" style="justify-content:center">${[30, 60, 120, 240, 480].map(x => `<button class="chip ${d.minutes === x ? 'on' : ''}" onclick="D.durSet(${x})">${fmtDur(x)}</button>`).join('')}</div>`}
+        ${derivedHTML(d)}`;
+    } else {
+      title = d.id ? 'Záznam' : 'Shrnutí';
+      const c = calc(d);
+      const row = (st, l, v) => `<button onclick="D.edit('${st}')"><span>${l}</span><span>${v} ›</span></button>`;
+      body = `<div class="sumcard">
+          ${row('desc', 'Popis', d.description ? `<b>${esc(d.description)}</b>` : '<span style="color:#b00020">chybí</span>')}
+          ${row('day', 'Den', dayLabel(d.day))}
+          ${row('time', d.mode === 'range' ? 'Čas' : 'Doba', d.mode === 'range' ? `${d.start}–${d.end}${c.overnight ? '<sup>+1</sup>' : ''} · <b>${c.err ? '—' : fmtDur(c.minutes)}</b>` : `<b>${fmtDur(d.minutes)}</b>`)}
+        </div>${derivedHTML(d)}${ui.err ? `<div class="err">${ui.err}</div>` : ''}`;
+      foot = `${d.id ? `<button class="btn danger" onclick="D.del()">Smazat</button>` : ''}<span style="flex:1"></span><button class="btn" onclick="D.save()">Uložit</button>`;
+    }
+    return `<div class="full"><header class="bar"><button onclick="${back}">‹</button><h1>${title}</h1><span class="dots">${dots}</span></header>
+      <div class="scroll dbody">${body}</div><div class="dfoot">${foot}</div></div>`;
+  },
+  after() { if (ui.overlay && ui.dStep === 'desc') { D.list(); const el = document.getElementById('d-desc'); el.focus(); } },
+  list() {
+    ui.sugg = recentDescs(ui.draft.description);
+    const last = desc => { const e = [...state.entries].filter(x => x.description === desc).sort((a, b) => b.day.localeCompare(a.day))[0]; return relDay(e.day) || fmtDay(e.day); };
+    document.getElementById('d-list').innerHTML = ui.sugg.map((s, i) => `<button onclick="D.pick(${i})"><span>${esc(s)}</span><span class="sub">${last(s)}</span></button>`).join('');
+    renderSide();
+  },
+  pick(i) { ui.draft.description = ui.sugg[i]; D.next(); },
+  step(s) { ui.dStep = s; if (s === 'time') { ui.dField = 'start'; ui.dPart = 'h'; } ui.err = null; render(); },
+  next() {
+    if (ui.dStep === 'desc' && !ui.draft.description.trim()) return toast('Vyplň popis.');
+    D.step(ui.dBack === 'sum' ? 'sum' : STEPS[STEPS.indexOf(ui.dStep) + 1]);
+  },
+  edit(s) { ui.dBack = 'sum'; D.step(s); },
+  day(x) { ui.draft.day = x; D.next(); },
+  mode(m) { ui.draft.mode = m; render(); },
+  field(f, p) { ui.dField = f; ui.dPart = p; render(); },
+  dur(n) { ui.draft.minutes = Math.max(0, ui.draft.minutes + n); render(); },
+  durSet(n) { ui.draft.minutes = n; render(); },
+  dialClick(ev) {
+    const r = document.getElementById('dial').getBoundingClientRect();
+    const x = (ev.clientX - r.left) * 240 / r.width - 120, y = (ev.clientY - r.top) * 240 / r.height - 120;
+    const ang = (Math.atan2(x, -y) * 180 / Math.PI + 360) % 360, d = ui.draft, f = ui.dField, val = toMin(d[f]);
+    if (ui.dPart === 'h') {
+      const i = Math.round(ang / 30) % 12, h = Math.hypot(x, y) < 79 ? (i === 0 ? 0 : i + 12) : (i === 0 ? 12 : i);
+      d[f] = hm(h * 60 + val % 60); ui.dPart = 'm';
+    } else {
+      d[f] = hm(Math.floor(val / 60) * 60 + Math.round(ang / 6 / step) * step % 60);
+      if (f === 'start') { ui.dField = 'end'; ui.dPart = 'h'; }
+    }
+    render();
+  },
+  save() { const err = commit(ui.draft); if (err) { ui.err = err; return render(); } closeOv(); toast('Uloženo'); },
+  del() { if (!confirm('Smazat tento záznam?')) return; del(ui.draft.id, false); closeOv(); },
+};
+
+// ---------- variants, switcher, render ----------
+const VARIANTS = { A, B, C, D };
+const KEYS = Object.keys(VARIANTS);
+let variant = new URLSearchParams(location.search).get('variant');
+if (!KEYS.includes(variant)) variant = 'A';
+const V = () => VARIANTS[variant];
+function cycle(d) {
+  variant = KEYS[(KEYS.indexOf(variant) + d + KEYS.length) % KEYS.length];
+  const u = new URL(location); u.searchParams.set('variant', variant); history.replaceState(null, '', u);
+  ui = {}; hideToast(); render();
+}
+document.addEventListener('keydown', e => {
+  if (e.target.closest('input,textarea,select,[contenteditable]')) return;
+  if (e.key === 'ArrowLeft') cycle(-1);
+  if (e.key === 'ArrowRight') cycle(1);
+});
+function setStep(n) { step = n; log(`step ${n} min`); render(); }
+function renderSide() {
+  document.getElementById('steps').innerHTML = [1, 5, 15].map(n => `<button ${n === step ? 'disabled' : ''} onclick="setStep(${n})">${n} min</button>`).join('');
+  document.getElementById('vlabel').textContent = `${variant} (${V().name})`;
+  document.getElementById('notes').innerHTML = V().notes.map(n => `<li>${n}</li>`).join('');
+  document.getElementById('log').innerHTML = logLines.map(l => `<li>${esc(l)}</li>`).join('');
+  document.getElementById('state').textContent = JSON.stringify({ variant, step, draft: ui.draft || null, entries: state.entries }, null, 1);
+}
+function render() {
+  const v = V(), hs = document.getElementById('hostScroll'), keep = hs ? hs.scrollTop : 0;
+  document.getElementById('screen').innerHTML = host();
+  document.getElementById('hostScroll').scrollTop = keep;
+  const ov = document.getElementById('overlay'), html = ui.overlay && v.overlay ? v.overlay() : '';
+  ov.innerHTML = html; ov.className = html ? 'open' : '';
+  v.after && v.after();
+  renderSide();
+}
+seed();
+</script>
+</body>
+</html>
