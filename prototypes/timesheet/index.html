@@ -96,6 +96,16 @@
   .e-tab tr.more td:first-child { border-top-color: transparent; }
   .e-tab tfoot td { font-weight: 700; border-top: 2px solid #888; background: #f1f1f1; }
 
+  /* F: Entry table (A's look) with every Day */
+  .f-tab th { border-bottom: 1px solid #111; padding: 1.5mm 2mm; font-size: 9pt; }
+  .f-tab { font-size: 9.5pt; }
+  .f-tab td { padding: .45mm 2mm; border-bottom: 1px solid #e4e4e4; vertical-align: top; line-height: 1.3; }
+  .f-tab tr.newday td { border-top: 1px solid #bbb; }
+  .f-tab tr.we td { background: #efefef; }
+  .f-tab tr.we.empty td { color: #888; }
+  .f-sum { margin-left: auto; width: 70mm; margin-top: 3mm; }
+  .f-sum td { padding: 1.5mm 2mm; border-top: 2px solid #111; font-weight: 700; font-size: 11pt; }
+
   /* D: calendar + compact list */
   .d-head { text-align: center; margin-bottom: 4mm; }
   .d-head h1 { margin: 0; font-size: 20pt; font-weight: 300; letter-spacing: .02em; }
@@ -124,7 +134,7 @@
     #page { width: auto; min-height: 0; padding: 0; box-shadow: none; background-image: none; }
     #page::after { display: none; }
     .foot { display: none; }
-    .a-tab thead, .c-tab thead { display: table-header-group; }
+    .a-tab thead, .c-tab thead, .e-tab thead, .f-tab thead { display: table-header-group; }
   }
 </style>
 <style id="pagefoot"></style>
@@ -383,6 +393,31 @@ const VARIANTS = {
         <table class="e-tab"><thead><tr><th style="width:24mm">${t().date}</th><th>${t().desc}</th><th class="num" style="width:17mm">${t().from}</th><th class="num" style="width:17mm">${t().to}</th><th class="num" style="width:20mm">${t().dur}</th></tr></thead>
         <tbody>${rows}</tbody>
         <tfoot><tr><td colspan="4">${t().total}</td><td class="num">${dur(X.minutes)}</td></tr></tfoot></table>${foot()}`;
+    },
+  },
+  F: {
+    name: 'Entry table, every Day',
+    notes: [
+      '<b>A\'s look</b> (bold title, heavy rule, horizontal lines only) <b>with a row for every calendar Day</b>, worked or not.',
+      'Columns: Date | Description | From–to | Duration. Date on the first row of each Day only; duration-only Entries show "—" in From–to.',
+      'Weekends: grey fill, grey text.',
+      '<b>No money</b>: only total Duration at the end. (Currency, rounding and the arithmetic check don\'t apply.)',
+    ],
+    render(M, X) {
+      const [y, m] = M.key.split('-').map(Number), days = new Date(y, m, 0).getDate();
+      let rows = '';
+      for (let d = 1; d <= days; d++) {
+        const k = `${M.key}-${pad(d)}`, wd = new Date(y, m - 1, d).getDay(), we = wd === 0 || wd === 6 ? 'we' : '';
+        (X.byDay[k] || [null]).forEach((e, i) => {
+          rows += `<tr class="${we} ${i === 0 ? 'newday' : ''} ${e ? '' : 'empty'}"><td>${i === 0 ? dayLbl(k) : ''}</td><td>${e ? esc(e.description) : ''}</td>
+            <td class="num">${e ? rangeLbl(e) : ''}</td><td class="num">${e ? dur(e.minutes) : ''}</td></tr>`;
+        });
+      }
+      return `<div class="a-head"><div><h1>${t().title}</h1><div>${monthTitle(M.key)}</div></div>
+        <div class="who">${name() ? `<b>${esc(name())}</b>` : ''}${sub() ? `<div class="muted">${esc(sub())}</div>` : ''}</div></div>
+        <table class="f-tab"><thead><tr><th style="width:22mm">${t().date}</th><th>${t().desc}</th><th class="num" style="width:28mm">${t().range}</th><th class="num" style="width:22mm">${t().dur}</th></tr></thead>
+        <tbody>${rows}</tbody></table>
+        <table class="f-sum"><tr><td>${t().total}</td><td class="num">${dur(X.minutes)}</td></tr></table>${foot()}`;
     },
   },
 };
