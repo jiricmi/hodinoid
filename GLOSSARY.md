@@ -39,5 +39,5 @@ The PDF summary of one Month: its Entries, total Duration, Hourly Rate and Amoun
 _Avoid_: Report, statement, invoice
 
 **Částka k fakturaci / Amount to Invoice**:
-A Month's total Duration times its Hourly Rate. No VAT is added.
+A Month's total Duration in decimal hours, rounded to two places, times its Hourly Rate, rounded to two places (haléře, cents). Computed from the rounded hours so it matches an invoice written from the Timesheet. No VAT is added.
 _Avoid_: Total, price, earnings
