@@ -41,7 +41,7 @@
   .num { text-align: right !important; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .muted { color: #777; }
   .dec { color: #777; font-size: 8.5pt; margin-left: 4px; }
-  .ovn { font-size: 7pt; vertical-align: super; color: #555; }
+  .ovn { font-size: 7pt; vertical-align: super; line-height: 0; color: #555; }
   .foot { margin-top: 10mm; font-size: 8pt; color: #888; }
 
   /* A: classic Entry table */
@@ -84,6 +84,17 @@
   .c-box { border: 2px solid #111; padding: 3mm 4mm; align-self: start; }
   .c-box div { display: flex; justify-content: space-between; padding: .8mm 0; }
   .c-box .amt { font-weight: 700; font-size: 12pt; border-top: 1px solid #111; margin-top: 1mm; padding-top: 2mm; }
+
+  /* E: spreadsheet, every Day */
+  .e-head { display: flex; align-items: baseline; gap: 4mm; margin-bottom: 4mm; }
+  .e-head h1 { font-size: 14pt; margin: 0; font-weight: 600; }
+  .e-head .e-who { margin-left: auto; text-align: right; }
+  .e-tab { font-size: 9pt; }
+  .e-tab th, .e-tab td { border: 1px solid #c8c8c8; padding: .55mm 2mm; height: 5.6mm; }
+  .e-tab th { background: #f1f1f1; font-weight: 600; }
+  .e-tab tr.we td { background: #fbdada; }
+  .e-tab tr.more td:first-child { border-top-color: transparent; }
+  .e-tab tfoot td { font-weight: 700; border-top: 2px solid #888; background: #f1f1f1; }
 
   /* D: calendar + compact list */
   .d-head { text-align: center; margin-bottom: 4mm; }
@@ -205,12 +216,12 @@ function month() {
 
 // ---------- i18n + formatting ----------
 const T = {
-  cs: { title: 'Výkaz práce', date: 'Datum', range: 'Od–do', desc: 'Popis', dur: 'Doba', total: 'Doba celkem', rate: 'Hodinová sazba',
+  cs: { title: 'Výkaz práce', date: 'Datum', range: 'Od–do', from: 'Od', to: 'Do', desc: 'Popis', dur: 'Doba', total: 'Doba celkem', rate: 'Hodinová sazba',
         amount: 'Částka k fakturaci', work: 'Práce', dayTotal: 'Za den', byDesc: 'Podle popisu', share: 'Podíl', entries: 'záznamů',
         days: 'dní', created: 'Vytvořeno', inApp: 'v aplikaci Hodinoid', noRate: 'sazba nezadána', perH: '/h',
         months: ['leden','únor','březen','duben','květen','červen','červenec','srpen','září','říjen','listopad','prosinec'],
         wd: ['ne','po','út','st','čt','pá','so'], wdCal: ['po','út','st','čt','pá','so','ne'], loc: 'cs-CZ', file: 'vykaz', fileW: 'Vykaz' },
-  en: { title: 'Timesheet', date: 'Date', range: 'From–to', desc: 'Description', dur: 'Duration', total: 'Total duration', rate: 'Hourly rate',
+  en: { title: 'Timesheet', date: 'Date', range: 'From–to', from: 'From', to: 'To', desc: 'Description', dur: 'Duration', total: 'Total duration', rate: 'Hourly rate',
         amount: 'Amount to invoice', work: 'Work', dayTotal: 'Day', byDesc: 'By description', share: 'Share', entries: 'entries',
         days: 'days', created: 'Created', inApp: 'in Hodinoid', noRate: 'rate not set', perH: '/h',
         months: ['January','February','March','April','May','June','July','August','September','October','November','December'],
@@ -342,6 +353,36 @@ const VARIANTS = {
         <div class="d-cal">${cells}</div>
         <div class="d-formula">${dur(X.minutes)} × ${rateLbl(M)} = <b>${money(X.amount)}</b></div>
         <div class="d-list">${list}</div>${foot()}`;
+    },
+  },
+  E: {
+    name: 'Spreadsheet, every Day',
+    notes: [
+      '<b>Like the hand-made spreadsheet</b>: a row for every calendar Day 1–31, worked or not.',
+      'Columns in this order: Date | Description | From | To | Duration. Duration-only Entries leave From/To empty.',
+      'A Day with several Entries gets several rows; the date is printed on the first one only.',
+      'Weekends filled light red. Plain gridlines, no colour band, no boxes.',
+      '<b>No money at all</b>: no Hourly Rate, no Amount to Invoice. Only total Duration at the bottom. (Currency, rounding and the arithmetic check below don\'t apply.)',
+    ],
+    render(M, X) {
+      const [y, m] = M.key.split('-').map(Number), days = new Date(y, m, 0).getDate();
+      let rows = '';
+      for (let d = 1; d <= days; d++) {
+        const k = `${M.key}-${pad(d)}`, wd = new Date(y, m - 1, d).getDay(), we = wd === 0 || wd === 6 ? 'we' : '';
+        const es = X.byDay[k] || [null];
+        es.forEach((e, i) => {
+          rows += `<tr class="${we} ${i === 0 ? 'first' : 'more'}"><td>${i === 0 ? dayLbl(k) : ''}</td>
+            <td>${e ? esc(e.description) : ''}</td>
+            <td class="num">${e && e.start != null ? clock(e.start) : ''}</td>
+            <td class="num">${e && e.start != null ? clock(e.end) + (e.end >= 1440 ? '<span class="ovn">+1</span>' : '') : ''}</td>
+            <td class="num">${e ? dur(e.minutes) : ''}</td></tr>`;
+        });
+      }
+      return `<div class="e-head"><h1>${t().title}</h1><span>${monthTitle(M.key)}</span>
+          <span class="e-who">${name() ? esc(name()) : ''}${sub() ? `<br><span class="muted">${esc(sub())}</span>` : ''}</span></div>
+        <table class="e-tab"><thead><tr><th style="width:24mm">${t().date}</th><th>${t().desc}</th><th class="num" style="width:17mm">${t().from}</th><th class="num" style="width:17mm">${t().to}</th><th class="num" style="width:20mm">${t().dur}</th></tr></thead>
+        <tbody>${rows}</tbody>
+        <tfoot><tr><td colspan="4">${t().total}</td><td class="num">${dur(X.minutes)}</td></tr></tfoot></table>${foot()}`;
     },
   },
 };
