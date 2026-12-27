@@ -49,3 +49,11 @@ _Avoid_: Closed, locked, paid
 **Měna / Currency**:
 The one currency all amounts are shown in: CZK, EUR or USD. Only a label: changing it converts nothing.
 _Avoid_: Money, unit
+
+**Záloha / Backup**:
+A copy, in a folder the user picked, of everything in the app: all Entries, Months and Settings. Kept up to date after every change. The app's own data is the original.
+_Avoid_: Export, sync, save
+
+**Obnova / Restore**:
+Replacing everything in the app with the content of a Backup. Never merges the two.
+_Avoid_: Import, load, merge
