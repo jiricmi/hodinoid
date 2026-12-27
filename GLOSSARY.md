@@ -27,11 +27,11 @@ How long an Entry's work took, in whole minutes. Derived from the Time Range whe
 _Avoid_: Hours, length, time spent
 
 **Měsíc / Month**:
-A calendar month the user has opened for invoicing, holding its own Hourly Rate. Entries belong to the Month of their Day.
+A calendar month opened for invoicing, holding its own Hourly Rate. It opens with the first Entry whose Day falls in it and stays open after its last Entry is deleted. Entries belong to the Month of their Day.
 _Avoid_: Period, billing cycle, sheet
 
 **Hodinová sazba / Hourly Rate**:
-The amount charged per hour of Duration in one Month. A new Month starts with the previous Month's rate; changing it affects only that Month.
+The amount charged per hour of Duration in one Month, in the Currency. A new Month starts with the rate of the closest earlier Month, or with none if there is no earlier Month; changing it affects only that Month.
 _Avoid_: Wage, price, tariff
 
 **Výkaz / Timesheet**:
@@ -39,5 +39,13 @@ The PDF summary of one Month: its Entries, total Duration, Hourly Rate and Amoun
 _Avoid_: Report, statement, invoice
 
 **Částka k fakturaci / Amount to Invoice**:
-A Month's total Duration in decimal hours, rounded to two places, times its Hourly Rate, rounded to two places (haléře, cents). Computed from the rounded hours so it matches an invoice written from the Timesheet. No VAT is added.
+A Month's total Duration times its Hourly Rate. No VAT is added. None while the Month has no Hourly Rate.
 _Avoid_: Total, price, earnings
+
+**Vyfakturováno / Invoiced**:
+A mark on a Month saying its invoice has been made. It does not lock the Month; editing it only warns.
+_Avoid_: Closed, locked, paid
+
+**Měna / Currency**:
+The one currency all amounts are shown in: CZK, EUR or USD. Only a label: changing it converts nothing.
+_Avoid_: Money, unit
