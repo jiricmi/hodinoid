@@ -1,0 +1,275 @@
+<!doctype html>
+<!--
+  PROTOTYPE, throwaway. Wayfinder ticket: "What does the app shell look like?"
+  Three structurally different shells (navigation, Settings, Timesheet export, first run,
+  empty states, banners), switchable via ?variant=A|B|C (bottom bar or arrow keys).
+  Month screen content follows "How do Months and their Hourly Rate look and behave?".
+  The + button is a stub: it adds a sample Entry for today. State is in memory only.
+-->
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PROTOTYPE: App shell</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.4 system-ui, sans-serif; background: #e4e6e3; color: #1b2420; }
+  button, input, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  #proto-banner { background: #b00020; color: #fff; text-align: center; padding: 4px; font-size: 12px; }
+  main { display: flex; gap: 28px; padding: 20px 20px 80px; justify-content: center; align-items: flex-start; }
+  #phone { width: 370px; height: 760px; background: #f6f7f4; border-radius: 30px; border: 10px solid #111; position: relative; overflow: hidden; flex-shrink: 0; }
+  #screen { position: absolute; inset: 0; display: flex; flex-direction: column; }
+  aside { width: 420px; font-size: 13px; }
+  aside h3 { margin: 14px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: #555; }
+  aside ul { margin: 0; padding-left: 18px; } aside li { margin-bottom: 4px; }
+  aside button { margin: 0 4px 6px 0; } aside button.on { background: #1f6b4f; color: #fff; }
+  aside pre { background: #fff; padding: 8px; font-size: 11px; border-radius: 6px; white-space: pre-wrap; }
+
+  .bar { display: flex; align-items: center; padding: 12px 8px; gap: 2px; }
+  .bar .ttl { flex: 1; text-align: center; font-size: 18px; font-weight: 650; background: none; border: 0; padding: 4px; }
+  .ic { background: none; border: 0; min-width: 38px; height: 38px; border-radius: 19px; font-size: 20px; }
+  .ic:disabled { opacity: .2; }
+  .scroll { flex: 1; overflow: auto; min-height: 0; }
+  .sub { color: #69736e; font-size: 13px; }
+  .hero { text-align: center; padding: 8px 16px 14px; }
+  .hero .big { font-size: 46px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .hero .amt { font-size: 18px; font-weight: 600; color: #1f6b4f; }
+  .link { background: none; border: 0; color: #1f6b4f; font-weight: 600; padding: 4px 6px; }
+  .badge { display: inline-block; background: #d5eadf; color: #17523c; border-radius: 99px; padding: 2px 10px; font-size: 12px; font-weight: 600; }
+  .day { display: flex; justify-content: space-between; padding: 12px 18px 4px; font-size: 12px; font-weight: 600; color: #69736e; }
+  .row { display: flex; width: 100%; justify-content: space-between; align-items: center; gap: 12px; background: #fff; border: 0; border-bottom: 1px solid #edf0ec; padding: 11px 18px; text-align: left; }
+  .row > span:first-child { min-width: 0; }
+  .row .v { color: #69736e; text-align: right; }
+  .grp { font-size: 12px; font-weight: 700; color: #1f6b4f; padding: 18px 18px 6px; }
+  .fab { position: absolute; right: 18px; bottom: 20px; width: 60px; height: 60px; border-radius: 20px; border: 0; background: #1f6b4f; color: #fff; font-size: 30px; box-shadow: 0 3px 10px #0004; }
+  .btn { background: #1f6b4f; color: #fff; border: 0; border-radius: 12px; padding: 12px 16px; font-weight: 600; }
+  .btn.g { background: #e3e9e4; color: #1b2420; } .btn.w { width: 100%; margin-top: 8px; }
+  .btn:disabled { opacity: .4; }
+  .bn { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14px; font-size: 13px; }
+  .bn > span { flex: 1; } .bn button { background: none; border: 0; font-weight: 700; padding: 6px; }
+  .bn.err { background: #fbdedd; color: #8a1512; } .bn.warn { background: #fdeec7; color: #6b4a00; } .bn.quiet { background: #e6eae6; color: #4d5852; }
+  .empty { text-align: center; padding: 46px 32px; color: #69736e; }
+  .empty b { display: block; color: #1b2420; font-size: 17px; margin-bottom: 6px; }
+  .card { background: #fff; border-radius: 16px; margin: 10px 14px; padding: 14px 16px; }
+  .seg { display: flex; background: #e6eae6; border-radius: 10px; padding: 3px; margin-top: 6px; }
+  .seg button { flex: 1; border: 0; background: none; border-radius: 8px; padding: 7px 4px; }
+  .seg button.on { background: #fff; font-weight: 650; box-shadow: 0 1px 3px #0002; }
+  .inp { width: 100%; border: 1px solid #c4ccc6; border-radius: 10px; padding: 10px; margin-top: 6px; background: #fff; resize: none; }
+  .back { position: absolute; inset: 0; background: #0006; z-index: 5; }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; max-height: 90%; overflow: auto; background: #f6f7f4; border-radius: 20px 20px 0 0; padding: 18px 16px; z-index: 6; }
+  .sheet h2, .fr h2 { margin: 0 0 8px; font-size: 19px; }
+  .sheet .row { border-radius: 10px; margin-bottom: 4px; }
+  .fr { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 28px; }
+  .fr .em { font-size: 52px; } .fr p { color: #4d5852; }
+  .dots { text-align: center; letter-spacing: 6px; color: #1f6b4f; }
+  /* B */
+  .tabs { display: flex; background: #fff; border-top: 1px solid #e0e4e0; }
+  .tabs button { flex: 1; border: 0; background: none; padding: 8px 0 10px; font-size: 12px; color: #69736e; }
+  .tabs button i { display: block; font-style: normal; font-size: 20px; } .tabs button.on { color: #1f6b4f; font-weight: 700; }
+  .page { background: #fff; margin: 4px 22px 12px; padding: 16px 14px; box-shadow: 0 2px 10px #0002; font-size: 9px; min-height: 380px; }
+  .page h4 { margin: 0; font-size: 13px; } .page .ph { display: flex; justify-content: space-between; border-bottom: 2px solid #111; padding-bottom: 6px; white-space: pre-line; }
+  .page table { width: 100%; border-collapse: collapse; } .page td { padding: 3px 2px; border-bottom: 1px solid #eee; } .page tr.we { background: #fdeaea; }
+  .page .tot { text-align: right; margin-top: 10px; }
+  .chk { display: flex; gap: 10px; align-items: center; padding: 9px 0; border-bottom: 1px solid #edf0ec; width: 100%; background: none; border-width: 0 0 1px; text-align: left; }
+  .chk.done { color: #8a938d; text-decoration: line-through; }
+  /* C */
+  .cact { display: flex; gap: 8px; padding: 0 16px 10px; } .cact .btn { flex: 1; padding: 10px 6px; }
+  .cbar { display: flex; align-items: center; background: #e9eee9; padding: 10px 12px; gap: 6px; }
+  .cbar .btn { flex: 1; }
+  .strip { width: 100%; border: 0; text-align: left; padding: 7px 16px; font-size: 13px; display: flex; justify-content: space-between; }
+  .acc { background: #fff; border-radius: 12px; margin-bottom: 6px; padding: 10px 14px; }
+  .acc summary { display: flex; justify-content: space-between; cursor: pointer; }
+
+  #toast { position: absolute; left: 16px; right: 16px; bottom: 96px; background: #222; color: #fff; border-radius: 10px; padding: 10px 14px; font-size: 13px; display: none; z-index: 9; }
+  #switcher { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: #111; color: #fff; border-radius: 99px; padding: 6px 10px; display: flex; gap: 10px; align-items: center; z-index: 99; box-shadow: 0 4px 14px #0005; }
+  #switcher button { background: #333; color: #fff; border: 0; border-radius: 99px; width: 30px; height: 30px; }
+</style>
+</head>
+<body>
+<div id="proto-banner">PROTOTYPE (throwaway). Nothing persists. Switch variants with the bottom bar or ← →.</div>
+<main>
+  <div id="phone"><div id="screen"></div><div id="ov"></div><div id="toast"></div></div>
+  <aside>
+    <h3>Scenario</h3><div id="scen"></div>
+    <h3>Backup state</h3><div id="bk"></div>
+    <h3>Folder picked in first run contains</h3><div id="fold"></div>
+    <h3>What this variant decides</h3><ul id="notes"></ul>
+    <h3>State</h3><pre id="state"></pre>
+  </aside>
+</main>
+<div id="switcher"><button onclick="cycle(-1)">‹</button><span id="vl"></span><button onclick="cycle(1)">›</button></div>
+<script>
+// ---------- helpers ----------
+const MN = ['Leden','Únor','Březen','Duben','Květen','Červen','Červenec','Srpen','Září','Říjen','Listopad','Prosinec'], WD = ['ne','po','út','st','čt','pá','so'];
+const pad = n => String(n).padStart(2, '0'), iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const pd = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const today = iso(new Date()), cur = today.slice(0, 7);
+const addM = (k, n) => iso(new Date(+k.slice(0, 4), +k.slice(5) - 1 + n, 1)).slice(0, 7);
+const mName = k => `${MN[+k.slice(5) - 1]} ${k.slice(0, 4)}`;
+const fDay = s => { const d = pd(s); return `${WD[d.getDay()]} ${d.getDate()}. ${d.getMonth() + 1}.`; };
+const dur = m => `${Math.floor(m / 60)}:${pad(m % 60)}`;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const SYM = { CZK: 'Kč', EUR: '€', USD: '$' };
+const money = x => x.toLocaleString('cs-CZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ' + SYM[S.set.cur];
+// ---------- state ----------
+let S, ui, scen = 'data', folder = 'empty';
+function fresh() { return { entries: [], months: {}, backup: 'ok', firstRun: false, set: { lang: 'Čeština', cur: 'CZK', step: 5, header: '' } }; }
+function rateFor(k) { const p = Object.keys(S.months).filter(x => x < k).sort().pop(); return p ? S.months[p].rate : null; }
+function addE(day, desc, from, to, min) { const k = day.slice(0, 7); S.months[k] ??= { rate: rateFor(k), invoiced: false }; S.entries.push({ day, desc, from, to, min }); }
+function fill(k, rate) {
+  S.months[k] = { rate, invoiced: false };
+  const last = k === cur ? pd(today).getDate() : 28;
+  [['server backend', '08:00', '11:30', 210], ['factory visit', '09:00', '15:00', 360], ['code review', null, null, 90], ['meeting', '13:00', '14:15', 75], ['documentation', '10:00', '12:00', 120], ['server backend', '14:00', '18:30', 270]]
+    .forEach(([d, f, t, m], i) => addE(`${k}-${pad(Math.max(1, last - i * 2))}`, d, f, t, m));
+}
+const SC = {
+  data: ['Data', () => { fill(addM(cur, -2), 600); fill(addM(cur, -1), 650); fill(cur, 650); S.months[addM(cur, -2)].invoiced = true; S.set.header = 'Jana Nováková\nIČO 00000000'; }],
+  first: ['First run', () => { S.firstRun = true; S.backup = 'off'; }],
+  none: ['No Months yet', () => {}],
+  newm: ['New Month, no Entries yet', () => { fill(addM(cur, -1), 650); }],
+  emptied: ['Month whose Entries were deleted', () => { fill(addM(cur, -1), 650); S.months[cur] = { rate: 700, invoiced: false }; }],
+  norate: ['Data, no Hourly Rate', () => { fill(cur, null); }],
+};
+function load(s) { scen = s; S = fresh(); ui = { k: cur, scr: 'month', sheet: null, fr: 0, bi: 0 }; SC[s][1](); render(); }
+function go(p) { Object.assign(ui, p); render(); }
+function set(p) { Object.assign(S.set, p); render(); }
+function toast(t) { const e = document.getElementById('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => e.style.display = 'none', 2600); }
+function add() { addE(today, 'server backend', '09:00', '10:30', 90); ui.k = cur; ui.scr = 'month'; S.firstRun = false; render(); toast('(stub) Záznam přidán'); }
+function share() { toast(`Systémové sdílení: vykaz-${ui.k}.pdf`); }
+function invoiced() { const m = S.months[ui.k]; m.invoiced = !m.invoiced; render(); }
+function pick() { // system folder picker is mocked; outcome chosen in the side panel
+  if (S.firstRun && folder === 'backup') return go({ sheet: 'found' });
+  S.backup = 'ok'; ui.sheet = null; toast('Složka vybrána, zálohováno'); if (S.firstRun) V().frNext(); render();
+}
+function restore() { S = fresh(); SC.data[1](); ui = { k: cur, scr: 'month', sheet: null, fr: 0, bi: 0 }; render(); toast('Obnoveno ze zálohy'); }
+function endFr() { S.firstRun = false; ui.sheet = null; render(); }
+function saveRate() { const v = parseFloat(document.getElementById('rate').value.replace(',', '.')); if (v > 0) S.months[ui.k].rate = v; go({ sheet: null }); }
+function retry() { S.backup = 'ok'; ui.sheet = null; render(); toast('Zálohováno'); }
+// ---------- shared Month content (settled in earlier tickets) ----------
+const es = k => S.entries.filter(e => e.day.startsWith(k)).sort((a, b) => b.day.localeCompare(a.day));
+function sum(k) { const min = es(k).reduce((a, e) => a + e.min, 0), m = S.months[k], rate = m ? m.rate : rateFor(k); return { min, rate, open: !!m, inv: m?.invoiced, amt: rate == null ? null : Math.round(Math.round(min / 60 * 100) * rate) / 100 }; }
+function list(k) { let o = '', l; for (const e of es(k)) { if (e.day !== l) o += `<div class="day"><span>${fDay(l = e.day)}</span></div>`; o += `<button class="row" onclick="toast('Úprava záznamu (vyřešeno dříve)')"><span>${e.desc}<br><span class="sub">${e.from ? e.from + '–' + e.to : 'jen doba'}</span></span><b>${dur(e.min)}</b></button>`; } return o; }
+const arrows = mid => `<button class="ic" ${ui.k >= cur ? 'disabled' : ''} onclick="go({k:'${addM(ui.k, 1)}'})">‹</button><button class="ttl" onclick="go({sheet:'months'})">${mName(ui.k)} ▾</button><button class="ic" onclick="go({k:'${addM(ui.k, -1)}'})">›</button>`;
+const rateLine = s => s.rate == null ? '' : s.open ? `<button class="link" onclick="go({sheet:'rate'})">${s.rate} ${SYM[S.set.cur]}/h ✎</button>` : `<span class="sub">${s.rate} ${SYM[S.set.cur]}/h z minulého měsíce</span>`;
+// severity order: failed Backup, missing Hourly Rate, Backup off
+function banners() {
+  const o = [];
+  if (S.backup === 'failed') o.push({ c: 'err', t: 'Záloha selhala, naposledy zálohováno včera 18:20', a: '<button onclick="retry()">Zkusit</button><button onclick="pick()">Složka</button>' });
+  if (S.months[ui.k] && S.months[ui.k].rate == null) o.push({ c: 'warn', id: 'rate', t: 'Měsíc nemá hodinovou sazbu', a: `<button onclick="go({sheet:'rate'})">Zadat</button>` });
+  if (S.backup === 'off') o.push({ c: 'quiet', t: 'Záloha je vypnutá', a: '<button onclick="pick()">Zapnout</button>' });
+  return o;
+}
+const bn = (b, x = '') => `<div class="bn ${b.c}"><span>${b.t}</span>${b.a}${x}</div>`;
+const bkText = () => ({ ok: 'Dokumenty/Hodinoid · před chvílí', off: 'Vypnutá', failed: 'Selhala, naposledy včera 18:20' }[S.backup]);
+const seg = (key, opts) => `<div class="seg">${opts.map(o => `<button class="${S.set[key] === o ? 'on' : ''}" onclick="set({${key}:${typeof o === 'number' ? o : `'${o}'`}})">${o}${key === 'step' ? ' min' : ''}</button>`).join('')}</div>`;
+const headerInp = () => `<textarea class="inp" rows="2" placeholder="Jméno&#10;IČO" oninput="S.set.header=this.value">${esc(S.set.header)}</textarea>`;
+const LANGS = ['Čeština', 'English'], CURS = ['CZK', 'EUR', 'USD'], STEPS = [1, 5, 15];
+// ---------- shared sheets ----------
+const SH = {
+  months: () => `<h2>Měsíce</h2>${Object.keys(S.months).sort().reverse().map(k => { const s = sum(k); return `<button class="row" onclick="go({k:'${k}',sheet:null})"><span>${mName(k)} ${s.inv ? '<span class="badge">✓</span>' : ''}</span><span class="v">${dur(s.min)}<br>${s.amt == null ? '—' : money(s.amt)}</span></button>`; }).join('') || '<div class="empty">Zatím žádné měsíce. Měsíc se otevře prvním záznamem.</div>'}`,
+  rate: () => `<h2>Hodinová sazba</h2><div class="sub">${mName(ui.k)}, v ${S.set.cur}</div><input id="rate" class="inp" inputmode="decimal" value="${S.months[ui.k]?.rate ?? ''}"><button class="btn w" onclick="saveRate()">Uložit</button>`,
+  found: () => `<h2>Ve složce je záloha</h2><p>Z 20. 12. 2026, 143 záznamů.</p><button class="btn w" onclick="restore()">Obnovit</button><button class="btn g w" onclick="go({sheet:null})">Vybrat jinou složku</button>`,
+  restore: () => `<h2>Obnovit ze zálohy</h2><p class="sub">Nahradí vše v aplikaci.</p><button class="row" onclick="restore()"><span>Aktuální<br><span class="sub">dnes 9:12 · 143 záznamů</span></span></button><button class="row" onclick="restore()"><span>Předchozí<br><span class="sub">včera 18:20 · 141 záznamů</span></span></button>`,
+  lang: () => `<h2>Jazyk</h2>${seg('lang', LANGS)}`, cur: () => `<h2>Měna</h2>${seg('cur', CURS)}`, step: () => `<h2>Krok času</h2>${seg('step', STEPS)}`,
+  header: () => `<h2>Hlavička výkazu</h2><div class="sub">Nejvýš dva řádky</div>${headerInp()}<button class="btn w" onclick="go({sheet:null})">Hotovo</button>`,
+  export: () => { const s = sum(ui.k); return `<h2>Výkaz: ${mName(ui.k)}</h2><p>${dur(s.min)}${s.amt == null ? ', bez sazby a částky' : ' · ' + money(s.amt)}</p><button class="btn w" onclick="share()">Sdílet PDF</button><button class="btn g w" onclick="invoiced()">${s.inv ? '✓ Vyfakturováno (zrušit)' : 'Označit jako vyfakturováno'}</button>`; },
+  problems: () => `<h2>Vyžaduje pozornost</h2>${banners().map(b => bn(b)).join('')}`,
+  menu: () => `<h2>Nastavení</h2>
+    <details class="acc" ${S.backup !== 'ok' ? 'open' : ''}><summary><b>Záloha</b><span class="sub">${{ ok: '✓ v pořádku', off: 'vypnutá', failed: '⚠ selhala' }[S.backup]}</span></summary><p class="sub">${bkText()}</p><button class="btn g w" onclick="pick()">Vybrat složku</button>${S.backup === 'off' ? '' : `<button class="btn g w" onclick="go({sheet:'restore'})">Obnovit ze zálohy…</button>`}</details>
+    <details class="acc"><summary><b>Měna</b><span class="sub">${S.set.cur}</span></summary>${seg('cur', CURS)}</details>
+    <details class="acc"><summary><b>Hlavička výkazu</b><span class="sub">${esc(S.set.header.split('\n')[0]) || 'prázdná'}</span></summary>${headerInp()}</details>
+    <details class="acc"><summary><b>Krok času</b><span class="sub">${S.set.step} min</span></summary>${seg('step', STEPS)}</details>
+    <details class="acc"><summary><b>Jazyk</b><span class="sub">${S.set.lang}</span></summary>${seg('lang', LANGS)}</details>`,
+};
+const frBackup = () => `<div class="em">🗂️</div><h2>Vyber složku pro zálohu</h2><p>Hodinoid do ní po každé změně uloží kopii všech dat. Máš už zálohu z dřívějška? Vyber její složku a data obnovíš.</p><button class="btn w" onclick="pick()">Vybrat složku</button><button class="btn g w" onclick="V().frNext()">Teď ne</button>`;
+// ---------- Variant A: one screen, icons in the top bar ----------
+const A = {
+  name: 'Jedna obrazovka + ikony nahoře',
+  notes: ['<b>Navigation:</b> no tabs. ⚙ top left, Timesheet ⇪ top right; Settings is a full screen with a back arrow.',
+    '<b>Settings:</b> plain grouped list, each row shows its value and opens a small sheet.',
+    '<b>Timesheet:</b> ⇪ opens a sheet: Share PDF, mark as Invoiced.',
+    '<b>First run:</b> only the Backup folder. Language from the phone, Currency CZK, rate asked by the banner after the first Entry.',
+    '<b>Empty:</b> short text pointing at +. ⇪ disabled without Entries.',
+    '<b>Banners:</b> all stacked under the bar, worst first.'],
+  frNext: endFr,
+  screen() {
+    if (S.firstRun) return `<div class="fr">${frBackup()}</div>`;
+    if (ui.scr === 'settings') { const r = (l, v, sh) => `<button class="row" onclick="go({sheet:'${sh}'})"><span>${l}</span><span class="v">${v}</span></button>`;
+      return `<div class="bar"><button class="ic" onclick="go({scr:'month'})">←</button><span class="ttl" style="text-align:left">Nastavení</span></div><div class="scroll">
+      <div class="grp">Obecné</div>${r('Jazyk', S.set.lang, 'lang')}${r('Měna', S.set.cur, 'cur')}${r('Krok času', S.set.step + ' min', 'step')}
+      <div class="grp">Výkaz</div>${r('Hlavička výkazu', esc(S.set.header.split('\n')[0]) || 'prázdná', 'header')}
+      <div class="grp">Záloha</div><button class="row" onclick="pick()"><span>Složka<br><span class="sub">${bkText()}</span></span><span>›</span></button>${S.backup === 'off' ? '' : r('Obnovit ze zálohy', '›', 'restore')}</div>`; }
+    const s = sum(ui.k), n = es(ui.k).length, any = Object.keys(S.months).length;
+    return `<div class="bar"><button class="ic" onclick="go({scr:'settings'})">⚙</button>${arrows()}<button class="ic" ${n ? '' : 'disabled'} onclick="go({sheet:'export'})">⇪</button></div>${banners().map(b => bn(b)).join('')}
+      <div class="scroll"><div class="hero"><div class="big">${dur(s.min)}</div><div class="amt">${s.amt == null ? '—' : money(s.amt)}</div>${rateLine(s)} ${s.inv ? '<span class="badge">✓ Vyfakturováno</span>' : ''}</div>
+      ${list(ui.k) || `<div class="empty"><b>${any ? 'Žádné záznamy' : 'Zatím tu nic není'}</b>${any ? 'V tomto měsíci zatím nic není.' : 'První záznam přidáš tlačítkem +.'}</div>`}<div style="height:90px"></div></div><button class="fab" onclick="add()">+</button>`;
+  },
+};
+// ---------- Variant B: bottom tabs, Timesheet as a place ----------
+const B = {
+  name: 'Spodní záložky + náhled výkazu',
+  notes: ['<b>Navigation:</b> three tabs: Měsíc, Výkaz, Nastavení. The chosen Month is shared by the first two.',
+    '<b>Timesheet:</b> own tab with a live page preview, Share and the Invoiced mark.',
+    '<b>Settings:</b> Backup card with status on top, then inline controls: no sub-screens.',
+    '<b>First run:</b> no blocking screen. A "Začínáme" checklist on the empty Month: Backup or Restore, Currency, Timesheet header. (Differs from the settled first-run screen.)',
+    '<b>Empty:</b> the checklist when there are no Months; otherwise last Month\'s totals for context.',
+    '<b>Banners:</b> only the worst one, with "+1" to flip to the next. A dot on the Settings tab when Backup has a problem.'],
+  frNext: endFr,
+  screen() {
+    const tab = (id, i, l) => `<button class="${ui.scr === id ? 'on' : ''}" onclick="go({scr:'${id}'})"><i>${i}</i>${l}</button>`;
+    const tabs = `<div class="tabs">${tab('month', '▤', 'Měsíc')}${tab('sheet', '⎙', 'Výkaz')}${tab('settings', '⚙', 'Nastavení' + (S.backup !== 'ok' ? ' ●' : ''))}</div>`;
+    const s = sum(ui.k), n = es(ui.k).length, any = Object.keys(S.months).length;
+    if (ui.scr === 'settings') return `<div class="scroll"><div class="card"><b>${{ ok: '✓ Záloha je v pořádku', off: 'Záloha je vypnutá', failed: '⚠ Záloha selhala' }[S.backup]}</b><div class="sub">${bkText()}</div><button class="btn g w" onclick="pick()">${S.backup === 'off' ? 'Vybrat složku' : 'Změnit složku'}</button>${S.backup === 'off' ? '' : `<button class="btn g w" onclick="go({sheet:'restore'})">Obnovit…</button>`}</div>
+      <div class="card">Měna${seg('cur', CURS)}</div><div class="card">Krok času${seg('step', STEPS)}</div><div class="card">Hlavička výkazu${headerInp()}</div><div class="card">Jazyk${seg('lang', LANGS)}</div></div>${tabs}`;
+    if (ui.scr === 'sheet') return `<div class="bar">${arrows()}</div><div class="scroll">${n ? `<div class="page"><div class="ph"><div><h4>Výkaz práce</h4>${mName(ui.k)}</div><div>${esc(S.set.header)}</div></div><table>${es(ui.k).reverse().map(e => `<tr class="${[0, 6].includes(pd(e.day).getDay()) ? 'we' : ''}"><td>${fDay(e.day)}</td><td>${e.from ? e.from + '–' + e.to : '—'}</td><td>${e.desc}</td><td align="right">${dur(e.min)}</td></tr>`).join('')}</table><div class="tot">Celková doba ${dur(s.min)}${s.amt == null ? '' : `<br>Sazba ${s.rate} ${SYM[S.set.cur]}/h<br><b>Částka k fakturaci ${money(s.amt)}</b>`}</div></div>
+      <div style="padding:0 22px 16px"><button class="btn w" onclick="share()">Sdílet PDF</button><button class="btn g w" onclick="invoiced()">${s.inv ? '✓ Vyfakturováno (zrušit)' : 'Označit jako vyfakturováno'}</button></div>` : '<div class="empty"><b>Není co vykázat</b>V tomto měsíci nejsou záznamy.</div>'}</div>${tabs}`;
+    const bs = S.firstRun ? [] : banners(), b = bs[ui.bi % (bs.length || 1)], p = addM(ui.k, -1);
+    const chk = (done, l, a) => `<button class="chk ${done ? 'done' : ''}" onclick="${a}"><span>${done ? '✓' : '○'}</span><span>${l}</span></button>`;
+    return `<div class="bar">${arrows()}</div>${b ? bn(b, bs.length > 1 ? `<button onclick="go({bi:ui.bi+1})">+${bs.length - 1}</button>` : '') : ''}
+      <div class="scroll" style="position:relative">${any ? `<div class="hero"><div class="big">${dur(s.min)}</div><div class="amt">${s.amt == null ? '—' : money(s.amt)}</div>${rateLine(s)} ${s.inv ? '<span class="badge">✓ Vyfakturováno</span>' : ''}</div>` : ''}
+      ${list(ui.k) || (any ? `<div class="card"><b>Nový měsíc</b><div class="sub">${mName(p)}: ${dur(sum(p).min)}${sum(p).amt == null ? '' : ' · ' + money(sum(p).amt)}</div></div>` : `<div class="card"><h2 style="margin:0 0 6px">Začínáme</h2>${chk(S.backup === 'ok', 'Vybrat složku zálohy nebo obnovit data', 'pick()')}${chk(false, `Měna: ${S.set.cur}`, `go({sheet:'cur'})`)}${chk(!!S.set.header, 'Hlavička výkazu (jméno, IČO)', `go({sheet:'header'})`)}${chk(false, '<b>Přidat první záznam</b>', 'add()')}</div>`)}<div style="height:90px"></div></div>
+      <button class="fab" style="bottom:82px" onclick="add()">+</button>${tabs}`;
+  },
+};
+// ---------- Variant C: everything within thumb reach, sheets only ----------
+const C = {
+  name: 'Vše dole, jen vysouvací panely',
+  notes: ['<b>Navigation:</b> one screen, never left. Bottom bar: ☰ and a wide "+ Přidat záznam". Settings is a sheet over the Month.',
+    '<b>Settings:</b> folding rows edited in place, all in one sheet.',
+    '<b>Timesheet:</b> visible buttons right under the total: "Výkaz PDF" shares at once, "Vyfakturováno" next to it.',
+    '<b>First run:</b> two steps, Backup folder first (a Restore skips the rest), then language and Currency. No Hourly Rate: it belongs to a Month and there is none yet.',
+    '<b>Empty:</b> no zeros, just one sentence and a big button.',
+    '<b>Banners:</b> missing rate is not a banner but a button in place of the Amount. Backup problems are one thin strip; tap for details.'],
+  frNext() { go({ fr: 1, sheet: null }); },
+  screen() {
+    if (S.firstRun) return `<div class="fr">${ui.fr ? `<div class="em">⚙️</div><h2>Jazyk a měna</h2>${seg('lang', LANGS)}<div style="height:10px"></div>${seg('cur', CURS)}<p class="sub">Obojí jde kdykoli změnit v nastavení.</p><button class="btn w" onclick="endFr()">Začít</button>` : frBackup()}<p class="dots">${ui.fr ? '○●' : '●○'}</p></div>`;
+    const s = sum(ui.k), n = es(ui.k).length, any = Object.keys(S.months).length, bs = banners().filter(b => b.id !== 'rate');
+    return `<div class="bar">${arrows()}</div><div class="scroll">${n ? `<div class="hero"><div class="big">${dur(s.min)}</div>${s.rate == null ? `<button class="btn" style="margin-top:6px" onclick="go({sheet:'rate'})">Zadat hodinovou sazbu</button>` : `<div class="amt">${money(s.amt)}</div>${rateLine(s)}`}</div>
+      <div class="cact"><button class="btn g" onclick="share()">⇪ Výkaz PDF</button><button class="btn ${s.inv ? '' : 'g'}" onclick="invoiced()">${s.inv ? '✓ Vyfakturováno' : 'Vyfakturováno?'}</button></div>${list(ui.k)}`
+      : `<div class="empty" style="padding-top:150px"><b>${any ? `${mName(ui.k)} je prázdný` : 'Zatím tu nic není'}</b>${any ? 'Měsíc nemá žádné záznamy.' : 'Zapiš první záznam.'}<br>${rateLine(s)}</div>`}</div>
+      ${bs.map(b => `<button class="strip bn ${b.c}" style="font-weight:400" onclick="go({sheet:'problems'})"><span>${b.t}</span><b>›</b></button>`).join('')}
+      <div class="cbar"><button class="ic" onclick="go({sheet:'menu'})">☰</button><button class="btn" onclick="add()">+ Přidat záznam</button></div>`;
+  },
+};
+// ---------- wiring ----------
+const VS = { A, B, C };
+const vk = () => { const v = new URLSearchParams(location.search).get('variant'); return VS[v] ? v : 'A'; }, V = () => VS[vk()];
+function cycle(n) { const ks = Object.keys(VS), v = ks[(ks.indexOf(vk()) + n + ks.length) % ks.length]; history.replaceState(null, '', '?variant=' + v); ui.scr = 'month'; ui.sheet = null; ui.fr = 0; render(); }
+addEventListener('keydown', e => { if (/INPUT|TEXTAREA/.test(document.activeElement.tagName)) return; if (e.key === 'ArrowLeft') cycle(-1); if (e.key === 'ArrowRight') cycle(1); });
+function render() {
+  const open = ui.sheet === 'menu' ? [...document.querySelectorAll('#ov details')].map(d => d.open) : [];
+  document.getElementById('screen').innerHTML = V().screen();
+  document.getElementById('ov').innerHTML = ui.sheet ? `<div class="back" onclick="go({sheet:null})"></div><div class="sheet">${SH[ui.sheet]()}</div>` : '';
+  if (ui.sheet === 'menu') document.querySelectorAll('#ov details').forEach((d, i) => { if (open.length) d.open = open[i]; });
+  document.getElementById('vl').textContent = `${vk()} (${V().name})`;
+  document.getElementById('notes').innerHTML = V().notes.map(n => `<li>${n}</li>`).join('');
+  document.getElementById('scen').innerHTML = Object.entries(SC).map(([k, v]) => `<button class="${scen === k ? 'on' : ''}" onclick="load('${k}')">${v[0]}</button>`).join('');
+  document.getElementById('bk').innerHTML = ['ok', 'off', 'failed'].map(b => `<button class="${S.backup === b ? 'on' : ''}" onclick="S.backup='${b}';render()">${b}</button>`).join('');
+  document.getElementById('fold').innerHTML = [['empty', 'nothing'], ['backup', 'a Backup']].map(([f, l]) => `<button class="${folder === f ? 'on' : ''}" onclick="folder='${f}';render()">${l}</button>`).join('');
+  document.getElementById('state').textContent = JSON.stringify({ month: ui.k, screen: ui.scr, sheet: ui.sheet, firstRun: S.firstRun, backup: S.backup, settings: S.set, months: S.months, entries: S.entries.length }, null, 1);
+}
+load('data');
+</script>
+</body>
+</html>
