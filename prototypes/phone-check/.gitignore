@@ -1,0 +1,5 @@
+captures/*.pcap
+node_modules/
+.home/
+app-default/
+build.log

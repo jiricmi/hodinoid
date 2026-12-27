@@ -1,0 +1,6 @@
+# 04-expo-install-default (exit 0): npx expo install expo-file-system expo-print expo-sharing @react-native-community/datetimepicker
+## DNS
+## TLS SNI
+      1 api.expo.dev
+      1 reactnative.directory
+     15 registry.npmjs.org

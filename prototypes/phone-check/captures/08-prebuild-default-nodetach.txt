@@ -1,0 +1,4 @@
+# 08-prebuild-default-nodetach (exit 0): env EXPO_NO_TELEMETRY_DETACH=1 npx expo prebuild --platform android --no-install --clean
+## DNS
+## TLS SNI
+      1 cdp.expo.dev

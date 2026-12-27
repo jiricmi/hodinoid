@@ -1,0 +1,6 @@
+# 12-start-offline (exit 0): env EXPO_NO_TELEMETRY=1 EXPO_OFFLINE=1 bash ./prototypes/phone-check/dev.sh
+## DNS
+      3 Hodinoid check._expo._tcp.local,hodinoid-check.local
+## TLS SNI
+      1 github.com
+      1 release-assets.githubusercontent.com

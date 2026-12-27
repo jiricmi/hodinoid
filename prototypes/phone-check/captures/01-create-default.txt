@@ -1,0 +1,5 @@
+# 01-create-default (exit 0): npx --yes create-expo-app@latest app --template blank-typescript@sdk-58 --no-install --no-agents-md
+## DNS
+## TLS SNI
+      1 cdp.expo.dev
+      6 registry.npmjs.org

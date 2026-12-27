@@ -1,0 +1,5 @@
+# 05-expo-install-offline (exit 0): env EXPO_NO_TELEMETRY=1 EXPO_OFFLINE=1 npx expo install expo-file-system expo-print expo-sharing @react-native-community/datetimepicker
+## DNS
+## TLS SNI
+      1 reactnative.directory
+      1 registry.npmjs.org

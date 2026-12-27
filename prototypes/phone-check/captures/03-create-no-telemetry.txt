@@ -1,0 +1,4 @@
+# 03-create-no-telemetry (exit 0): env EXPO_NO_TELEMETRY=1 npx --yes create-expo-app@latest app-off --template blank-typescript@sdk-58 --no-install --no-agents-md
+## DNS
+## TLS SNI
+      4 registry.npmjs.org

@@ -1,0 +1,4 @@
+# 13-install-npm-offline-nocheck (exit 0): env EXPO_NO_TELEMETRY=1 EXPO_OFFLINE=1 EXPO_NO_NEW_ARCH_COMPAT_CHECK=1 npx expo install expo-print
+## DNS
+## TLS SNI
+      1 registry.npmjs.org

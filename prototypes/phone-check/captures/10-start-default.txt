@@ -1,0 +1,8 @@
+# 10-start-default (exit 0): env EXPO_NO_TELEMETRY_DETACH=1 bash ./prototypes/phone-check/dev.sh
+## DNS
+      3 Hodinoid check._expo._tcp.local,hodinoid-check.local
+## TLS SNI
+      2 api.expo.dev
+      1 cdp.expo.dev
+      1 github.com
+      1 release-assets.githubusercontent.com

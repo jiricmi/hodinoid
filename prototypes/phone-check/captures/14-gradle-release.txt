@@ -1,0 +1,13 @@
+# 14-gradle-release (exit 0): ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a
+## DNS
+## TLS SNI
+      2 api.foojay.io
+    118 dl.google.com
+      2 github.com
+      1 maven.google.com
+      3 plugins-artifacts.gradle.org
+     29 plugins.gradle.org
+      2 release-assets.githubusercontent.com
+    155 repo.maven.apache.org
+      1 repo.reactnative.dev
+      1 services.gradle.org
