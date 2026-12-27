@@ -6,7 +6,7 @@ We use Expo only as open-source libraries and CLI. No Expo account, no Expo clou
 
 - Builds run locally: `npx expo prebuild` generates the native `android/` project, Gradle builds the APK, `adb install` installs it.
 - No EAS (Build, Submit, Update), no `expo-updates`, no Expo Go, no Expo Insights or other analytics.
-- CLI telemetry is off (`EXPO_NO_TELEMETRY=1` in the dev shell), and anything else that contacts Expo servers is disabled or avoided.
+- The dev shell sets `EXPO_NO_TELEMETRY=1` and `EXPO_OFFLINE=1`; both are needed, telemetry off alone still lets `expo start` reach `api.expo.dev`. Anything else that contacts Expo servers is disabled or avoided.
 
 ## Considered Options
 
@@ -20,4 +20,4 @@ We use Expo only as open-source libraries and CLI. No Expo account, no Expo clou
 - The dev shell needs Android SDK + NDK, JDK and Node, several GB; the first build is slow.
 - Expo SDK upgrades (about three a year) are deliberate work.
 - iOS later needs a Mac (no EAS).
-- Whether a local build and dev server really make no requests to Expo is verified on [#7](https://github.com/jiricmi/hodinoid/issues/7).
+- With both variables set, a packet capture showed no requests to Expo from the CLI, dev server or Gradle build ([#7](https://github.com/jiricmi/hodinoid/issues/7)). Recheck after SDK upgrades.
