@@ -1,0 +1,239 @@
+<!doctype html>
+<!--
+  PROTOTYPE, throwaway. Wayfinder ticket: "What is the visual style of the app?"
+  Four visual styles on the settled calendar shell, switchable via ?variant=A|B|C|D (bottom bar
+  or arrow keys). Layout is fixed; palette, calendar encoding, typeface and shape differ and can be
+  mixed in the side panel. All state is in the URL, so any combination can be shared. Nothing persists.
+  Typefaces load from Google Fonts here only; the app would bundle its own.
+-->
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PROTOTYPE: Visual style</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700&family=Barlow:wght@400;500;600;700&family=Figtree:wght@400;500;600;700;800&family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&family=Roboto:wght@400;500;700&display=swap">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.4 system-ui, sans-serif; background: #d9dad7; color: #1b1d1c; }
+  button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; padding: 0; }
+  #proto-banner { background: #b00020; color: #fff; text-align: center; padding: 4px; font-size: 12px; }
+  main { display: flex; gap: 28px; padding: 20px 20px 80px; flex-wrap: wrap; justify-content: safe center; align-items: flex-start; }
+  #phones { display: flex; gap: 18px; }
+  .cap { text-align: center; font-size: 12px; font-weight: 600; margin-top: 6px; }
+  aside { width: 400px; font-size: 13px; }
+  aside h3 { margin: 14px 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: #555; }
+  aside ul { margin: 0; padding-left: 18px; } aside li { margin-bottom: 4px; }
+  aside button.o { margin: 0 4px 5px 0; padding: 4px 9px; background: #f5f5f3; border: 1px solid #bbb; border-radius: 6px; } aside button.on { background: #222; color: #fff; }
+  aside table { border-collapse: collapse; } aside td { padding: 2px 8px 2px 0; } aside td i { display: inline-block; width: 40px; text-align: center; border-radius: 4px; font-style: normal; }
+  .icons { display: flex; gap: 14px; align-items: center; } .icons { flex-wrap: wrap; } .icons svg { display: block; flex-shrink: 0; }
+  #switcher { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: #111; color: #fff; border-radius: 99px; padding: 6px 10px; display: flex; gap: 10px; align-items: center; z-index: 99; box-shadow: 0 4px 14px #0005; }
+  #switcher button { background: #333; border-radius: 99px; width: 30px; height: 30px; }
+
+  /* ---------- phone, shared layout ---------- */
+  .phone { width: 380px; height: 780px; border: 10px solid #0a0a0a; border-radius: 34px; position: relative; overflow: hidden; flex-shrink: 0; background: var(--bg); color: var(--text); font: 15px/1.35 var(--f); }
+  .phone .num { font-family: var(--fn); font-variant-numeric: tabular-nums; }
+  .scr { position: absolute; inset: 0; display: flex; flex-direction: column; }
+  .phone svg.i { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: var(--sw); stroke-linecap: var(--cap); stroke-linejoin: var(--join); display: block; }
+  .phone svg.i.s { width: 16px; height: 16px; display: inline-block; vertical-align: -3px; }
+  .mute { color: var(--mute); } .sm { font-size: 13px; } .acc { color: var(--acc); }
+  .top { display: flex; align-items: center; padding: 14px 10px 8px; }
+  .top .ttl { flex: 1; font-size: 19px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 4px; }
+  .ic { width: 44px; height: 44px; display: grid; place-items: center; flex-shrink: 0; } .ic:disabled { opacity: .25; }
+  .ban { display: flex; align-items: center; gap: 8px; padding: 9px 14px; font-size: 13px; margin: 0 0 6px; } .ban span { flex: 1; } .ban b { padding: 4px; }
+  .ban.off { background: var(--card); color: var(--text); } .ban.fail { background: var(--errB); color: var(--errT); }
+  .wk, .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; padding: 0 12px; }
+  .wk { font-size: 11px; color: var(--mute); text-align: center; padding-bottom: 5px; }
+  .cal { padding-bottom: 12px; }
+  .c { position: relative; height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; font-size: 11px; color: var(--mute); }
+  .c b { font-size: 13px; font-weight: 700; } .c:disabled { opacity: .38; }
+  .c .ov { position: absolute; top: -3px; right: -3px; width: 15px; height: 15px; border-radius: 50%; background: var(--warnT); color: var(--warnB); font: 800 11px/15px system-ui; text-align: center; z-index: 2; }
+  .dayp { flex: 1; min-height: 0; overflow: auto; background: var(--surf); padding: 14px 14px 10px; }
+  .dh { display: flex; justify-content: space-between; align-items: baseline; font-weight: 700; font-size: 16px; margin: 0 2px 10px; }
+  .row { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px; text-align: left; padding: 11px 14px; background: var(--card); margin-bottom: 6px; border-radius: var(--r); }
+  .row .num.v { font-weight: 700; font-size: 16px; } .row .r { text-align: right; }
+  .add { width: 100%; padding: 12px; color: var(--acc); font-weight: 700; border-radius: var(--r); display: flex; gap: 6px; align-items: center; justify-content: center; }
+  .bot { display: flex; align-items: center; gap: 6px; padding: 10px 14px 14px 8px; background: var(--card); }
+  .bot .tot { flex: 1; text-align: left; line-height: 1.2; } .bot .tot b { font-size: 22px; font-weight: 700; }
+  .btn { background: var(--acc); color: var(--onAcc); font-weight: 700; padding: 12px 18px; border-radius: var(--rb); display: inline-flex; gap: 8px; align-items: center; justify-content: center; }
+  .btn.g { background: var(--card); color: var(--text); } .btn.d { background: none; color: var(--errT); } .btn.w { width: 100%; margin-top: 8px; } .btn:disabled { opacity: .4; }
+  .back { position: absolute; inset: 0; background: #000a; z-index: 5; }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; max-height: 93%; overflow: auto; background: var(--surf); padding: 10px 16px 18px; z-index: 6; border-radius: var(--rs) var(--rs) 0 0; }
+  .grab { width: 38px; height: 4px; border-radius: 9px; background: var(--line); margin: 0 auto 10px; }
+  .sheet h2 { margin: 0 0 12px; font-size: 20px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; }
+  .lbl { font-size: 13px; color: var(--mute); margin: 14px 0 6px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; } .chip { padding: 7px 13px; background: var(--card); border-radius: var(--rc); font-size: 14px; } .chip.on { background: var(--acc); color: var(--onAcc); font-weight: 700; }
+  .inp { width: 100%; font: inherit; color: var(--text); background: var(--bg); border: 1.5px solid var(--line); border-radius: var(--rb); padding: 11px 12px; outline: 0; resize: none; } .inp:focus { border-color: var(--acc); }
+  .seg { display: flex; background: var(--bg); padding: 3px; border-radius: var(--rb); } .seg button { flex: 1; padding: 8px 4px; border-radius: calc(var(--rb) - 3px); font-size: 14px; } .seg button.on { background: var(--card); font-weight: 700; box-shadow: inset 0 0 0 1.5px var(--acc); }
+  .wheels { display: flex; align-items: center; justify-content: center; gap: 3px; margin: 10px 0 4px; font-size: 22px; }
+  .wheel { height: 120px; width: 50px; overflow-y: scroll; scroll-snap-type: y mandatory; scrollbar-width: none; text-align: center; background: linear-gradient(transparent 40px, var(--card) 40px 80px, transparent 80px); border-radius: var(--rb); -webkit-mask: linear-gradient(#0003, #000 38% 62%, #0003); mask: linear-gradient(#0003, #000 38% 62%, #0003); }
+  .wheel div { height: 40px; line-height: 40px; scroll-snap-align: center; } .wheel::before, .wheel::after { content: ''; display: block; height: 40px; }
+  .msg { padding: 10px 12px; border-radius: var(--rb); font-size: 13px; margin-top: 8px; display: flex; gap: 8px; } .msg.w { background: var(--warnB); color: var(--warnT); } .msg.e { background: var(--errB); color: var(--errT); }
+  details { background: var(--card); border-radius: var(--r); margin-bottom: 6px; padding: 12px 14px; } summary { display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; } summary b { flex: 1; font-weight: 600; } details .in { padding-top: 12px; } details .btn.g { background: var(--surf); }
+  .inv { display: inline-flex; gap: 4px; align-items: center; }
+  .fr { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; padding: 28px 24px 34px; } .fr h1 { font-size: 28px; line-height: 1.15; margin: 22px 0 8px; } .fr p { margin: 0 0 18px; color: var(--mute); }
+
+  /* ---------- calendar encodings ---------- */
+  /* fill: heat steps */
+  .cal-fill .c { background: var(--s0); border-radius: var(--rk); }
+  .cal-fill .l1 { background: var(--s1); color: var(--t1); } .cal-fill .l2 { background: var(--s2); color: var(--t2); } .cal-fill .l3 { background: var(--s3); color: var(--t3); } .cal-fill .l4 { background: var(--s4); color: var(--t4); }
+  .cal-fill .sel { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--text); } .cal-fill .today .n { text-decoration: underline; text-underline-offset: 2px; font-weight: 800; }
+  /* gauge: level bar, 8 h = full width */
+  .cal-gauge .cal, .cal-gauge .wk { gap: 0; } .cal-gauge .cal { border-top: 1px solid var(--line); margin: 0 12px 12px; padding: 0; border-left: 1px solid var(--line); }
+  .cal-gauge .c { border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); align-items: flex-start; justify-content: flex-start; padding: 4px 5px; } .cal-gauge .c b { color: var(--text); font-weight: 600; margin-top: 2px; }
+  .cal-gauge .c .g { position: absolute; left: 0; bottom: 0; height: 5px; background: var(--acc); width: calc(var(--h) * 100%); } .cal-gauge .we { background: var(--surf); }
+  .cal-gauge .sel { box-shadow: inset 0 0 0 2px var(--text); } .cal-gauge .today .n { background: var(--text); color: var(--bg); padding: 0 3px; } .cal-gauge .c .ov { top: 3px; right: 3px; }
+  /* type: the more hours, the bigger the number */
+  .cal-type .cal { row-gap: 0; } .cal-type .c { justify-content: flex-end; padding-bottom: 5px; border-bottom: 1px solid var(--line); height: 50px; }
+  .cal-type .c .n { position: absolute; top: 3px; left: 3px; font-size: 10px; } .cal-type .c b { line-height: 1; color: var(--text); font-size: 14px; font-weight: 500; }
+  .cal-type .l2 b { font-size: 17px; font-weight: 600; } .cal-type .l3 b { font-size: 20px; font-weight: 700; color: var(--acc); } .cal-type .l4 b { font-size: 24px; font-weight: 700; color: var(--acc); letter-spacing: -.02em; }
+  .cal-type .sel { background: var(--acc); border-color: var(--acc); } .cal-type .sel, .cal-type .sel b { color: var(--onAcc); } .cal-type .today .n { font-weight: 800; color: var(--text); } .cal-type .today.sel .n { color: var(--onAcc); } .cal-type .c .ov { top: 2px; right: 2px; }
+  /* ring: 8 h = closed */
+  .cal-ring .c { color: var(--text); font-size: 14px; font-weight: 600; } .cal-ring .c b { display: none; } .cal-ring .c .n { z-index: 1; } .cal-ring .off .n { color: var(--mute); font-weight: 400; }
+  .cal-ring .c .g { position: absolute; width: 42px; height: 42px; left: 50%; top: 50%; transform: translate(-50%, -50%); border-radius: 50%; background: conic-gradient(var(--acc) calc(var(--h) * 360deg), var(--card) 0); } .cal-ring .c .g::after { content: ''; position: absolute; inset: 4px; border-radius: 50%; background: var(--bg); }
+  .cal-ring .off .g { display: none; } .cal-ring .sel .g { display: block; } .cal-ring .sel .g::after { background: var(--text); } .cal-ring .sel .n { color: var(--bg); } .cal-ring .today:not(.sel) .n { color: var(--acc); font-weight: 800; } .cal-ring .c .ov { top: 0; right: 2px; }
+
+  /* ---------- shapes ---------- */
+  .sh-soft { --r: 14px; --rb: 12px; --rc: 10px; --rk: 11px; --rs: 24px; --sw: 2; --cap: round; --join: round; }
+  .sh-soft .dayp { border-radius: 24px 24px 0 0; } .sh-soft .add { border: 1.5px dashed var(--line); }
+  .sh-sharp { --r: 0px; --rb: 3px; --rc: 3px; --rk: 2px; --rs: 0px; --sw: 1.5; --cap: butt; --join: miter; }
+  .sh-sharp .row, .sh-sharp details { border: 1px solid var(--line); margin-bottom: -1px; } .sh-sharp .add { border: 1px solid var(--line); } .sh-sharp .dayp, .sh-sharp .sheet, .sh-sharp .bot { border-top: 1px solid var(--line); } .sh-sharp .bot { background: var(--bg); }
+  .sh-sharp .btn.g, .sh-sharp .chip { border: 1px solid var(--line); } .sh-sharp .grab { display: none; } .sh-sharp .sheet { padding-top: 16px; } .sh-sharp .lbl, .sh-sharp .wk { text-transform: uppercase; letter-spacing: .07em; font-size: 11px; }
+  .sh-flat { --r: 0px; --rb: 0px; --rc: 0px; --rk: 0px; --rs: 0px; --sw: 2.6; --cap: butt; --join: miter; }
+  .sh-flat .top { padding: 16px 6px 10px 16px; } .sh-flat .top .ttl { order: -1; justify-content: flex-start; font-size: 34px; line-height: 1; letter-spacing: -.01em; }
+  .sh-flat .dayp { background: var(--bg); border-top: 4px solid var(--text); margin: 0 14px; padding: 10px 0; } .sh-flat .row, .sh-flat details { background: none; border-bottom: 1px solid var(--line); padding: 10px 0; margin: 0; } .sh-flat .row .num.v { font-size: 22px; }
+  .sh-flat .add { justify-content: flex-start; padding: 12px 0; } .sh-flat .dh { font-size: 20px; margin: 0; } .sh-flat .bot { background: var(--acc); color: var(--onAcc); padding: 10px 14px 14px 6px; } .sh-flat .bot .mute { color: inherit; } .sh-flat .bot .tot b { font-size: 34px; line-height: .95; } .sh-flat .bot .btn { background: var(--onAcc); color: var(--acc); }
+  .sh-flat .grab { display: none; } .sh-flat .sheet { padding-top: 18px; border-top: 4px solid var(--acc); } .sh-flat .sheet h2 { font-size: 30px; line-height: 1; } .sh-flat .inp { border-width: 0 0 2px; background: none; padding-left: 0; } .sh-flat .seg { padding: 0; } .sh-flat .seg button.on { background: var(--text); color: var(--bg); box-shadow: none; } .sh-flat details .btn.g { background: var(--card); }
+  .sh-pill { --r: 22px; --rb: 22px; --rc: 99px; --rk: 50%; --rs: 32px; --sw: 2.3; --cap: round; --join: round; }
+  .sh-pill .dayp { border-radius: 32px 32px 0 0; padding-top: 18px; padding-bottom: 92px; } .sh-pill .row { padding: 12px 18px; } .sh-pill .add { background: none; } .sh-pill .bot { position: absolute; left: 12px; right: 12px; bottom: 14px; border-radius: 99px; padding: 8px 9px 8px 8px; box-shadow: 0 6px 22px #0006; } .sh-pill details { padding: 14px 18px; }
+</style>
+</head>
+<body>
+<div id="proto-banner">PROTOTYPE (throwaway). Nothing persists. Switch variants with the bottom bar or ← →.</div>
+<main>
+  <div id="phones"></div>
+  <aside>
+    <h3>View</h3><div id="p-view"></div>
+    <h3>Jump to</h3><div id="p-scr"></div>
+    <h3>Mix (default: the variant's own)</h3><table id="p-mix"></table>
+    <h3>App icon</h3><div class="icons" id="p-icon"></div>
+    <h3>Contrast (WCAG: text ≥ 4.5)</h3><table id="p-con"></table>
+    <h3>What this variant decides</h3><ul id="notes"></ul>
+  </aside>
+</main>
+<div id="switcher"><button onclick="cycle(-1)">‹</button><span id="vl"></span><button onclick="cycle(1)">›</button></div>
+<script>
+// ---------- design tokens ----------
+const COMMON = {
+  dark: { warnB: '#3d3a12', warnT: '#f7e463', errB: '#54182a', errT: '#ffb3c1' },
+  light: { warnB: '#fbf1a9', warnT: '#574c00', errB: '#ffdde3', errT: '#a30f35' },
+};
+const PAL = {
+  ember: { name: 'Žár (teplá hnědá)',
+    dark: { bg: '#17130f', surf: '#211b16', card: '#2f2720', line: '#4a3f35', text: '#f7f0e7', mute: '#b8a99a', acc: '#ffa04a', onAcc: '#261400', s0: '#221c17', s1: '#4a3018', t1: '#ffdcb5', s2: '#80501f', t2: '#ffffff', s3: '#cc7a30', t3: '#1c0e00', s4: '#ffb066', t4: '#261400' },
+    light: { bg: '#fdf8f1', surf: '#f4ebdf', card: '#fffdfa', line: '#dccdb9', text: '#2a2018', mute: '#6c5e50', acc: '#a64d00', onAcc: '#ffffff', s0: '#f4ebdf', s1: '#ffe2c0', t1: '#5a3000', s2: '#ffc383', t2: '#4a2600', s3: '#ee8c33', t3: '#241200', s4: '#a64d00', t4: '#ffffff' } },
+  black: { name: 'Přístroj (černá, OLED)',
+    dark: { bg: '#000000', surf: '#0b0c0d', card: '#16181a', line: '#33383c', text: '#eef1f3', mute: '#949da5', acc: '#ff7a1a', onAcc: '#000000', s0: '#101213', s1: '#3a1e08', t1: '#ffc79c', s2: '#7a3a08', t2: '#ffffff', s3: '#cc5c0a', t3: '#000000', s4: '#ff8a33', t4: '#000000' },
+    light: { bg: '#ffffff', surf: '#f4f5f6', card: '#ffffff', line: '#cdd2d6', text: '#0d0f10', mute: '#59626a', acc: '#bd4700', onAcc: '#ffffff', s0: '#f1f2f3', s1: '#ffe0cb', t1: '#5c2300', s2: '#ffb88a', t2: '#471b00', s3: '#f5802f', t3: '#1f0c00', s4: '#bd4700', t4: '#ffffff' } },
+  print: { name: 'Tisk (šedá + krémová)',
+    dark: { bg: '#1b1b1a', surf: '#1b1b1a', card: '#2d2d2b', line: '#474743', text: '#f4eee1', mute: '#aaa598', acc: '#ff7038', onAcc: '#1b0a02', s0: '#252524', s1: '#4b2a1c', t1: '#ffd0ba', s2: '#8a4122', t2: '#ffffff', s3: '#d4602f', t3: '#140600', s4: '#ff8a5a', t4: '#1b0a02' },
+    light: { bg: '#f3ede0', surf: '#f3ede0', card: '#e6dece', line: '#c9bfab', text: '#1c1a16', mute: '#625c50', acc: '#b03c0c', onAcc: '#fff8ec', s0: '#eae2d2', s1: '#f7cfb8', t1: '#5a1f05', s2: '#f2a37c', t2: '#3f1503', s3: '#e5743f', t3: '#1f0900', s4: '#b03c0c', t4: '#fff8ec' } },
+  night: { name: 'Noc (modrá + jantar)',
+    dark: { bg: '#12141f', surf: '#1b1e2d', card: '#282c40', line: '#40466a', text: '#f1f2f8', mute: '#a3a9c4', acc: '#ffb454', onAcc: '#231500', s0: '#1c1f2d', s1: '#4c3d2b', t1: '#ffe2b8', s2: '#84602f', t2: '#ffffff', s3: '#c98b3c', t3: '#1c1000', s4: '#ffbe6b', t4: '#231500' },
+    light: { bg: '#f7f8fc', surf: '#e9ebf4', card: '#ffffff', line: '#c8cde0', text: '#1a1d2e', mute: '#575d78', acc: '#9c5600', onAcc: '#ffffff', s0: '#eceef6', s1: '#ffe8c4', t1: '#553100', s2: '#ffd08a', t2: '#452700', s3: '#f0a03c', t3: '#261500', s4: '#9c5600', t4: '#ffffff' } },
+};
+const CAL = { fill: 'Výplň, 4 odstíny', gauge: 'Mřížka s ukazatelem', type: 'Velikost čísla', ring: 'Kroužek (8 h = plný)' };
+const FONT = { figtree: ['Figtree', "'Figtree'", "'Figtree'"], plex: ['Plex Sans + JetBrains Mono', "'IBM Plex Sans'", "'JetBrains Mono'"], barlow: ['Barlow Condensed', "'Barlow Condensed'", "'Barlow Condensed'"], nunito: ['Nunito', "'Nunito'", "'Nunito'"], roboto: ['Roboto (systémové)', "'Roboto'", "'Roboto'"] };
+const SHAPE = { soft: 'Zaoblené karty', sharp: 'Ostré linky', flat: 'Bez karet, pruh', pill: 'Pilulky, plovoucí lišta' };
+const VS = {
+  A: { name: 'Žár', pal: 'ember', cal: 'fill', font: 'figtree', shape: 'soft', notes: ['<b>Palette:</b> warm browns, soft orange.', '<b>Calendar:</b> fill in 4 steps: up to 2 h, 4 h, 6 h, more. Date and Duration in every Day.', '<b>Type:</b> Figtree, friendly, one family for all.', '<b>Shape:</b> rounded cards; closest to the shell prototype.'] },
+  B: { name: 'Přístroj', pal: 'black', cal: 'gauge', font: 'plex', shape: 'sharp', notes: ['<b>Palette:</b> true black, orange only as a signal.', '<b>Calendar:</b> hairline grid; bar at the bottom of a Day, 8 h = full width.', '<b>Type:</b> IBM Plex Sans, numbers in JetBrains Mono.', '<b>Shape:</b> no rounding, thin lines, thin icons.'] },
+  C: { name: 'Tisk', pal: 'print', cal: 'type', font: 'barlow', shape: 'flat', notes: ['<b>Palette:</b> neutral grey, cream text, red-orange in large areas.', '<b>Calendar:</b> no boxes; the more hours, the bigger the number.', '<b>Type:</b> Barlow Condensed, very large title and totals.', '<b>Shape:</b> no cards, heavy rules, solid orange bottom bar.'] },
+  D: { name: 'Ciferník', pal: 'night', cal: 'ring', font: 'nunito', shape: 'pill', notes: ['<b>Palette:</b> night blue with amber (the shell prototype\'s colours).', '<b>Calendar:</b> a ring closing at 8 h, like a clock face. No Duration in the Day; it is below after a tap.', '<b>Type:</b> Nunito, rounded.', '<b>Shape:</b> pills, floating bottom bar.'] },
+};
+// ---------- URL state ----------
+const q = new URLSearchParams(location.search), Q = (k, d) => q.get(k) ?? d;
+function put(p) { for (const [k, v] of Object.entries(p)) v == null ? q.delete(k) : q.set(k, v); history.replaceState(null, '', '?' + q); render(); }
+const vk = () => VS[Q('variant')] ? Q('variant') : 'A';
+function cycle(n) { const ks = Object.keys(VS); put({ variant: ks[(ks.indexOf(vk()) + n + ks.length) % ks.length] }); }
+addEventListener('keydown', e => { if (/INPUT|TEXTAREA/.test(document.activeElement.tagName)) return; if (e.key === 'ArrowLeft') cycle(-1); if (e.key === 'ArrowRight') cycle(1); });
+// ---------- data (fixed date, so the calendar is always well filled) ----------
+const today = 28, pad = n => String(n).padStart(2, '0'), dur = m => `${Math.floor(m / 60)}:${pad(m % 60)}`, WD = ['po', 'út', 'st', 'čt', 'pá', 'so', 'ne'];
+const hm = s => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
+const E = []; const e = (d, desc, f, t, m) => E.push({ d, desc, f, t, m: m ?? (hm(t) - hm(f) + 1440) % 1440 });
+[[1, 'server backend', '08:00', '12:30'], [2, 'server backend', '08:00', '11:30'], [2, 'code review', '13:00', '16:15'], [3, 'factory visit', '07:30', '16:00'], [4, 'meeting', '10:00', '11:30'], [7, 'server backend', '09:00', '14:45'], [8, 'dokumentace', '13:00', '16:00'], [9, 'server backend', '08:00', '12:00'], [9, 'meeting', '11:30', '12:30'], [10, 'factory visit', '07:00', '16:30'], [11, 'code review', '09:00', '10:15'], [12, 'server backend', '10:00', '12:30'], [14, 'server backend', '08:00', '15:00'], [15, 'server backend', '08:30', '12:00'], [16, 'factory visit', '08:00', '14:00'], [17, 'migrace databáze', '20:00', '01:30'], [18, 'meeting', '09:00', '09:45'], [21, 'server backend', '08:00', '16:00'], [22, 'dokumentace', '09:00', '12:20'], [23, 'server backend', '08:00', '10:00'], [28, 'server backend', '08:00', '11:30'], [28, 'code review', '13:00', '14:15']].forEach(x => e(...x)); e(22, 'telefonát', null, null, 25);
+const of = d => E.filter(x => x.d === d), dm = d => of(d).reduce((a, x) => a + x.m, 0), total = E.reduce((a, x) => a + x.m, 0);
+const money = x => x.toLocaleString('cs-CZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' Kč', amount = Math.round(Math.round(total / 60 * 100) * 650) / 100;
+let sel = 28, inv = false;
+// ---------- icons (Lucide shapes) ----------
+const P = { left: 'M15 18l-6-6 6-6', right: 'M9 18l6-6-6-6', down: 'M6 9l6 6 6-6', plus: 'M12 5v14M5 12h14', x: 'M18 6L6 18M6 6l12 12', share: 'M12 15V3M7 8l5-5 5 5M4 14v6h16v-6', warn: 'M12 3L2 20h20zM12 10v4M12 17v.5', check: 'M20 6L9 17l-5-5', trash: 'M3 6h18M8 6V3h8v3M6 6l1 15h10l1-15', folder: 'M3 5h6l2 3h10v12H3z', coin: 'M12 3a9 9 0 100 18 9 9 0 000-18zM9 8v8M15 8l-5 4 5 4', head: 'M4 4h16v16H4zM8 9h8M8 13h5', clock: 'M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v5l3 2', globe: 'M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18', set: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500a2.500 2.500 0 100 5 2.500 2.500 0 000-5zM9 14.500a2.500 2.500 0 100 5 2.500 2.500 0 000-5z', moon: 'M20 14A8 8 0 1110 4a7 7 0 0010 10z' };
+const I = (n, s = '') => `<svg class="i ${s}" viewBox="0 0 24 24"><path d="${P[n]}"/></svg>`;
+// ---------- screens ----------
+const lvl = m => m ? (m <= 120 ? 'l1' : m <= 240 ? 'l2' : m <= 360 ? 'l3' : 'l4') : 'off';
+function month(scr) {
+  let cells = '<span></span>'; // 1 Dec 2026 is a Tuesday
+  for (let d = 1; d <= 31; d++) { const m = dm(d), we = d % 7 === 5 || d % 7 === 6; cells += `<button class="c ${lvl(m)} ${d === sel ? 'sel' : ''} ${d === today ? 'today' : ''} ${we ? 'we' : ''}" style="--h:${Math.min(1, m / 480)}" ${d > today ? 'disabled' : ''} onclick="sel=${d};render()"><i class="g"></i><span class="n num" style="font-style:normal">${d}</span><b class="num">${m ? dur(m) : ''}</b>${d === 9 ? '<i class="ov" style="font-style:normal">!</i>' : ''}</button>`; }
+  const ban = scr === 'fail' ? `<div class="ban fail">${I('warn')}<span>Záloha selhala, naposledy včera 18:20</span><b>Zkusit</b></div>` : scr === 'off' ? `<div class="ban off">${I('folder')}<span>Záloha je vypnutá</span><b class="acc">Zapnout</b></div>` : '';
+  return `<div class="top"><button class="ic" disabled>${I('left')}</button><button class="ttl" onclick="put({scr:'months'})">Prosinec 2026 ${I('down')}</button><button class="ic">${I('right')}</button></div>${ban}
+    <div class="wk">${WD.map(x => `<span>${x}</span>`).join('')}</div><div class="cal">${cells}</div>
+    <div class="dayp"><div class="dh"><span>${sel === today ? 'Dnes, ' : ''}${WD[sel % 7]} ${sel}. 12.</span><span class="num">${dm(sel) ? dur(dm(sel)) : ''}</span></div>
+      ${of(sel).map(x => `<button class="row" onclick="put({scr:'edit'})"><span>${x.desc}<br><span class="mute sm num">${x.f ? `${x.f}–${x.t}${hm(x.t) <= hm(x.f) ? '<sup>+1</sup>' : ''}` : 'jen doba'}</span></span><span class="num v">${dur(x.m)}</span></button>`).join('')}
+      <button class="add" onclick="put({scr:'entry'})">${I('plus', 's')} Přidat záznam</button></div>
+    <div class="bot"><button class="ic" onclick="put({scr:'settings'})">${I('set')}</button><button class="tot" onclick="put({scr:'timesheet'})"><b class="num">${dur(total)}</b><br>${scr === 'norate' ? '<span class="acc sm" style="font-weight:700;color:inherit;text-decoration:underline">Zadat sazbu</span>' : `<span class="mute sm num">${money(amount)}</span>`}${inv ? ` <span class="mute sm inv">${I('check', 's')}</span>` : ''}</button><button class="btn" onclick="put({scr:'timesheet'})">Výkaz</button></div>`;
+}
+const wheel = (max, step, v) => `<div class="wheel num" data-v="${v / step}">${Array.from({ length: Math.ceil(max / step) }, (_, i) => `<div>${pad(i * step)}</div>`).join('')}</div>`;
+const time = t => wheel(24, 1, +t.slice(0, 2)) + ':' + wheel(60, 5, +t.slice(3));
+const form = (edit, bad) => `<h2>${edit ? 'Upravit záznam' : 'Nový záznam'}<button class="ic" onclick="put({scr:null})">${I('x')}</button></h2>
+  <div class="chips"><button class="chip ${edit ? '' : 'on'}">Dnes</button><button class="chip">Včera</button><button class="chip ${edit ? 'on' : ''}">${edit ? 'st 9. 12.' : 'Jiný den'}</button></div>
+  <div class="lbl">Popis</div><input class="inp" value="${edit ? 'meeting' : 'server backend'}"><div class="chips" style="margin-top:8px">${['code review', 'factory visit', 'meeting'].map(x => `<button class="chip">${x}</button>`).join('')}</div>
+  <div class="lbl">Čas</div><div class="seg"><button class="on">Od – do</button><button>Jen doba</button></div>
+  <div class="wheels">${time(edit ? '11:30' : '14:15')}<span class="mute" style="padding:0 8px">–</span>${time(bad ? '14:15' : edit ? '12:30' : '16:45')}</div>
+  ${bad ? `<div class="msg e">${I('warn')}<span>Konec je stejný jako začátek.</span></div>` : `<div style="text-align:center" class="mute">Doba <b class="num" style="color:var(--text)">${edit ? '1:00' : '2:30'}</b></div>`}
+  ${edit ? `<div class="msg w">${I('warn')}<span>Překrývá se s: 08:00–12:00 server backend. Uložit jde i tak.</span></div>` : ''}
+  <button class="btn w" style="margin-top:14px" ${bad ? 'disabled' : ''} onclick="put({scr:null})">Uložit</button>${edit ? `<button class="btn d w" style="margin-top:2px" onclick="put({scr:null})">${I('trash')} Smazat</button>` : ''}`;
+const seg = (a, on) => `<div class="seg">${a.map(x => `<button class="${x === on ? 'on' : ''}" onclick="[...this.parentNode.children].forEach(b=>b.className='');this.className='on'">${x}</button>`).join('')}</div>`;
+const acc = (ic, l, v, body, open) => `<details ${open ? 'open' : ''}><summary>${I(ic)}<b>${l}</b><span class="mute sm">${v}</span>${I('down', 's')}</summary><div class="in">${body}</div></details>`;
+const SHEET = {
+  entry: () => form(false), edit: () => form(true), bad: () => form(false, true),
+  settings: () => `<h2>Nastavení</h2>${acc('folder', 'Záloha', 'v pořádku', '<div class="mute sm">Dokumenty/Hodinoid · před chvílí</div><button class="btn g w">Změnit složku</button><button class="btn g w">Obnovit ze zálohy…</button>', true)}${acc('coin', 'Měna', 'CZK', seg(['CZK', 'EUR', 'USD'], 'CZK'))}${acc('head', 'Hlavička výkazu', 'Jana Nováková', '<textarea class="inp" rows="2">Jana Nováková\nIČO 00000000</textarea>')}${acc('clock', 'Krok času', '5 min', seg(['1 min', '5 min', '15 min'], '5 min'))}${acc('globe', 'Jazyk', 'Čeština', seg(['Čeština', 'English'], 'Čeština'))}`,
+  timesheet: () => `<h2>Výkaz: Prosinec 2026</h2><div style="display:flex;justify-content:space-between;align-items:baseline;margin:0 2px 14px"><b class="num" style="font-size:34px;line-height:1">${dur(total)}</b><span class="num" style="font-size:18px;font-weight:600">${money(amount)}</span></div>
+    <button class="row"><span>Hodinová sazba</span><span class="num v">650 Kč/h</span></button><button class="row" onclick="inv=!inv;render()"><span>Vyfakturováno</span><span class="${inv ? 'acc' : 'mute'} inv">${inv ? I('check') + ' ano' : 'ne'}</span></button><button class="btn w" style="margin-top:12px">${I('share')} Sdílet PDF</button>`,
+  months: () => `<h2>Měsíce</h2>${[['Prosinec 2026', dur(total), money(amount), inv], ['Listopad 2026', '96:45', '62 887,50 Kč', 1], ['Říjen 2026', '104:10', '62 502,00 Kč', 1], ['Září 2026', '71:30', '42 900,00 Kč', 1]].map(m => `<button class="row" onclick="put({scr:null})"><span>${m[0]}${m[3] ? `<br><span class="mute sm inv">${I('check', 's')} vyfakturováno</span>` : ''}</span><span class="r"><span class="num v">${m[1]}</span><br><span class="mute sm num">${m[2]}</span></span></button>`).join('')}`,
+};
+const SCR = { '': 'Month', entry: 'New Entry', edit: 'Edit + overlap', bad: 'Entry error', timesheet: 'Timesheet', settings: 'Settings', months: 'Months', first: 'First run', off: 'Backup off', fail: 'Backup failed', norate: 'No Hourly Rate' };
+// ---------- app icons ----------
+const heat = [1, 3, 2, 4, 0, 3, 2, 4, 1];
+const ICON = {
+  A: p => `<rect width="96" height="96" fill="${p.bg}"/>${heat.map((h, i) => `<rect x="${21 + i % 3 * 19}" y="${21 + (i / 3 | 0) * 19}" width="16" height="16" rx="4.500" fill="${h ? p['s' + h] : p.card}"/>`).join('')}`,
+  B: p => `<rect width="96" height="96" fill="${p.bg}"/>${[22, 40, 30, 52].map((h, i) => `<rect x="${23 + i * 13.5}" y="${74 - h}" width="9.500" height="${h}" fill="${i === 3 ? p.acc : p.text}"/>`).join('')}`,
+  C: p => `<rect width="96" height="96" fill="${p.acc}"/><path d="M30 22h12v21h12V22h12v52H54V54H42v20H30z" fill="${p.onAcc}"/>`,
+  D: p => `<rect width="96" height="96" fill="${p.bg}"/><circle cx="48" cy="48" r="24" fill="none" stroke="${p.card}" stroke-width="9"/><path d="M48 24a24 24 0 11-24 24" fill="none" stroke="${p.acc}" stroke-width="9" stroke-linecap="round"/><path d="M48 36v12l8 5" fill="none" stroke="${p.text}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`,
+};
+const icon = (v, p, s, r) => `<svg width="${s}" height="${s}" viewBox="0 0 96 96" style="border-radius:${r}">${ICON[v](p)}</svg>`;
+// ---------- render ----------
+const pick = (v, k) => Q(k) ?? VS[v][k], theme = () => Q('theme', 'dark');
+const toks = (v, th) => ({ ...COMMON[th], ...PAL[pick(v, 'pal')][th] });
+function phone(v, th) {
+  const f = FONT[pick(v, 'font')], scr = Q('scr', ''), t = toks(v, th), css = Object.entries(t).map(([k, x]) => `--${k}:${x}`).join(';') + `;--f:${f[1]},sans-serif;--fn:${f[2]},sans-serif`;
+  const inner = scr === 'first' ? `<div class="fr">${icon(v, t, 84, '22px')}<h1>Vyber složku pro zálohu</h1><p>Hodinoid do ní po každé změně uloží kopii všech dat. Máš už zálohu z dřívějška? Vyber její složku a data obnovíš.</p><button class="btn w">${I('folder')} Vybrat složku</button><button class="btn g w" onclick="put({scr:null})">Teď ne</button></div>` : month(scr);
+  return `<div><div class="phone cal-${pick(v, 'cal')} sh-${pick(v, 'shape')}" style="${css}"><div class="scr">${inner}</div>${SHEET[scr] ? `<div class="back" onclick="put({scr:null})"></div><div class="sheet"><div class="grab"></div>${SHEET[scr]()}</div>` : ''}</div><div class="cap">${v} ${VS[v].name}, ${th === 'dark' ? 'tmavá' : 'světlá'}</div></div>`;
+}
+const lum = h => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(x => x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
+const con = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + .05) / (y + .05); };
+const opt = (l, on, p) => `<button class="o ${on ? 'on' : ''}" onclick='put(${JSON.stringify(p)})'>${l}</button>`, $ = i => document.getElementById(i);
+function render() {
+  const v = vk(), th = theme(), view = Q('view', 'one'), t = toks(v, th);
+  $('phones').innerHTML = view === 'all' ? Object.keys(VS).map(x => phone(x, th)).join('') : view === 'both' ? phone(v, 'dark') + phone(v, 'light') : phone(v, th);
+  document.querySelectorAll('.wheel').forEach(w => w.scrollTop = w.dataset.v * 40);
+  $('p-view').innerHTML = opt('One', view === 'one', { view: null }) + opt('Dark + light', view === 'both', { view: 'both' }) + opt('All four', view === 'all', { view: 'all' }) + ' · ' + opt('Dark', th === 'dark', { theme: null }) + opt('Light', th === 'light', { theme: 'light' });
+  $('p-scr').innerHTML = Object.entries(SCR).map(([k, l]) => opt(l, Q('scr', '') === k, { scr: k || null })).join('');
+  const sel_ = (k, o, nm) => `<tr><td>${nm}</td><td><select onchange="put({${k}:this.value||null});this.blur()"><option value="">(${v}) ${o[VS[v][k]].name ?? (Array.isArray(o[VS[v][k]]) ? o[VS[v][k]][0] : o[VS[v][k]])}</option>${Object.entries(o).map(([i, x]) => `<option value="${i}" ${Q(k) === i ? 'selected' : ''}>${x.name ?? (Array.isArray(x) ? x[0] : x)}</option>`).join('')}</select></td></tr>`;
+  $('p-mix').innerHTML = sel_('pal', PAL, 'Palette') + sel_('cal', CAL, 'Calendar') + sel_('font', FONT, 'Typeface') + sel_('shape', SHAPE, 'Shape') + `<tr><td></td><td>${opt('Reset mix', false, { pal: null, cal: null, font: null, shape: null })}</td></tr>`;
+  $('p-icon').innerHTML = icon(v, t, 96, '26px') + icon(v, t, 60, '50%') + icon(v, t, 36, '50%') + `<span style="color:#666">vs.</span>` + Object.keys(VS).filter(x => x !== v).map(x => icon(x, toks(x, th), 44, '50%')).join('');
+  $('p-con').innerHTML = [['text', 'text', 'bg'], ['muted / card', 'mute', 'card'], ['accent / panel', 'acc', 'surf'], ['button', 'onAcc', 'acc'], ['step 1', 't1', 's1'], ['step 2', 't2', 's2'], ['step 3', 't3', 's3'], ['step 4', 't4', 's4'], ['warning', 'warnT', 'warnB'], ['error', 'errT', 'errB']].map(([l, a, b]) => { const c = con(t[a], t[b]); return `<tr><td>${l}</td><td><i style="background:${t[b]};color:${t[a]}">Aa</i></td><td>${c.toFixed(1)} ${c < 4.5 ? '⚠' : ''}</td></tr>`; }).join('');
+  $('notes').innerHTML = VS[v].notes.map(n => `<li>${n}</li>`).join('');
+  $('vl').textContent = `${v} (${VS[v].name})`;
+}
+render();
+</script>
+</body>
+</html>
