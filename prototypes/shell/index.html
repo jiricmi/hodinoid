@@ -1,8 +1,8 @@
 <!doctype html>
 <!--
   PROTOTYPE, throwaway. Wayfinder ticket: "What does the app shell look like?"
-  Three structurally different shells (navigation, Settings, Timesheet export, first run,
-  empty states, banners), switchable via ?variant=A|B|C (bottom bar or arrow keys).
+  Five structurally different shells (navigation, Settings, Timesheet export, first run,
+  empty states, banners), switchable via ?variant=A|B|C|D|E (bottom bar or arrow keys).
   Month screen content follows "How do Months and their Hourly Rate look and behave?".
   The + button is a stub: it adds a sample Entry for today. State is in memory only.
 -->
@@ -81,6 +81,41 @@
   .acc { background: #fff; border-radius: 12px; margin-bottom: 6px; padding: 10px 14px; }
   .acc summary { display: flex; justify-content: space-between; cursor: pointer; }
 
+  /* D: calendar, dark */
+  .vD { background: #14151d !important; color: #f1f0ea; }
+  .vD .sub, .vD .row .v { color: #9a9cad; } .vD .link { color: #ffb454; }
+  .vD .sheet { background: #1d1f2b; } .vD .row, .vD .acc { background: #262938; border-color: #14151d; }
+  .vD .btn { background: #ffb454; color: #201600; } .vD .btn.g { background: #323648; color: #f1f0ea; }
+  .vD .seg { background: #14151d; } .vD .seg button.on { background: #ffb454; color: #201600; } .vD .inp { background: #14151d; border-color: #444963; }
+  .vD .bn.quiet { background: #262938; color: #c9cad6; } .vD .bn.warn { background: #4a3714; color: #ffd796; } .vD .bn.err { background: #5a2025; color: #ffd0d0; }
+  .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; padding: 4px 12px 12px; }
+  .cal .h { text-align: center; font-size: 11px; color: #9a9cad; }
+  .cal button { aspect-ratio: 1 / 1.12; border: 2px solid transparent; border-radius: 11px; background: #1f212d; padding: 0; font-size: 11px; color: #9a9cad; line-height: 1.25; }
+  .cal button b { display: block; font-size: 13px; min-height: 17px; color: inherit; }
+  .cal button.l1 { background: #5a4427; color: #ffe2b8; } .cal button.l2 { background: #a8752f; color: #fff; } .cal button.l3 { background: #ffb454; color: #201600; }
+  .cal button.sel { border-color: #fff; } .cal button:disabled { opacity: .3; }
+  .dayp { flex: 1; min-height: 0; overflow: auto; background: #1d1f2b; border-radius: 22px 22px 0 0; padding: 14px 14px; }
+  .dayp .row { border-radius: 12px; margin-bottom: 6px; } .dayp .dh { display: flex; justify-content: space-between; font-weight: 700; margin: 0 4px 10px; }
+  .addrow { width: 100%; border: 2px dashed #4b5070; background: none; border-radius: 12px; padding: 11px; color: #ffb454; font-weight: 600; }
+  .dbar { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: #262938; }
+  .dbar .tot { flex: 1; background: none; border: 0; text-align: left; line-height: 1.25; } .dbar .tot b { font-size: 20px; }
+  /* E: the screen is the Timesheet */
+  .vE { background: #d9c9a8 !important; font-family: Georgia, 'Times New Roman', serif; color: #2b2620; }
+  .vE .link { color: #1d3f8a; } .vE .btn { background: #1d3f8a; border-radius: 4px; } .vE .btn.g { background: #e9dfc9; color: #2b2620; }
+  .vE .sheet, .vE .sheet .row, .vE .acc { background: #fffdf6; } .vE .sheet { border-radius: 4px 4px 0 0; } .vE .sheet .row { border-radius: 0; }
+  .etabs { display: flex; gap: 4px; padding: 12px 14px 0; overflow: hidden; } .etabs button { border: 0; background: #c4b28c; border-radius: 8px 8px 0 0; padding: 7px 12px; font-size: 14px; white-space: nowrap; }
+  .etabs button.on { background: #fffdf6; font-weight: 700; } .etabs .more { margin-left: auto; background: none; }
+  .paper { flex: 1; min-height: 0; overflow: auto; background: #fffdf6; margin: 0 14px; padding: 18px 16px 24px; position: relative; }
+  .eh { display: flex; justify-content: space-between; gap: 10px; border-bottom: 2px solid #2b2620; padding-bottom: 8px; }
+  .eh h2 { margin: 0; font-size: 21px; } .eh button { background: none; border: 0; text-align: right; font-size: 12px; white-space: pre-line; padding: 0; }
+  .ph0 { color: #1d3f8a; font-style: italic; }
+  .er { display: grid; grid-template-columns: 62px 1fr 44px; width: 100%; gap: 6px; background: none; border: 0; border-bottom: 1px solid #b9cbe6; padding: 8px 2px; text-align: left; align-items: baseline; }
+  .er.we { background: #fbe9e6; } .er span:last-child { text-align: right; font-variant-numeric: tabular-nums; } .er small { color: #7b7264; } .er.new { color: #1d3f8a; font-style: italic; }
+  .etot { margin-top: 16px; text-align: right; line-height: 1.8; } .etot .link { font-weight: 400; text-decoration: underline dotted; padding: 0; } .etot .am { font-size: 21px; font-weight: 700; border-top: 1px solid; border-bottom: 3px double; display: inline-block; padding: 2px 0 2px 12px; }
+  .stamp { position: absolute; right: 60px; top: 100px; transform: rotate(-14deg); border: 4px double #b3261e; color: #b3261e; font: 700 20px Georgia, serif; padding: 6px 12px; opacity: .72; letter-spacing: .06em; pointer-events: none; }
+  .note { background: #fff2a0; margin: 0 0 14px; padding: 10px 12px; box-shadow: 1px 3px 6px #0003; transform: rotate(-1deg); font-size: 13px; } .note button { background: none; border: 0; font-weight: 700; text-decoration: underline; padding: 4px 8px 0 0; } .note.err { background: #ffc9bd; }
+  .ebar { display: flex; gap: 8px; padding: 10px 14px 12px; } .ebar .btn { flex: 1; }
+
   #toast { position: absolute; left: 16px; right: 16px; bottom: 96px; background: #222; color: #fff; border-radius: 10px; padding: 10px 14px; font-size: 13px; display: none; z-index: 9; }
   #switcher { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: #111; color: #fff; border-radius: 99px; padding: 6px 10px; display: flex; gap: 10px; align-items: center; z-index: 99; box-shadow: 0 4px 14px #0005; }
   #switcher button { background: #333; color: #fff; border: 0; border-radius: 99px; width: 30px; height: 30px; }
@@ -135,7 +170,7 @@ function load(s) { scen = s; S = fresh(); ui = { k: cur, scr: 'month', sheet: nu
 function go(p) { Object.assign(ui, p); render(); }
 function set(p) { Object.assign(S.set, p); render(); }
 function toast(t) { const e = document.getElementById('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => e.style.display = 'none', 2600); }
-function add() { addE(today, 'server backend', '09:00', '10:30', 90); ui.k = cur; ui.scr = 'month'; S.firstRun = false; render(); toast('(stub) Záznam přidán'); }
+function add(d = today) { addE(d, 'server backend', '09:00', '10:30', 90); ui.k = d.slice(0, 7); ui.scr = 'month'; S.firstRun = false; render(); toast('(stub) Záznam přidán'); }
 function share() { toast(`Systémové sdílení: vykaz-${ui.k}.pdf`); }
 function invoiced() { const m = S.months[ui.k]; m.invoiced = !m.invoiced; render(); }
 function pick() { // system folder picker is mocked; outcome chosen in the side panel
@@ -252,13 +287,65 @@ const C = {
       <div class="cbar"><button class="ic" onclick="go({sheet:'menu'})">☰</button><button class="btn" onclick="add()">+ Přidat záznam</button></div>`;
   },
 };
+// ---------- Variant D: the Month is a calendar ----------
+const D = {
+  name: 'Kalendář',
+  notes: ['<b>Navigation:</b> one screen: the Month as a calendar, colour by hours worked. Tap a Day to see its Entries below and add one straight to it.',
+    '<b>Settings:</b> ⚙ in the bottom bar, folding sheet.',
+    '<b>Timesheet:</b> the bottom bar shows the totals; tap it (or "Výkaz") for Share, Hourly Rate and the Invoiced mark.',
+    '<b>First run:</b> "Začínám" or "Mám zálohu", then the Backup folder.',
+    '<b>Empty:</b> never really empty, the calendar is always there.',
+    '<b>Banners:</b> one thin strip on top, the worst one, "+1" for the rest.',
+    '<b>Reopens:</b> the Month layout (Entry list for the whole Month, big total).'],
+  frNext: endFr,
+  screen() {
+    if (S.firstRun) return ui.fr ? `<div class="fr">${frBackup()}</div>` : `<div class="fr"><h2 style="font-size:34px">Hodinoid</h2><p class="sub">Zapisuj hodiny, na konci měsíce máš výkaz.</p><button class="btn w" onclick="go({fr:1})">Začínám</button><button class="btn g w" onclick="folder='backup';pick()">Mám zálohu</button></div>`;
+    const k = ui.k, s = sum(k), N = new Date(+k.slice(0, 4), +k.slice(5), 0).getDate(), off = (pd(k + '-01').getDay() + 6) % 7;
+    const day = ui.day?.startsWith(k) ? ui.day : k === cur ? today : es(k)[0]?.day || k + '-01', of = d => S.entries.filter(e => e.day === d), dm = d => of(d).reduce((a, e) => a + e.min, 0);
+    let cells = ['po', 'út', 'st', 'čt', 'pá', 'so', 'ne'].map(x => `<div class="h">${x}</div>`).join('') + '<span></span>'.repeat(off);
+    for (let i = 1; i <= N; i++) { const d = `${k}-${pad(i)}`, m = dm(d); cells += `<button class="${m ? (m < 120 ? 'l1' : m < 300 ? 'l2' : 'l3') : ''} ${d === day ? 'sel' : ''}" ${d > today ? 'disabled' : ''} onclick="go({day:'${d}'})">${i}<b>${m ? dur(m) : ''}</b></button>`; }
+    const bs = banners(), b = bs[ui.bi % (bs.length || 1)];
+    return `<div class="bar">${arrows()}</div>${b ? bn(b, bs.length > 1 ? `<button onclick="go({bi:ui.bi+1})">+${bs.length - 1}</button>` : '') : ''}
+      <div class="cal">${cells}</div>
+      <div class="dayp"><div class="dh"><span>${day === today ? 'Dnes, ' : ''}${fDay(day)}</span><span>${dm(day) ? dur(dm(day)) : ''}</span></div>${of(day).map(e => `<button class="row" onclick="toast('Úprava záznamu (vyřešeno dříve)')"><span>${e.desc}<br><span class="sub">${e.from ? e.from + '–' + e.to : 'jen doba'}</span></span><b>${dur(e.min)}</b></button>`).join('')}<button class="addrow" onclick="add('${day}')">+ Přidat záznam</button></div>
+      <div class="dbar"><button class="ic" onclick="go({sheet:'menu'})">⚙</button><button class="tot" onclick="go({sheet:'exportD'})"><b>${dur(s.min)}</b><br><span class="sub">${s.amt == null ? 'bez sazby' : money(s.amt)}${s.inv ? ' · ✓ vyfakturováno' : ''}</span></button><button class="btn" onclick="go({sheet:'exportD'})">Výkaz</button></div>`;
+  },
+};
+SH.exportD = () => { const s = sum(ui.k), n = es(ui.k).length; return `<h2>Výkaz: ${mName(ui.k)}</h2><p>${dur(s.min)} · ${s.amt == null ? '—' : money(s.amt)}</p>${s.open ? `<button class="row" onclick="go({sheet:'rate'})"><span>Hodinová sazba</span><span class="v">${s.rate == null ? 'zadat' : `${s.rate} ${SYM[S.set.cur]}/h`} ✎</span></button>` : ''}<button class="btn w" ${n ? '' : 'disabled'} onclick="share()">Sdílet PDF</button><button class="btn g w" ${s.open ? '' : 'disabled'} onclick="invoiced()">${s.inv ? '✓ Vyfakturováno (zrušit)' : 'Označit jako vyfakturováno'}</button>`; };
+// ---------- Variant E: the screen is the Timesheet itself ----------
+const E = {
+  name: 'Papírový výkaz',
+  notes: ['<b>Navigation:</b> the screen is the Timesheet: what you see is what gets sent. Recent Months are paper tabs, "…" opens the full list.',
+    '<b>Settings:</b> mostly edited where they show: tap the header, rate or currency on the paper. ⚙ keeps the full list too.',
+    '<b>Timesheet:</b> "Odeslat výkaz" always at the bottom.',
+    '<b>Invoiced:</b> a stamp over the paper.',
+    '<b>First run:</b> no extra screen: a blank Timesheet with a sticky note asking for the Backup folder. (Differs from the settled first-run screen.)',
+    '<b>Empty:</b> a blank form with "+ první řádek".',
+    '<b>Banners:</b> sticky notes, all of them; a missing rate is a blank to fill in.',
+    '<b>Reopens:</b> Month layout and order: oldest Day first, totals at the end.'],
+  frNext: endFr,
+  screen() {
+    const k = ui.k, s = sum(k), top = k > addM(cur, -2) ? cur : addM(k, 1), rows = es(k).reverse(); let l;
+    const tabs = [0, -1, -2].map(i => addM(top, i)).map(m => `<button class="${m === k ? 'on' : ''}" onclick="go({k:'${m}'})">${MN[+m.slice(5) - 1]}</button>`).join('');
+    const notes = S.firstRun ? `<div class="note"><b>Kam ukládat zálohu?</b><br>Vyber složku. Když v ní už záloha je, nabídnu obnovení.<br><button onclick="pick()">Vybrat složku</button><button onclick="endFr()">Teď ne</button></div>`
+      : banners().filter(b => b.id !== 'rate').map(b => `<div class="note ${b.c}">${b.t}<br>${b.a}</div>`).join('');
+    return `<div class="etabs">${tabs}<button class="more" onclick="go({sheet:'months'})">…</button></div>
+      <div class="paper">${notes}<div class="eh"><div><h2>Výkaz práce</h2>${mName(k)}</div><button onclick="go({sheet:'header'})">${esc(S.set.header) || '<span class="ph0">+ jméno, IČO</span>'}</button></div>
+      ${rows.map(e => { const f = e.day !== l; l = e.day; return `<button class="er ${[0, 6].includes(pd(e.day).getDay()) ? 'we' : ''}" onclick="toast('Úprava záznamu (vyřešeno dříve)')"><span>${f ? fDay(e.day) : ''}</span><span>${e.desc}<br><small>${e.from ? e.from + '–' + e.to : '—'}</small></span><span>${dur(e.min)}</span></button>`; }).join('')}
+      <button class="er new" onclick="add()"><span></span><span>+ ${rows.length ? 'další' : 'první'} řádek</span><span></span></button>
+      <div class="etot">Celková doba <b>${dur(s.min)}</b><br>${s.open ? `Sazba <button class="link" onclick="go({sheet:'rate'})">${s.rate == null ? 'doplnit' : s.rate}</button> <button class="link" onclick="go({sheet:'cur'})">${SYM[S.set.cur]}/h</button><br>` : ''}${s.open ? `<span class="am">${s.amt == null ? '—' : money(s.amt)}</span>` : ''}</div>
+      ${s.inv ? '<div class="stamp">VYFAKTUROVÁNO</div>' : ''}</div>
+      <div class="ebar"><button class="ic" onclick="go({sheet:'menu'})">⚙</button><button class="btn" ${rows.length ? '' : 'disabled'} onclick="go({sheet:'export'})">Odeslat výkaz</button><button class="btn g" onclick="add()">+ Záznam</button></div>`;
+  },
+};
 // ---------- wiring ----------
-const VS = { A, B, C };
+const VS = { A, B, C, D, E };
 const vk = () => { const v = new URLSearchParams(location.search).get('variant'); return VS[v] ? v : 'A'; }, V = () => VS[vk()];
 function cycle(n) { const ks = Object.keys(VS), v = ks[(ks.indexOf(vk()) + n + ks.length) % ks.length]; history.replaceState(null, '', '?variant=' + v); ui.scr = 'month'; ui.sheet = null; ui.fr = 0; render(); }
 addEventListener('keydown', e => { if (/INPUT|TEXTAREA/.test(document.activeElement.tagName)) return; if (e.key === 'ArrowLeft') cycle(-1); if (e.key === 'ArrowRight') cycle(1); });
 function render() {
   const open = ui.sheet === 'menu' ? [...document.querySelectorAll('#ov details')].map(d => d.open) : [];
+  document.getElementById('phone').className = 'v' + vk();
   document.getElementById('screen').innerHTML = V().screen();
   document.getElementById('ov').innerHTML = ui.sheet ? `<div class="back" onclick="go({sheet:null})"></div><div class="sheet">${SH[ui.sheet]()}</div>` : '';
   if (ui.sheet === 'menu') document.querySelectorAll('#ov details').forEach((d, i) => { if (open.length) d.open = open[i]; });
