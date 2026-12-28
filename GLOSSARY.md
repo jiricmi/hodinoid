@@ -23,7 +23,7 @@ The start and end time of an Entry. An end at or before the start means the next
 _Avoid_: Interval, shift, from–to
 
 **Doba / Duration**:
-How long an Entry's work took, in whole minutes. Derived from the Time Range when there is one, otherwise entered directly.
+How long an Entry's work took, in whole minutes: more than zero, less than 24 hours. Derived from the Time Range when there is one (the difference on the clock, ignoring daylight saving changes), otherwise entered directly.
 _Avoid_: Hours, length, time spent
 
 **Měsíc / Month**:
