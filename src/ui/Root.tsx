@@ -1,0 +1,45 @@
+import { StatusBar } from 'expo-status-bar';
+import { useEffect, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { phoneEdges } from '../adapters/edges';
+import { languageFor, openApp, type App } from '../core';
+import { texts } from '../texts';
+import { AppContext } from './AppContext';
+import { fonts, useColors } from './theme';
+import { TodayScreen } from './TodayScreen';
+
+const edges = phoneEdges();
+
+export function Root() {
+  const colors = useColors();
+  const [app, setApp] = useState<App | 'unreadable' | null>(null);
+
+  useEffect(() => {
+    openApp(edges).then(setApp, () => setApp('unreadable'));
+  }, []);
+
+  return (
+    <SafeAreaProvider style={{ backgroundColor: colors.background }}>
+      <StatusBar style="auto" />
+      {app === 'unreadable' ? (
+        <View style={styles.message}>
+          <Text style={[styles.messageText, { color: colors.text }]}>
+            {texts[languageFor(edges.phoneLanguage)].dataUnreadable}
+          </Text>
+        </View>
+      ) : (
+        app && (
+          <AppContext value={app}>
+            <TodayScreen />
+          </AppContext>
+        )
+      )}
+    </SafeAreaProvider>
+  );
+}
+
+const styles = StyleSheet.create({
+  message: { flex: 1, justifyContent: 'center', padding: 24 },
+  messageText: { ...fonts.running, fontSize: 17 },
+});
