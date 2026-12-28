@@ -1,0 +1,27 @@
+# Development
+
+Everything runs in the Nix dev shell (`nix develop`, or one-off `nix develop -c <command>`). First entry downloads several GB; run it and Gradle in the background.
+
+| Command | Does |
+|---|---|
+| `npm ci` | install packages, first thing in a new worktree |
+| `npm test` | app core tests and the text dictionary check |
+| `npm run typecheck` | `tsc` |
+| `npm run build:dev` | generate `android/`, build the debug APK (`arm64-v8a`) |
+| `npm run install:dev` | install and launch it on the phone over ADB |
+
+The debug APK holds its JS bundle, so it runs without a dev server; `npm start` with `adb reverse tcp:8081 tcp:8081` adds live reload.
+
+## Layout
+
+- `src/core/`: the app core, no React Native or Expo imports. `index.ts` is its interface; `testing.ts` starts it with faked edges. Tests use only these two.
+- `src/adapters/`: the real edges.
+- `src/texts/`: every UI text, Czech and English, and number formats. Plain TypeScript, the core may use it.
+- `src/ui/`: thin over the core. Colours and fonts come from `theme.ts`.
+- `app.config.ts`, `plugins/`: all native configuration; never edit `android/`. After changing them, or adding a native package, delete `android/` before building.
+- `assets/*.png` are rendered from the `.svg` next to them: `rsvg-convert -w 1024 -h 1024 icon.svg -o icon.png`.
+
+## Gotchas
+
+- Add packages with `npx expo install`; it picks the version matching the SDK.
+- `File.write()` doesn't truncate files in a picked folder, and `File.move({ overwrite: true })` deletes the target first. Use `open('wt')` and `moveAsync` from `expo-file-system/legacy`.
