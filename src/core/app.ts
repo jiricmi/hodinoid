@@ -1,0 +1,111 @@
+import { dayOf, monthOf } from './calendar';
+import { emptyData, type Data, type Day, type Entry, type MonthId, type Settings } from './data';
+import { findProblems, normalize, type EntryDraft, type EntryProblem } from './entry';
+import { withMonthOpened } from './month';
+import { readData, writeData, type AppFiles } from './store';
+
+/** Everything the core gets from outside. */
+export type Edges = {
+  files: AppFiles;
+  clock: () => Date;
+  newId: () => string;
+  /** Language tag, picks the language while nothing is stored */
+  phoneLanguage: string;
+};
+
+export type DayView = { day: Day; totalMinutes: number; entries: Entry[] };
+
+export type MonthView = {
+  month: MonthId;
+  opened: boolean;
+  totalMinutes: number;
+  /** Only Days with Entries, in order */
+  days: DayView[];
+};
+
+export type SaveResult =
+  | { ok: true; entry: Entry }
+  | { ok: false; reason: 'invalid'; problems: EntryProblem[] }
+  | { ok: false; reason: 'notStored' };
+
+export type App = {
+  /** Calls back after every stored change; returns the unsubscribe function */
+  subscribe(listener: () => void): () => void;
+  /** Changes with every stored change */
+  revision(): number;
+
+  today(): Day;
+  settings(): Settings;
+  month(month: MonthId): MonthView;
+
+  /** What is wrong with the draft; empty when it can be saved */
+  checkEntry(draft: EntryDraft): EntryProblem[];
+  saveEntry(draft: EntryDraft): Promise<SaveResult>;
+};
+
+/** Reads the stored data. Rejects when there is some but it can't be read. */
+export async function openApp({ files, clock, newId, phoneLanguage }: Edges): Promise<App> {
+  let data = (await readData(files)) ?? emptyData(newId(), phoneLanguage);
+  let revision = 0;
+  const listeners = new Set<() => void>();
+  let queue: Promise<unknown> = Promise.resolve();
+
+  /** Stores a change, one at a time. The state moves on only once the file is written. */
+  function store(change: (data: Data) => Data): Promise<boolean> {
+    const stored = queue.then(async () => {
+      const writtenAt = clock().toISOString().replace(/\.\d+Z$/, 'Z');
+      const next = { ...change(data), writtenAt };
+      try {
+        await writeData(files, next);
+      } catch {
+        return false;
+      }
+      data = next;
+      revision++;
+      listeners.forEach((listener) => listener());
+      return true;
+    });
+    queue = stored.catch(() => {});
+    return stored;
+  }
+
+  const today = () => dayOf(clock());
+  const checkEntry = (draft: EntryDraft) => findProblems(normalize(draft), today());
+
+  return {
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    revision: () => revision,
+
+    today,
+    settings: () => data.settings,
+
+    month(month) {
+      const entries = data.entries.filter((entry) => monthOf(entry.day) === month);
+      const days = [...new Set(entries.map((entry) => entry.day))].sort().map((day) => {
+        const ofDay = entries.filter((entry) => entry.day === day);
+        return { day, totalMinutes: totalMinutes(ofDay), entries: ofDay };
+      });
+      const opened = data.months.some((m) => m.month === month);
+      return { month, opened, totalMinutes: totalMinutes(entries), days };
+    },
+
+    checkEntry,
+
+    async saveEntry(draft) {
+      const problems = checkEntry(draft);
+      if (problems.length > 0) return { ok: false, reason: 'invalid', problems };
+      const entry = { id: newId(), ...normalize(draft) };
+      const stored = await store((data) => ({
+        ...data,
+        months: withMonthOpened(data.months, monthOf(entry.day)),
+        entries: [...data.entries, entry],
+      }));
+      return stored ? { ok: true, entry } : { ok: false, reason: 'notStored' };
+    },
+  };
+}
+
+const totalMinutes = (entries: Entry[]) => entries.reduce((sum, entry) => sum + entry.minutes, 0);
