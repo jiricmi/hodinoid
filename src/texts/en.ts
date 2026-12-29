@@ -1,7 +1,10 @@
+import type { Currency } from '../core';
+
 const MONTHS = [
   'January', 'February', 'March', 'April', 'May', 'June',
   'July', 'August', 'September', 'October', 'November', 'December',
 ];
+const CURRENCIES = { CZK: 'CZK\u00a0', EUR: '€', USD: 'US$' };
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 export const en = {
@@ -39,6 +42,17 @@ export const en = {
   timeInvalid: 'This time does not exist.',
   endEqualsStart: 'The end is the same as the start.',
   durationOutOfRange: 'The Duration must be from 0:01 to 23:59.',
+
+  /** `whole` comes in groups of three digits; see `formatAmount` */
+  decimal: (whole: string[], fraction: string) => `${whole.join(',')}.${fraction}`,
+  money: (amount: string, currency: Currency) => `${CURRENCIES[currency]}${amount}`,
+  perHour: (currency: Currency) => `${CURRENCIES[currency].trim()}/h`,
+
+  timesheet: 'Timesheet',
+  timesheetOf: (month: string) => `Timesheet: ${month}`,
+  hourlyRate: 'Hourly Rate',
+  enterRate: 'Enter rate',
+  hourlyRateInvalid: 'Enter a number above 0 with at most 2 decimals.',
 
   notStored: 'The change could not be stored. Nothing was saved, try again.',
   dataUnreadable: 'The app’s data can’t be read. The file was left as it is.',

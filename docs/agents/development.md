@@ -26,3 +26,5 @@ The debug APK holds its JS bundle, so it runs without a dev server; `npm start` 
 - Typing two `r`s with `adb shell input text` reloads the debug build (React Native's double-tap R) and closes an open sheet.
 - Add packages with `npx expo install`; it picks the version matching the SDK.
 - `File.write()` doesn't truncate files in a picked folder, and `File.move({ overwrite: true })` deletes the target first. Use `open('wt')` and `moveAsync` from `expo-file-system/legacy`.
+- `selectTextOnFocus` on a controlled `TextInput` selects everything again while typing. Don't use it.
+- The Hourly Rate and the Amount to Invoice are decimal strings. Never turn them into a `number`; compute in `src/core/money.ts`, show with `formatAmount`.

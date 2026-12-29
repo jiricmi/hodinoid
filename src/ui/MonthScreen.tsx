@@ -10,6 +10,7 @@ import { Calendar } from './Calendar';
 import { DayEntries } from './DayEntries';
 import { EntryForm } from './EntryForm';
 import { IconButton } from './IconButton';
+import { TimesheetSheet } from './TimesheetSheet';
 import { fonts, useColors } from './theme';
 
 /** The one screen; everything else is a bottom sheet over it */
@@ -21,8 +22,9 @@ export function MonthScreen() {
   // The Month shown is always the selected Day's
   const [selected, setSelected] = useState(app.today);
   const [adding, setAdding] = useState(false);
+  const [timesheetOpen, setTimesheetOpen] = useState(false);
   useReturn((left) => {
-    if (selected === left && !adding) setSelected(app.today());
+    if (selected === left && !adding && !timesheetOpen) setSelected(app.today());
   });
 
   const month = app.month(monthOf(selected));
@@ -57,7 +59,8 @@ export function MonthScreen() {
         <Calendar month={month} selected={selected} onSelect={setSelected} />
         {day && <DayEntries day={day} onAdd={() => setAdding(true)} />}
       </ScrollView>
-      <BottomBar month={month} />
+      <BottomBar month={month} onTimesheet={() => setTimesheetOpen(true)} />
+      {timesheetOpen && <TimesheetSheet month={month} onClose={() => setTimesheetOpen(false)} />}
       {adding && (
         <BottomSheet title={t.newEntry} onClose={() => setAdding(false)}>
           <EntryForm

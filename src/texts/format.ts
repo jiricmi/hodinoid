@@ -1,4 +1,4 @@
-import type { Day, MonthId } from '../core';
+import type { Currency, Day, MonthId } from '../core';
 import { weekdayOf } from '../core/calendar';
 import type { Texts } from './index';
 
@@ -13,3 +13,15 @@ export const formatMonth = (t: Texts, month: MonthId) =>
 /** `2026-12-28` → `Mon 28 Dec` */
 export const formatDay = (t: Texts, day: Day) =>
   t.day(weekdayOf(day), Number(day.slice(8)), Number(day.slice(5, 7)));
+
+/** `30764.50` → `CZK 30,764.50`; for the Hourly Rate too */
+export function formatAmount(t: Texts, amount: string, currency: Currency) {
+  const [whole, fraction] = amount.split('.') as [string, string];
+  return t.money(t.decimal(whole.split(/(?=(?:\d{3})+$)/), fraction), currency);
+}
+
+/** `1650.00` → `1650`, `1650.50` → `1650.50`: the way it is typed */
+export function formatTypedRate(t: Texts, rate: string) {
+  const [whole, fraction] = rate.split('.') as [string, string];
+  return fraction === '00' ? whole : t.decimal([whole], fraction);
+}

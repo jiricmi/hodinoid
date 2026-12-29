@@ -1,7 +1,8 @@
 import { dayOf, isDay, monthAfter, monthOf, weeksOf } from './calendar';
 import { emptyData, type Data, type Day, type Entry, type MonthId, type Settings, type Time } from './data';
 import { findProblems, findTimeProblem, normalize, type EntryDraft, type EntryProblem } from './entry';
-import { withMonthOpened } from './month';
+import { amountToInvoice, parseHourlyRate } from './money';
+import { withHourlyRate, withMonthOpened } from './month';
 import { defaultTimes } from './newEntry';
 import { readPhoneState, writePhoneState, type EntryMode } from './phone';
 import { endDayOf, minutesOf } from './time';
@@ -36,6 +37,10 @@ export type MonthView = {
   /** The Day to select on entering the Month */
   initialDay: Day;
   totalMinutes: number;
+  /** Decimal string, e.g. `650.00`; `null` when there is none */
+  hourlyRate: string | null;
+  /** The Amount to Invoice, a decimal string; `null` without an Hourly Rate */
+  amount: string | null;
   /** Only Days with Entries, in order */
   days: DayView[];
   /** The calendar: every Day, in weeks from Monday; `null` is outside the Month */
@@ -46,6 +51,12 @@ export type SaveResult =
   | { ok: true; entry: Entry }
   | { ok: false; reason: 'invalid'; problems: EntryProblem[] }
   | { ok: false; reason: 'notStored' };
+
+export type RateProblem = 'hourlyRateInvalid';
+
+export type RateResult =
+  | { ok: true }
+  | { ok: false; reason: 'invalid' | 'monthNotOpened' | 'notStored' };
 
 /** What the form for a new Entry starts with */
 export type NewEntry = { mode: EntryMode; start: Time; end: Time; minutes: number };
@@ -66,6 +77,11 @@ export type App = {
   /** The draft's Duration and the Day it ends on; `null` when its times or Day are invalid */
   previewTime(draft: EntryDraft): { minutes: number; endDay: Day } | null;
   saveEntry(draft: EntryDraft): Promise<SaveResult>;
+
+  /** What is wrong with the rate as typed; `null` when it can be saved */
+  checkHourlyRate(rate: string): RateProblem | null;
+  /** Takes the rate as typed, with a comma or a point; an empty one clears it */
+  setHourlyRate(month: MonthId, rate: string): Promise<RateResult>;
 };
 
 /** Reads the stored data. Rejects when there is some but it can't be read. */
@@ -108,6 +124,8 @@ export async function openApp({ files, clock, newId, phoneLanguage }: Edges): Pr
 
   const today = () => dayOf(clock());
   const checkEntry = (draft: EntryDraft) => findProblems(normalize(draft), today());
+  const checkHourlyRate = (text: string) =>
+    text.trim() === '' || parseHourlyRate(text) ? null : 'hourlyRateInvalid';
 
   return {
     subscribe(listener) {
@@ -132,15 +150,19 @@ export async function openApp({ files, clock, newId, phoneLanguage }: Edges): Pr
           return { ...view, future: day > today() };
         }),
       );
-      const opened = data.months.some((m) => m.month === month);
+      const stored = data.months.find((m) => m.month === month);
+      const minutes = totalMinutes(entries);
+      const hourlyRate = stored?.hourlyRate ?? null;
       return {
         month,
-        opened,
+        opened: stored !== undefined,
         previous: monthAfter(month, -1),
         next: month < monthOf(today()) ? monthAfter(month, 1) : null,
         initialDay:
           month === monthOf(today()) ? today() : (days.at(-1)?.day ?? `${month}-01`),
-        totalMinutes: totalMinutes(entries),
+        totalMinutes: minutes,
+        hourlyRate,
+        amount: hourlyRate && amountToInvoice(minutes, hourlyRate),
         days,
         weeks,
       };
@@ -171,6 +193,18 @@ export async function openApp({ files, clock, newId, phoneLanguage }: Edges): Pr
       if (!stored) return { ok: false, reason: 'notStored' };
       await rememberMode('start' in entry ? 'timeRange' : 'duration');
       return { ok: true, entry };
+    },
+
+    checkHourlyRate,
+
+    async setHourlyRate(month, text) {
+      if (checkHourlyRate(text)) return { ok: false, reason: 'invalid' };
+      if (!data.months.some((m) => m.month === month)) return { ok: false, reason: 'monthNotOpened' };
+      const stored = await store((data) => ({
+        ...data,
+        months: withHourlyRate(data.months, month, parseHourlyRate(text)),
+      }));
+      return stored ? { ok: true } : { ok: false, reason: 'notStored' };
     },
   };
 }
