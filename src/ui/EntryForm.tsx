@@ -15,6 +15,7 @@ import { useApp, useTexts } from './AppContext';
 import { BottomSheet } from './BottomSheet';
 import { Confirm } from './Confirm';
 import { DayChips } from './DayChips';
+import { ErrorText } from './ErrorText';
 import { Icon } from './Icon';
 import { Segments } from './Segments';
 import { fonts, useColors } from './theme';
@@ -229,17 +230,6 @@ export function EntryForm({ day: newDay, id, onSaved, onClose }: Props) {
   );
 }
 
-function ErrorText({ text }: { text: string }) {
-  const colors = useColors();
-  return (
-    <Text
-      accessibilityLiveRegion="polite"
-      style={[styles.error, { color: colors.error, backgroundColor: colors.errorFill }]}>
-      {text}
-    </Text>
-  );
-}
-
 const styles = StyleSheet.create({
   label: { ...fonts.running, fontSize: 14, marginTop: 14, marginBottom: 4 },
   input: { ...fonts.running, fontSize: 17, borderBottomWidth: 2, paddingHorizontal: 0, paddingVertical: 8 },
@@ -248,7 +238,6 @@ const styles = StyleSheet.create({
   preview: { minHeight: 50, gap: 2, marginTop: 6 },
   previewText: { ...fonts.running, fontSize: 15, textAlign: 'center' },
   previewDuration: { ...fonts.condensed, fontSize: 19, fontWeight: '700' },
-  error: { ...fonts.running, fontSize: 14, marginTop: 6, paddingHorizontal: 12, paddingVertical: 10 },
   button: { alignItems: 'center', marginTop: 16, padding: 12 },
   delete: {
     flexDirection: 'row',
