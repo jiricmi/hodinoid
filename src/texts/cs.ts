@@ -20,6 +20,9 @@ export const cs: Texts = {
 
   settings: 'Nastavení',
   currency: 'Měna',
+  timesheetHeader: 'Hlavička výkazu',
+  noValue: '—',
+  timesheetHeaderTooLong: 'Hlavička výkazu může mít nejvýše 2 řádky.',
   timeStep: 'Krok času',
   timeStepOf: (minutes) => `${minutes} min`,
   language: 'Jazyk',
@@ -51,11 +54,21 @@ export const cs: Texts = {
   money: (amount, currency) => `${amount}\u00a0${CURRENCIES[currency]}`,
   perHour: (currency) => `${CURRENCIES[currency]}/h`,
 
+  timesheetTitle: 'Výkaz práce',
+  timesheetFile: (month) => `vykaz-${month}.pdf`,
+  date: 'Datum',
+  range: 'Od–do',
+  totalDuration: 'Doba celkem',
+  amountToInvoice: 'Částka k fakturaci',
+
   timesheet: 'Výkaz',
   timesheetOf: (month) => `Výkaz: ${month}`,
   hourlyRate: 'Hodinová sazba',
   enterRate: 'Zadat sazbu',
   hourlyRateInvalid: 'Zadej číslo větší než 0, nejvýše na 2 desetinná místa.',
+
+  sharePdf: 'Sdílet PDF',
+  notShared: 'PDF se nepodařilo sdílet, zkus to znovu.',
 
   notStored: 'Změnu se nepodařilo uložit. Nic se neuložilo, zkus to znovu.',
   dataUnreadable: 'Data aplikace nejdou přečíst. Soubor zůstal beze změny.',

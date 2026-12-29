@@ -5,8 +5,9 @@ import { amountToInvoice, parseHourlyRate } from './money';
 import { withHourlyRate, withMonthOpened } from './month';
 import { defaultTimes } from './newEntry';
 import { readPhoneState, writePhoneState, type EntryMode } from './phone';
-import { endDayOf, minutesOf } from './time';
 import { readData, writeData, type AppFiles } from './store';
+import { endDayOf, minutesOf } from './time';
+import { headerLines, MAX_HEADER_LINES, timesheetFileName, timesheetHtml } from './timesheet';
 
 /** Everything the core gets from outside. */
 export type Edges = {
@@ -58,7 +59,12 @@ export type RateResult =
   | { ok: true }
   | { ok: false; reason: 'invalid' | 'monthNotOpened' | 'notStored' };
 
-export type SettingsResult = { ok: true } | { ok: false; reason: 'notStored' };
+export type HeaderProblem = 'timesheetHeaderTooLong';
+
+export type SettingsResult = { ok: true } | { ok: false; reason: 'invalid' | 'notStored' };
+
+/** The Timesheet as HTML to print, and the name of the PDF */
+export type Timesheet = { fileName: string; html: string };
 
 /** What the form for a new Entry starts with */
 export type NewEntry = { mode: EntryMode; start: Time; end: Time; minutes: number };
@@ -72,7 +78,11 @@ export type App = {
   today(): Day;
   settings(): Settings;
   changeSettings(changed: Partial<Settings>): Promise<SettingsResult>;
+  /** What is wrong with the Timesheet header as typed; `null` when it can be saved */
+  checkTimesheetHeader(header: string): HeaderProblem | null;
   month(month: MonthId): MonthView;
+  /** In the UI language; `null` when the Month has no Entries */
+  timesheet(month: MonthId): Timesheet | null;
 
   newEntry(day: Day): NewEntry;
   /** What is wrong with the draft; empty when it can be saved */
@@ -130,7 +140,10 @@ export async function openApp({ files, clock, newId, phoneLanguage }: Edges): Pr
   const checkHourlyRate = (text: string) =>
     text.trim() === '' || parseHourlyRate(text) ? null : 'hourlyRateInvalid';
 
-  return {
+  const checkTimesheetHeader = (text: string) =>
+    headerLines(text).length > MAX_HEADER_LINES ? 'timesheetHeaderTooLong' : null;
+
+  const app: App = {
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
@@ -141,12 +154,19 @@ export async function openApp({ files, clock, newId, phoneLanguage }: Edges): Pr
     settings: () => data.settings,
 
     async changeSettings(changed) {
+      const { timesheetHeader } = changed;
+      if (timesheetHeader !== undefined) {
+        if (checkTimesheetHeader(timesheetHeader)) return { ok: false, reason: 'invalid' };
+        changed = { ...changed, timesheetHeader: headerLines(timesheetHeader).join('\n') };
+      }
       const stored = await store((data) => ({
         ...data,
         settings: { ...data.settings, ...changed },
       }));
       return stored ? { ok: true } : { ok: false, reason: 'notStored' };
     },
+
+    checkTimesheetHeader,
 
     month(month) {
       const entries = data.entries.filter((entry) => monthOf(entry.day) === month).map(viewOf);
@@ -176,6 +196,15 @@ export async function openApp({ files, clock, newId, phoneLanguage }: Edges): Pr
         amount: hourlyRate && amountToInvoice(minutes, hourlyRate),
         days,
         weeks,
+      };
+    },
+
+    timesheet(month) {
+      const view = app.month(month);
+      if (view.days.length === 0) return null;
+      return {
+        fileName: timesheetFileName(month, data.settings),
+        html: timesheetHtml(view, data.settings),
       };
     },
 
@@ -218,6 +247,7 @@ export async function openApp({ files, clock, newId, phoneLanguage }: Edges): Pr
       return stored ? { ok: true } : { ok: false, reason: 'notStored' };
     },
   };
+  return app;
 }
 
 /** Duration-only Entries last, in the order they were added */

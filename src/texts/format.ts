@@ -15,9 +15,13 @@ export const formatDay = (t: Texts, day: Day) =>
   t.day(weekdayOf(day), Number(day.slice(8)), Number(day.slice(5, 7)));
 
 /** `30764.50` → `CZK 30,764.50`; for the Hourly Rate too */
-export function formatAmount(t: Texts, amount: string, currency: Currency) {
-  const [whole, fraction] = amount.split('.') as [string, string];
-  return t.money(t.decimal(whole.split(/(?=(?:\d{3})+$)/), fraction), currency);
+export const formatAmount = (t: Texts, amount: string, currency: Currency) =>
+  t.money(formatDecimal(t, amount), currency);
+
+/** `30764.50` → `30,764.50` */
+export function formatDecimal(t: Texts, decimal: string) {
+  const [whole, fraction] = decimal.split('.') as [string, string];
+  return t.decimal(whole.split(/(?=(?:\d{3})+$)/), fraction);
 }
 
 /** `1650.00` → `1650`, `1650.50` → `1650.50`: the way it is typed */

@@ -22,6 +22,10 @@ export const en = {
 
   settings: 'Settings',
   currency: 'Currency',
+  timesheetHeader: 'Timesheet header',
+  /** In place of a setting that has no value */
+  noValue: '—',
+  timesheetHeaderTooLong: 'The Timesheet header can have at most 2 lines.',
   timeStep: 'Time step',
   timeStepOf: (minutes: number) => `${minutes} min`,
   language: 'Language',
@@ -56,11 +60,22 @@ export const en = {
   money: (amount: string, currency: Currency) => `${CURRENCIES[currency]}${amount}`,
   perHour: (currency: Currency) => `${CURRENCIES[currency].trim()}/h`,
 
+  /** In the PDF; the rest of its texts are the UI's own */
+  timesheetTitle: 'Timesheet',
+  timesheetFile: (month: string) => `timesheet-${month}.pdf`,
+  date: 'Date',
+  range: 'From–to',
+  totalDuration: 'Total duration',
+  amountToInvoice: 'Amount to Invoice',
+
   timesheet: 'Timesheet',
   timesheetOf: (month: string) => `Timesheet: ${month}`,
   hourlyRate: 'Hourly Rate',
   enterRate: 'Enter rate',
   hourlyRateInvalid: 'Enter a number above 0 with at most 2 decimals.',
+
+  sharePdf: 'Share PDF',
+  notShared: 'The PDF could not be shared. Try again.',
 
   notStored: 'The change could not be stored. Nothing was saved, try again.',
   dataUnreadable: 'The app’s data can’t be read. The file was left as it is.',
