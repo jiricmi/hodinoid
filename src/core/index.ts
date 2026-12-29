@@ -2,7 +2,7 @@
 export { openApp } from './app';
 export { monthOf } from './calendar';
 export { languageFor } from './data';
-export type { App, CalendarDay, DayView, Edges, MonthView, SaveResult } from './app';
+export type { App, CalendarDay, DayView, Edges, MonthView, RateProblem, RateResult, SaveResult } from './app';
 export type { AppFiles } from './store';
 export type { Day, Entry, Language, MonthId, Settings } from './data';
 export type { EntryDraft, EntryProblem } from './entry';
