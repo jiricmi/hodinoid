@@ -11,21 +11,33 @@ export const en = {
   day: (weekday: number, date: number, month: number) =>
     `${WEEKDAYS[weekday]} ${date} ${MONTHS[month - 1]!.slice(0, 3)}`,
   today: 'Today',
+  yesterday: 'Yesterday',
+  otherDay: 'Other',
   previousMonth: 'Previous Month',
   nextMonth: 'Next Month',
   close: 'Close',
 
   addEntry: 'Add Entry',
+  newEntry: 'New Entry',
   description: 'Description',
+  time: 'Time',
+  fromTo: 'From – to',
+  durationOnly: 'Duration only',
+  start: 'Start',
+  end: 'End',
   duration: 'Duration',
   hours: 'Hours',
   minutes: 'Minutes',
   save: 'Save',
+  overnight: (endDay: string, end: string, day: string) =>
+    `Ends ${endDay} at ${end}, counts to ${day}`,
 
   dayInvalid: 'This Day does not exist.',
   dayInFuture: 'This Day has not come yet.',
   descriptionMissing: 'Enter a Description.',
   descriptionTooLong: 'The Description can have at most 100 characters.',
+  timeInvalid: 'This time does not exist.',
+  endEqualsStart: 'The end is the same as the start.',
   durationOutOfRange: 'The Duration must be from 0:01 to 23:59.',
 
   notStored: 'The change could not be stored. Nothing was saved, try again.',

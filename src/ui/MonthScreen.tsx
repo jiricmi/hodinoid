@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
-import { AppState, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { AppState, type AppStateStatus, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { monthOf, type MonthId } from '../core';
+import { monthOf, type Day, type MonthId } from '../core';
 import { formatMonth } from '../texts/format';
 import { useApp, useTexts } from './AppContext';
 import { BottomBar } from './BottomBar';
@@ -21,7 +21,9 @@ export function MonthScreen() {
   // The Month shown is always the selected Day's
   const [selected, setSelected] = useState(app.today);
   const [adding, setAdding] = useState(false);
-  useRenderOnReturn();
+  useReturn((left) => {
+    if (selected === left && !adding) setSelected(app.today());
+  });
 
   const month = app.month(monthOf(selected));
   const day = month.weeks.flat().find((d) => d?.day === selected);
@@ -57,7 +59,7 @@ export function MonthScreen() {
       </ScrollView>
       <BottomBar month={month} />
       {adding && (
-        <BottomSheet title={t.addEntry} onClose={() => setAdding(false)}>
+        <BottomSheet title={t.newEntry} onClose={() => setAdding(false)}>
           <EntryForm
             day={selected}
             onSaved={(entry) => {
@@ -71,11 +73,25 @@ export function MonthScreen() {
   );
 }
 
-/** The date may have changed while the app was in the background */
-function useRenderOnReturn() {
+/**
+ * Renders again when the app comes back, as the date may have changed meanwhile.
+ * If it has, `onNewDay` gets what was today when the app was left.
+ */
+function useReturn(onNewDay: (left: Day) => void) {
+  const app = useApp();
   const [, setReturns] = useState(0);
+  const left = useRef<Day | null>(null);
+  const onChange = useEffectEvent((state: AppStateStatus) => {
+    if (state !== 'active') {
+      left.current ??= app.today();
+      return;
+    }
+    if (left.current && left.current !== app.today()) onNewDay(left.current);
+    left.current = null;
+    setReturns((n) => n + 1);
+  });
   useEffect(() => {
-    const subscription = AppState.addEventListener('change', () => setReturns((n) => n + 1));
+    const subscription = AppState.addEventListener('change', (state) => onChange(state));
     return () => subscription.remove();
   }, []);
 }

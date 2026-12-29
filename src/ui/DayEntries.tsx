@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import type { DayView } from '../core';
+import type { DayView, EntryView } from '../core';
 import { formatDay, formatDuration } from '../texts/format';
 import { useApp, useTexts } from './AppContext';
 import { Icon } from './Icon';
@@ -26,7 +26,10 @@ export function DayEntries({ day: { day, totalMinutes, entries }, onAdd }: Props
       </View>
       {entries.map((entry) => (
         <View key={entry.id} style={[styles.row, { borderColor: colors.line }]}>
-          <Text style={[styles.description, { color: colors.text }]}>{entry.description}</Text>
+          <View style={styles.what}>
+            <Text style={[styles.description, { color: colors.text }]}>{entry.description}</Text>
+            <EntryTimes entry={entry} />
+          </View>
           <Text style={[styles.duration, { color: colors.text }]}>
             {formatDuration(entry.minutes)}
           </Text>
@@ -36,6 +39,24 @@ export function DayEntries({ day: { day, totalMinutes, entries }, onAdd }: Props
         <Icon name="plus" size={18} color={colors.accent} />
         <Text style={[styles.addText, { color: colors.accent }]}>{t.addEntry}</Text>
       </Pressable>
+    </View>
+  );
+}
+
+/** From–to, with a superscript `+1` when it ends on the next Day */
+function EntryTimes({ entry }: { entry: EntryView }) {
+  const t = useTexts();
+  const colors = useColors();
+  const text = [styles.times, { color: colors.muted }];
+  if (entry.start === undefined) return <Text style={text}>{t.durationOnly}</Text>;
+  return (
+    <View style={styles.range}>
+      <Text style={text}>
+        {entry.start}–{entry.end}
+      </Text>
+      {entry.endDay !== entry.day && (
+        <Text style={[styles.superscript, { color: colors.muted }]}>+1</Text>
+      )}
     </View>
   );
 }
@@ -52,7 +73,11 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderBottomWidth: 1,
   },
-  description: { ...fonts.running, flex: 1, fontSize: 15 },
+  what: { flex: 1, gap: 2 },
+  description: { ...fonts.running, fontSize: 15 },
+  range: { flexDirection: 'row', alignItems: 'flex-start' },
+  times: { ...fonts.running, fontSize: 14 },
+  superscript: { ...fonts.running, fontSize: 10, lineHeight: 12, fontWeight: '600', paddingLeft: 1 },
   duration: { ...fonts.condensed, fontSize: 22, fontWeight: '700' },
   add: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 48 },
   addText: { ...fonts.condensed, fontSize: 19, fontWeight: '700' },
