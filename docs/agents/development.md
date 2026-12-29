@@ -19,12 +19,14 @@ The debug APK holds its JS bundle, so it runs without a dev server; `npm start` 
 - `modules/backup-folder/`: our own Android module (Kotlin) for files in a picked folder, linked by Expo on its own. `expo-file-system` reports a folder it can't list as empty and can't tell a file's name from every provider.
 - `src/texts/`: every UI text, Czech and English, and number formats. Plain TypeScript, the core may use it.
 - `src/ui/`: thin over the core. `MonthScreen.tsx` is the one screen, put together from `Calendar`, `DayEntries` and `BottomBar`; everything else opens in a `BottomSheet`, and a question before a change in a `Confirm`. A change to Entries or rates asks the core's `invoicedAffected` first. A setting is a `FoldingRow` in `SettingsSheet`. `Wheel` is our own: the native Android wheels only come in a dialog, and the JavaScript packages say nothing to screen readers. Colours and fonts come from `theme.ts`, icons from `Icon.tsx` (paths copied from Lucide).
+- The Timesheet PDF: `src/core/timesheet.ts` makes the HTML, `src/adapters/sharePdf.ts` adds the font, prints and shares it. The HTML gets no JavaScript, and page numbers come from CSS (`@page`), so only a printed PDF shows them.
 - `app.config.ts`, `plugins/`: all native configuration; never edit `android/`. After changing them, or adding a native package, delete `android/` before building.
 - The version, version code and commit in Settings come from `app.config.ts` through `expo-constants`. Gradle writes them into the APK on every build, outside the JS bundle, so no cache can make them stale. The APK's own version code is set by prebuild, so never build with Gradle alone after a commit.
 - `assets/*.png` are rendered from the `.svg` next to them: `rsvg-convert -w 1024 -h 1024 icon.svg -o icon.png`.
 
 ## Gotchas
 
+- `expo-print` is patched (`patches/`, applied by `npm ci`) and built from source (`expo.autolinking` in `package.json`, or the patch would not reach the APK). Unpatched, its WebView is sometimes garbage collected while printing and `printToFileAsync` never settles. After an SDK upgrade check whether it still needs the patch: share a PDF twenty times.
 - Typing two `r`s with `adb shell input text` reloads the debug build (React Native's double-tap R) and closes an open sheet.
 - Add packages with `npx expo install`; it picks the version matching the SDK.
 - `File.move({ overwrite: true })` deletes the target first. Use `moveAsync` from `expo-file-system/legacy`. `File.write()` doesn't truncate files in a picked folder; write there only through `modules/backup-folder`.

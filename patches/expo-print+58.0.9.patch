@@ -1,0 +1,41 @@
+diff --git a/node_modules/expo-print/android/src/main/java/expo/modules/print/PrintModule.kt b/node_modules/expo-print/android/src/main/java/expo/modules/print/PrintModule.kt
+index 719d296..b5dc3d5 100644
+--- a/node_modules/expo-print/android/src/main/java/expo/modules/print/PrintModule.kt
++++ b/node_modules/expo-print/android/src/main/java/expo/modules/print/PrintModule.kt
+@@ -25,6 +25,10 @@ private const val ORIENTATION_LANDSCAPE = "landscape"
+ 
+ class PrintModule : Module() {
+   private val jobName = "Printing"
++
++  // Nothing else holds a task's WebView: collected as garbage before it has printed, it never calls back
++  private val runningTasks = mutableSetOf<PrintPDFRenderTask>()
++
+   override fun definition() = ModuleDefinition {
+     Name("ExpoPrint")
+ 
+@@ -98,13 +102,18 @@ class PrintModule : Module() {
+     }
+ 
+     return withContext(Dispatchers.Main) {
+-      return@withContext suspendCancellableCoroutine { continuation ->
+-        val renderTask = PrintPDFRenderTask(context, options)
+-        renderTask.render(
+-          outputFile,
+-          fileDescriptor,
+-          createPrintToFileCallbacks(options, continuation)
+-        )
++      val renderTask = PrintPDFRenderTask(context, options)
++      runningTasks.add(renderTask)
++      try {
++        return@withContext suspendCancellableCoroutine { continuation ->
++          renderTask.render(
++            outputFile,
++            fileDescriptor,
++            createPrintToFileCallbacks(options, continuation)
++          )
++        }
++      } finally {
++        runningTasks.remove(renderTask)
+       }
+     }
+   }

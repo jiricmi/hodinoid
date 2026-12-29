@@ -70,3 +70,27 @@ test('the default times of a new Entry follow the time step', async () => {
   expect(await endWith(5)).toBe('18:20');
   expect(await endWith(15)).toBe('18:15');
 });
+
+test('the Timesheet header is stored without blank lines and surrounding whitespace', async () => {
+  const { app, files } = await startApp();
+
+  expect(await app.changeSettings({ timesheetHeader: ' Jana Nováková \r\n\n IČO 12345678\n\n' })).toEqual({ ok: true });
+  expect(files.json('hodinoid.json').settings.timesheetHeader).toBe('Jana Nováková\nIČO 12345678');
+
+  await app.changeSettings({ timesheetHeader: ' \n ' });
+  expect(app.settings().timesheetHeader).toBe('');
+});
+
+test('a Timesheet header of more than 2 lines is refused', async () => {
+  const { app, files } = await startApp();
+  await app.changeSettings({ timesheetHeader: 'Jana Nováková' });
+  const before = files.json('hodinoid.json');
+
+  expect(app.checkTimesheetHeader('one\ntwo')).toBe(null);
+  expect(app.checkTimesheetHeader('one\ntwo\nthree')).toBe('timesheetHeaderTooLong');
+  expect(await app.changeSettings({ currency: 'EUR', timesheetHeader: 'one\ntwo\nthree' })).toEqual({
+    ok: false,
+    reason: 'invalid',
+  });
+  expect(files.json('hodinoid.json')).toEqual(before);
+});

@@ -42,6 +42,9 @@ export const cs: Texts = {
   noBackupYet: 'Zatím nic nezálohováno',
   changeFolder: 'Změnit složku',
   currency: 'Měna',
+  timesheetHeader: 'Hlavička výkazu',
+  noValue: '—',
+  timesheetHeaderTooLong: 'Hlavička výkazu může mít nejvýše 2 řádky.',
   timeStep: 'Krok času',
   timeStepOf: (minutes) => `${minutes} min`,
   language: 'Jazyk',
@@ -79,6 +82,13 @@ export const cs: Texts = {
   money: (amount, currency) => `${amount}\u00a0${CURRENCIES[currency]}`,
   perHour: (currency) => `${CURRENCIES[currency]}/h`,
 
+  timesheetTitle: 'Výkaz práce',
+  timesheetFile: (month) => `vykaz-${month}.pdf`,
+  date: 'Datum',
+  range: 'Od–do',
+  totalDuration: 'Doba celkem',
+  amountToInvoice: 'Částka k fakturaci',
+
   timesheet: 'Výkaz',
   timesheetOf: (month) => `Výkaz: ${month}`,
   hourlyRate: 'Hodinová sazba',
@@ -91,6 +101,9 @@ export const cs: Texts = {
       ? 'Tyto měsíce jsou vyfakturované, přesto uložit?'
       : 'Tento měsíc je vyfakturovaný, přesto uložit?',
   monthInvoiced: 'Tento měsíc je vyfakturovaný.',
+
+  sharePdf: 'Sdílet PDF',
+  notShared: 'PDF se nepodařilo sdílet, zkus to znovu.',
 
   notStored: 'Změnu se nepodařilo uložit. Nic se neuložilo, zkus to znovu.',
   dataUnreadable: 'Data aplikace nejdou přečíst. Soubor zůstal beze změny.',

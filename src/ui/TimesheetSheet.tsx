@@ -1,16 +1,19 @@
 import { type ComponentRef, useRef, useState } from 'react';
 import { Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { sharePdf } from '../adapters/sharePdf';
 import type { MonthView } from '../core';
 import { formatAmount, formatDuration, formatMonth, formatTypedRate } from '../texts/format';
 import { useApp, useTexts } from './AppContext';
 import { BottomSheet } from './BottomSheet';
+import { ErrorText } from './ErrorText';
+import { Icon } from './Icon';
 import { InvoicedConfirm } from './InvoicedConfirm';
 import { InvoicedRow } from './InvoicedRow';
 import { fonts, useColors } from './theme';
 
 type Props = { month: MonthView; onClose: () => void };
 
-/** The Month's totals, Hourly Rate and Invoiced mark */
+/** The Month's totals, Hourly Rate, Invoiced mark and the PDF */
 export function TimesheetSheet({ month, onClose }: Props) {
   const { currency } = useApp().settings();
   const t = useTexts();
@@ -33,6 +36,7 @@ export function TimesheetSheet({ month, onClose }: Props) {
       </View>
       <HourlyRate month={month} />
       <InvoicedRow month={month} />
+      <SharePdf month={month} />
     </BottomSheet>
   );
 }
@@ -120,6 +124,47 @@ function HourlyRate({ month: { month, opened, hourlyRate } }: { month: MonthView
   );
 }
 
+function SharePdf({ month: { month, days } }: { month: MonthView }) {
+  const app = useApp();
+  const t = useTexts();
+  const colors = useColors();
+  const [sharing, setSharing] = useState(false);
+  const [notShared, setNotShared] = useState(false);
+  const canShare = days.length > 0 && !sharing;
+
+  async function share() {
+    const timesheet = app.timesheet(month);
+    if (!timesheet) return;
+    setSharing(true);
+    setNotShared(false);
+    try {
+      await sharePdf(timesheet);
+    } catch {
+      setNotShared(true);
+    }
+    setSharing(false);
+  }
+
+  return (
+    <>
+      {notShared && <ErrorText text={t.notShared} />}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ disabled: !canShare, busy: sharing }}
+        disabled={!canShare}
+        onPress={share}
+        style={[
+          styles.button,
+          styles.share,
+          { backgroundColor: colors.accent, opacity: canShare ? 1 : 0.4 },
+        ]}>
+        <Icon name="share" size={20} color={colors.onAccent} />
+        <Text style={[styles.buttonText, { color: colors.onAccent }]}>{t.sharePdf}</Text>
+      </Pressable>
+    </>
+  );
+}
+
 const styles = StyleSheet.create({
   totals: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 16 },
   duration: { ...fonts.condensed, fontSize: 34, fontWeight: '700' },
@@ -141,5 +186,6 @@ const styles = StyleSheet.create({
   unit: { ...fonts.condensed, fontSize: 18, fontWeight: '600' },
   error: { ...fonts.running, fontSize: 14, marginTop: 8, paddingHorizontal: 12, paddingVertical: 10 },
   button: { alignItems: 'center', marginTop: 16, padding: 12 },
+  share: { flexDirection: 'row', justifyContent: 'center', gap: 8 },
   buttonText: { ...fonts.condensed, fontSize: 19, fontWeight: '700' },
 });
