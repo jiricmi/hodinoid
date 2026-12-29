@@ -17,7 +17,7 @@ The debug APK holds its JS bundle, so it runs without a dev server; `npm start` 
 - `src/core/`: the app core, no React Native or Expo imports. `index.ts` is its interface; `testing.ts` starts it with faked edges. Tests use only these two.
 - `src/adapters/`: the real edges.
 - `src/texts/`: every UI text, Czech and English, and number formats. Plain TypeScript, the core may use it.
-- `src/ui/`: thin over the core. Colours and fonts come from `theme.ts`.
+- `src/ui/`: thin over the core. `MonthScreen.tsx` is the one screen, put together from `Calendar`, `DayEntries` and `BottomBar`; everything else opens in a `BottomSheet`. Colours and fonts come from `theme.ts`, icons from `Icon.tsx` (paths copied from Lucide).
 - `app.config.ts`, `plugins/`: all native configuration; never edit `android/`. After changing them, or adding a native package, delete `android/` before building.
 - `assets/*.png` are rendered from the `.svg` next to them: `rsvg-convert -w 1024 -h 1024 icon.svg -o icon.png`.
 

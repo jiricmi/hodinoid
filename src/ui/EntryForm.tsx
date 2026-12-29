@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import type { Day } from '../core';
+import type { Day, Entry } from '../core';
 import { useApp, useTexts } from './AppContext';
 import { fonts, useColors } from './theme';
 
@@ -14,7 +14,7 @@ function toMinutes({ hours, minutes }: { hours: string; minutes: string }) {
 }
 
 /** A plain Duration-only form; the full Entry form is #15 */
-export function EntryForm({ day }: { day: Day }) {
+export function EntryForm({ day, onSaved }: { day: Day; onSaved: (entry: Entry) => void }) {
   const app = useApp();
   const t = useTexts();
   const colors = useColors();
@@ -44,12 +44,9 @@ export function EntryForm({ day }: { day: Day }) {
   async function save() {
     setSaving(true);
     const result = await app.saveEntry(draft);
+    if (result.ok) return onSaved(result.entry);
     setSaving(false);
-    if (result.ok) {
-      setFields(EMPTY);
-      setTouched(false);
-    }
-    setNotStored(!result.ok && result.reason === 'notStored');
+    setNotStored(result.reason === 'notStored');
   }
 
   return (

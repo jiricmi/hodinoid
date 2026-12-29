@@ -1,5 +1,6 @@
 /** The app core's public interface. The UI and the tests use only this. */
 export { openApp } from './app';
+export { monthOf } from './calendar';
 export { languageFor } from './data';
 export type { App, CalendarDay, DayView, Edges, MonthView, SaveResult } from './app';
 export type { AppFiles } from './store';

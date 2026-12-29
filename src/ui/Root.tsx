@@ -6,8 +6,8 @@ import { phoneEdges } from '../adapters/edges';
 import { languageFor, openApp, type App } from '../core';
 import { texts } from '../texts';
 import { AppContext } from './AppContext';
+import { MonthScreen } from './MonthScreen';
 import { fonts, useColors } from './theme';
-import { TodayScreen } from './TodayScreen';
 
 const edges = phoneEdges();
 
@@ -31,7 +31,7 @@ export function Root() {
       ) : (
         app && (
           <AppContext value={app}>
-            <TodayScreen />
+            <MonthScreen />
           </AppContext>
         )
       )}

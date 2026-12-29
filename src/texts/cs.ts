@@ -1,7 +1,20 @@
 import type { Texts } from './index';
 
+const MONTHS = [
+  'Leden', 'Únor', 'Březen', 'Duben', 'Květen', 'Červen',
+  'Červenec', 'Srpen', 'Září', 'Říjen', 'Listopad', 'Prosinec',
+];
+const WEEKDAYS = ['po', 'út', 'st', 'čt', 'pá', 'so', 'ne'];
+
 export const cs: Texts = {
+  month: (month, year) => `${MONTHS[month - 1]} ${year}`,
+  weekday: (weekday) => WEEKDAYS[weekday]!,
+  day: (weekday, date, month) => `${WEEKDAYS[weekday]} ${date}. ${month}.`,
   today: 'Dnes',
+  previousMonth: 'Předchozí měsíc',
+  nextMonth: 'Další měsíc',
+  close: 'Zavřít',
+
   addEntry: 'Přidat záznam',
   description: 'Popis',
   duration: 'Doba',
