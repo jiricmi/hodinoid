@@ -36,6 +36,8 @@ const config: ExpoConfig = {
     versionCode: Number(git('rev-list', '--count', 'HEAD')), // ADR 0003
     package: release ? 'io.github.jiricmi.hodinoid' : 'io.github.jiricmi.hodinoid.dev',
     allowBackup: false, // ADR 0002
+    // The development app keeps it for the dev server
+    blockedPermissions: release ? ['android.permission.INTERNET'] : [],
     adaptiveIcon: {
       backgroundColor: '#ff7038',
       foregroundImage: './assets/icon-foreground.png',
