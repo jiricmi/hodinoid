@@ -5,10 +5,10 @@ import { useApp, useTexts } from './AppContext';
 import { Icon } from './Icon';
 import { fonts, useColors } from './theme';
 
-type Props = { day: DayView; onAdd: () => void };
+type Props = { day: DayView; onAdd: () => void; onEdit: (id: string) => void };
 
 /** The selected Day: its Entries and "+ Add Entry" */
-export function DayEntries({ day: { day, totalMinutes, entries }, onAdd }: Props) {
+export function DayEntries({ day: { day, totalMinutes, entries }, onAdd, onEdit }: Props) {
   const t = useTexts();
   const colors = useColors();
   const today = useApp().today() === day;
@@ -25,7 +25,11 @@ export function DayEntries({ day: { day, totalMinutes, entries }, onAdd }: Props
         )}
       </View>
       {entries.map((entry) => (
-        <View key={entry.id} style={[styles.row, { borderColor: colors.line }]}>
+        <Pressable
+          key={entry.id}
+          accessibilityRole="button"
+          onPress={() => onEdit(entry.id)}
+          style={[styles.row, { borderColor: colors.line }]}>
           <View style={styles.what}>
             <Text style={[styles.description, { color: colors.text }]}>{entry.description}</Text>
             <EntryTimes entry={entry} />
@@ -33,7 +37,7 @@ export function DayEntries({ day: { day, totalMinutes, entries }, onAdd }: Props
           <Text style={[styles.duration, { color: colors.text }]}>
             {formatDuration(entry.minutes)}
           </Text>
-        </View>
+        </Pressable>
       ))}
       <Pressable accessibilityRole="button" onPress={onAdd} style={styles.add}>
         <Icon name="plus" size={18} color={colors.accent} />
