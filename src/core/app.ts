@@ -1,9 +1,9 @@
 import { dayOf, isDay, monthAfter, monthOf, weeksOf } from './calendar';
-import { emptyData, type Data, type Day, type Entry, type MonthId, type Settings, type Time } from './data';
+import { emptyData, type Data, type Day, type Entry, type EntryTime, type MonthId, type Settings, type Time } from './data';
 import { findProblems, findTimeProblem, normalize, type EntryDraft, type EntryProblem } from './entry';
 import { amountToInvoice, parseHourlyRate } from './money';
 import { withHourlyRate, withMonthOpened } from './month';
-import { defaultTimes } from './newEntry';
+import { defaultTimes, timesOf, type FormTimes } from './entryForm';
 import { readPhoneState, writePhoneState, type EntryMode } from './phone';
 import { readData, writeData, type AppFiles } from './store';
 import { endDayOf, minutesOf } from './time';
@@ -51,7 +51,9 @@ export type MonthView = {
 export type SaveResult =
   | { ok: true; entry: Entry }
   | { ok: false; reason: 'invalid'; problems: EntryProblem[] }
-  | { ok: false; reason: 'notStored' };
+  | { ok: false; reason: 'entryNotFound' | 'notStored' };
+
+export type DeleteResult = { ok: true } | { ok: false; reason: 'entryNotFound' | 'notStored' };
 
 export type RateProblem = 'hourlyRateInvalid';
 
@@ -65,9 +67,6 @@ export type SettingsResult = { ok: true } | { ok: false; reason: 'invalid' | 'no
 
 /** The Timesheet as HTML to print, and the name of the PDF */
 export type Timesheet = { fileName: string; html: string };
-
-/** What the form for a new Entry starts with */
-export type NewEntry = { mode: EntryMode; start: Time; end: Time; minutes: number };
 
 export type App = {
   /** Calls back after every stored change; returns the unsubscribe function */
@@ -84,12 +83,17 @@ export type App = {
   /** In the UI language; `null` when the Month has no Entries */
   timesheet(month: MonthId): Timesheet | null;
 
-  newEntry(day: Day): NewEntry;
+  /** What the form for a new Entry starts with */
+  newEntry(day: Day): FormTimes;
+  /** What the form for a stored Entry starts with; `null` when there is no such Entry */
+  editEntry(id: string): ({ day: Day; description: string } & FormTimes) | null;
   /** What is wrong with the draft; empty when it can be saved */
   checkEntry(draft: EntryDraft): EntryProblem[];
   /** The draft's Duration and the Day it ends on; `null` when its times or Day are invalid */
   previewTime(draft: EntryDraft): { minutes: number; endDay: Day } | null;
-  saveEntry(draft: EntryDraft): Promise<SaveResult>;
+  /** Adds a new Entry, or with an `id` replaces everything but the UUID of a stored one */
+  saveEntry(draft: EntryDraft, id?: string): Promise<SaveResult>;
+  deleteEntry(id: string): Promise<DeleteResult>;
 
   /** What is wrong with the rate as typed; `null` when it can be saved */
   checkHourlyRate(rate: string): RateProblem | null;
@@ -136,6 +140,7 @@ export async function openApp({ files, clock, newId, phoneLanguage }: Edges): Pr
   }
 
   const today = () => dayOf(clock());
+  const findEntry = (id: string) => data.entries.find((entry) => entry.id === id);
   const checkEntry = (draft: EntryDraft) => findProblems(normalize(draft), today());
   const checkHourlyRate = (text: string) =>
     text.trim() === '' || parseHourlyRate(text) ? null : 'hourlyRateInvalid';
@@ -213,6 +218,13 @@ export async function openApp({ files, clock, newId, phoneLanguage }: Edges): Pr
       ...defaultTimes(data.entries, day, clock(), data.settings.timeStep),
     }),
 
+    editEntry(id) {
+      const entry = findEntry(id);
+      if (!entry) return null;
+      const { day, description } = entry;
+      return { day, description, ...timesOf(entry, data.entries, clock(), data.settings.timeStep) };
+    },
+
     checkEntry,
 
     previewTime(draft) {
@@ -221,18 +233,32 @@ export async function openApp({ files, clock, newId, phoneLanguage }: Edges): Pr
       return { minutes: minutesOf(draft), endDay };
     },
 
-    async saveEntry(draft) {
+    async saveEntry(draft, id) {
       const problems = checkEntry(draft);
       if (problems.length > 0) return { ok: false, reason: 'invalid', problems };
-      const entry = { id: newId(), ...normalize(draft) };
+      if (id !== undefined && !findEntry(id)) return { ok: false, reason: 'entryNotFound' };
+      const entry = { id: id ?? newId(), ...normalize(draft) };
       const stored = await store((data) => ({
         ...data,
         months: withMonthOpened(data.months, monthOf(entry.day)),
-        entries: [...data.entries, entry],
+        entries:
+          id === undefined
+            ? [...data.entries, entry]
+            : data.entries.map((old) => (old.id === id ? entry : old)),
       }));
       if (!stored) return { ok: false, reason: 'notStored' };
-      await rememberMode('start' in entry ? 'timeRange' : 'duration');
+      // Correcting an old Entry says nothing about how the next one will be logged
+      if (id === undefined) await rememberMode(modeOf(entry));
       return { ok: true, entry };
+    },
+
+    async deleteEntry(id) {
+      if (!findEntry(id)) return { ok: false, reason: 'entryNotFound' };
+      const stored = await store((data) => ({
+        ...data,
+        entries: data.entries.filter((entry) => entry.id !== id),
+      }));
+      return stored ? { ok: true } : { ok: false, reason: 'notStored' };
     },
 
     checkHourlyRate,
@@ -249,6 +275,8 @@ export async function openApp({ files, clock, newId, phoneLanguage }: Edges): Pr
   };
   return app;
 }
+
+const modeOf = (time: EntryTime): EntryMode => ('start' in time ? 'timeRange' : 'duration');
 
 /** Duration-only Entries last, in the order they were added */
 function byStart(a: EntryView, b: EntryView): number {

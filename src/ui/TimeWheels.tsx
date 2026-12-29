@@ -11,12 +11,14 @@ type Props = {
   label: string;
   /** Minutes since midnight, or a Duration. Read only once, see `Wheel` */
   initial: number;
+  /** A value whose minute stays on the wheel even when it is off the time step. Read only once */
+  keep: number;
   disabled: boolean;
   onChange: (minutes: number) => void;
 };
 
 /** Hours and minutes, the minutes by the time step */
-export function TimeWheels({ label, initial, disabled, onChange }: Props) {
+export function TimeWheels({ label, initial, keep, disabled, onChange }: Props) {
   const t = useTexts();
   const colors = useColors();
   const { timeStep } = useApp().settings();
@@ -24,7 +26,7 @@ export function TimeWheels({ label, initial, disabled, onChange }: Props) {
   // A minute off the step gets its own place on the wheel, so it is never rounded
   const [minutes] = useState(() => {
     const steps = Array.from({ length: 60 / timeStep }, (_, i) => i * timeStep);
-    return [...new Set([...steps, initial % 60])].sort((a, b) => a - b);
+    return [...new Set([...steps, initial % 60, keep % 60])].sort((a, b) => a - b);
   });
 
   function change(part: Partial<typeof time.current>) {
