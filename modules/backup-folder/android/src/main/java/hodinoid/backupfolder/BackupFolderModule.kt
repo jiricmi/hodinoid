@@ -35,7 +35,8 @@ class BackupFolderModule : Module() {
       withContext(Dispatchers.IO) {
         val file = find(folder, name) ?: throw IOException("No $name in the folder")
         val input = resolver.openInputStream(file) ?: throw IOException("Can't open $name")
-        input.use { it.readBytes().decodeToString() }
+        // Strictly: damaged bytes must not pass as text with a few odd characters
+        input.use { it.readBytes().decodeToString(throwOnInvalidSequence = true) }
       }
     }
 

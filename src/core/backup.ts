@@ -1,4 +1,5 @@
 import { isEmpty, type Data, type Day } from './data';
+import { normalize } from './entry';
 import { parseBackup, type Converters } from './format';
 import type { BackupRecord, PickedFolder } from './phone';
 
@@ -60,7 +61,14 @@ export type BackupFile = {
   file: 'current' | 'previous';
   /** What the file held when it was looked at; tells whether it has changed since */
   text: string | null;
-} & (({ state: 'readable' } & Extent) | { state: 'unreadable' | 'newer' });
+} & (
+  | ({
+      state: 'readable';
+      /** The current Backup, when Restoring this file would overwrite it and it holds something found nowhere else */
+      loses: Extent | null;
+    } & Extent)
+  | { state: 'unreadable' | 'newer' }
+);
 
 /** What is in a folder, for choosing what to do with it */
 export type FolderBackups = {
@@ -77,16 +85,30 @@ export type FolderBackups = {
 };
 
 export function describeFolder(folder: PickedFolder, found: FoundFiles, data: Data): FolderBackups {
+  function lostWith(restored: Data): Extent | null {
+    const current = found.current?.backup;
+    if (typeof current !== 'object') return null;
+    // The app's data is kept as the previous Backup
+    const kept = new Set([restored, data].flatMap(partsOf));
+    return partsOf(current).every((part) => kept.has(part)) ? null : extentOf(current);
+  }
   const files = (['current', 'previous'] as const).flatMap((file): BackupFile[] => {
     if (!found[file]) return [];
     const { text, backup } = found[file];
     if (typeof backup === 'string') return [{ file, text, state: backup }];
-    return [{ file, text, state: 'readable', ...extentOf(backup) }];
+    const loses = file === 'previous' ? lostWith(backup) : null;
+    return [{ file, text, state: 'readable', ...extentOf(backup), loses }];
   });
   const has = (state: BackupFile['state']) => files.some((file) => file.state === state);
   const blocked = has('newer') ? 'newer' : has('unreadable') && !has('readable') ? 'unreadable' : null;
   return { folder, files, app: isEmpty(data) ? null : extentOf(data), blocked };
 }
+
+/** Every Month and Entry, comparable as text */
+const partsOf = ({ months, entries }: Data): string[] => [
+  ...months.map(({ month, hourlyRate, invoiced }) => JSON.stringify([month, hourlyRate, invoiced])),
+  ...entries.map((entry) => JSON.stringify([entry.id, normalize(entry)])),
+];
 
 const extentOf = ({ entries, writtenAt }: Data): Extent => ({ entries: entries.length, writtenAt });
 

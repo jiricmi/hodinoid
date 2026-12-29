@@ -299,6 +299,47 @@ describe('Restore from the folder in use', () => {
   });
 });
 
+describe('what Restoring the previous Backup would lose for good', () => {
+  const losses = (found: FolderBackups) => found.files.map((file) => file.state === 'readable' && file.loses);
+  const theirs = { entries: 1, writtenAt: '2026-11-03T10:00:00Z' };
+
+  test('an empty app: the current Backup, which gets overwritten', async () => {
+    const { found } = await pickB({ current: backupOf('theirs'), previous: backupOf('older') }, { empty: true });
+    expect(losses(found)).toEqual([null, theirs]);
+  });
+
+  test('an app with other data: the same, as only the app’s data is kept', async () => {
+    const { found } = await pickB({ current: backupOf('theirs'), previous: backupOf('older') });
+    expect(losses(found)).toEqual([null, theirs]);
+  });
+
+  test('nothing when the app’s own data equals the current Backup, or is ahead of it', async () => {
+    const { app, folders } = await twoDays();
+    expect(losses(await lookUp(app))).toEqual([null, null]);
+    folders.failing.add(CURRENT);
+    const old = folders.folders.get('uri:a')!.get(CURRENT)!;
+    await app.saveEntry(entry('wednesday'));
+    await settle();
+    folders.folders.get('uri:a')!.set(CURRENT, old);
+    expect(losses(await lookUp(app))).toEqual([null, null]);
+  });
+
+  test('nothing when the two files hold the same, or the current one is empty or damaged', async () => {
+    const older = backupOf('older');
+    for (const current of [older, backupOf('', emptied), '{"form']) {
+      const { found } = await pickB({ current, previous: older }, { empty: true });
+      expect(losses(found).at(-1)).toBeNull();
+    }
+  });
+
+  test('a Month’s rate or Invoiced mark counts too', async () => {
+    const [first, rated] = ['650.00', '700.00'].map((rate) =>
+      backupOf('same', (b) => (b.months[0].hourlyRate = rate)));
+    const { found } = await pickB({ current: rated, previous: first }, { empty: true });
+    expect(losses(found)).toEqual([null, theirs]);
+  });
+});
+
 describe('a file that is not a valid Backup is never Restored', () => {
   const first = (backup: Json) => backup.entries[0];
   const spoilt: [string, (backup: Json) => void][] = [
