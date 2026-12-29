@@ -6,6 +6,13 @@ const PATHS = {
   right: 'm9 18 6-6-6-6',
   plus: 'M5 12h14M12 5v14',
   close: 'M18 6 6 18M6 6l12 12',
+  down: 'm6 9 6 6 6-6',
+  settings: 'M10 5H3M12 19H3M14 3v4M16 17v4M21 12h-9M21 19h-5M21 5h-7M8 10v4M8 12H3',
+  coins:
+    'M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2zM18.09 10.37A6 6 0 1 1 10.34 18M7 6h1v4m8.71 3.88.7.71-2.82 2.82',
+  clock: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 6v6l4 2',
+  globe:
+    'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20',
 };
 
 type Props = { name: keyof typeof PATHS; color: string; size?: number };

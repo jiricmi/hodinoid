@@ -20,6 +20,14 @@ export const en = {
   nextMonth: 'Next Month',
   close: 'Close',
 
+  settings: 'Settings',
+  currency: 'Currency',
+  timeStep: 'Time step',
+  timeStepOf: (minutes: number) => `${minutes} min`,
+  language: 'Language',
+  /** In its own language, so it can be found from any other */
+  languageName: 'English',
+
   addEntry: 'Add Entry',
   newEntry: 'New Entry',
   description: 'Description',
