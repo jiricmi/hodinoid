@@ -1,5 +1,6 @@
-import { FORMAT_VERSION, isEmpty, type Data, type Day } from './data';
-import type { BackupRecord } from './phone';
+import { isEmpty, type Data, type Day } from './data';
+import { parseBackup, type Converters } from './format';
+import type { BackupRecord, PickedFolder } from './phone';
 
 /** The folders picked on the phone, by URI. A slow one holds up only the Backup. */
 export type BackupFolders = {
@@ -11,47 +12,39 @@ export type BackupFolders = {
   write(uri: string, name: string, text: string): Promise<void>;
 };
 
-const CURRENT_FILE = 'hodinoid-backup.json';
-const PREVIOUS_FILE = 'hodinoid-backup-previous.json';
+export const CURRENT_FILE = 'hodinoid-backup.json';
+export const PREVIOUS_FILE = 'hodinoid-backup-previous.json';
 
-/** A Backup file in a folder: `null` when there is none, `newer` when it is from a newer app */
-export type FoundBackup = null | Data | 'unreadable' | 'newer';
+/** A Backup file in a folder. `newer`: from a newer app. `text` is `null` when the file can't even be read. */
+type FoundFile = { text: string | null; backup: Data | 'unreadable' | 'newer' };
 
-/** Both Backup files in a folder. Rejects when the folder can't be listed. */
-export async function findBackups(folders: BackupFolders, uri: string) {
+/** Both Backup files in a folder, `null` where there is none */
+export type FoundFiles = { current: FoundFile | null; previous: FoundFile | null };
+
+/** Rejects when the folder can't be listed */
+export async function findBackups(
+  folders: BackupFolders,
+  uri: string,
+  converters: Converters,
+): Promise<FoundFiles> {
   const names = await folders.names(uri);
-  const find = async (name: string): Promise<FoundBackup> => {
+  const find = async (name: string): Promise<FoundFile | null> => {
     if (!names.includes(name)) return null;
-    try {
-      return parseBackup(await folders.read(uri, name));
-    } catch {
-      return 'unreadable';
-    }
+    const text = await folders.read(uri, name).catch(() => null);
+    return { text, backup: text === null ? 'unreadable' : parseBackup(text, converters) };
   };
   return { current: await find(CURRENT_FILE), previous: await find(PREVIOUS_FILE) };
 }
 
-/** Only as deep as telling whose Backup it is needs; not enough to Restore from */
-function parseBackup(text: string): FoundBackup {
-  const backup = JSON.parse(text);
-  if (backup?.formatVersion > FORMAT_VERSION) return 'newer';
-  const readable =
-    backup?.formatVersion === FORMAT_VERSION &&
-    typeof backup.installId === 'string' &&
-    Array.isArray(backup.months) &&
-    Array.isArray(backup.entries);
-  return readable ? backup : 'unreadable';
-}
+/** The file's content if it is a Backup worth keeping */
+export const goodText = (file: FoundFile | null): string | null =>
+  file && typeof file.backup === 'object' && !isEmpty(file.backup) ? file.text : null;
 
 /** Whether the app with this data can write over what is in a folder without asking */
-export function canCarryOn(
-  { current, previous }: { current: FoundBackup; previous: FoundBackup },
-  data: Data,
-  inUse: boolean,
-): boolean {
-  const files = [current, previous].filter((found) => found !== null);
+export function canCarryOn({ current, previous }: FoundFiles, data: Data, inUse: boolean): boolean {
+  const files = [current, previous].flatMap((file) => (file ? [file.backup] : []));
   if (files.includes('newer')) return false;
-  const isOwn = (found: Data | 'unreadable' | 'newer') => {
+  const isOwn = (found: FoundFile['backup']) => {
     // In the folder in use a damaged file is a write of ours that failed halfway
     if (typeof found === 'string') return inUse;
     return found.installId === data.installId && (!isEmpty(data) || isEmpty(found));
@@ -60,11 +53,55 @@ export function canCarryOn(
   return isEmpty(data) ? files.every(isOwn) : files.slice(0, 1).every(isOwn);
 }
 
-/** The data as it was before the first change of `day`; `null` when nothing was stored yet */
+/** How much there is and when it last changed, `YYYY-MM-DDTHH:MM:SSZ` */
+export type Extent = { entries: number; writtenAt: string };
+
+export type BackupFile = {
+  file: 'current' | 'previous';
+  /** What the file held when it was looked at; tells whether it has changed since */
+  text: string | null;
+} & (({ state: 'readable' } & Extent) | { state: 'unreadable' | 'newer' });
+
+/** What is in a folder, for choosing what to do with it */
+export type FolderBackups = {
+  folder: PickedFolder;
+  /** Those there are, the current one first */
+  files: BackupFile[];
+  /** The app's own data; `null` when it is empty */
+  app: Extent | null;
+  /**
+   * Why nothing here can be Restored or overwritten: a file is from a newer app, or none is readable.
+   * Only another folder helps then.
+   */
+  blocked: 'newer' | 'unreadable' | null;
+};
+
+export function describeFolder(folder: PickedFolder, found: FoundFiles, data: Data): FolderBackups {
+  const files = (['current', 'previous'] as const).flatMap((file): BackupFile[] => {
+    if (!found[file]) return [];
+    const { text, backup } = found[file];
+    if (typeof backup === 'string') return [{ file, text, state: backup }];
+    return [{ file, text, state: 'readable', ...extentOf(backup) }];
+  });
+  const has = (state: BackupFile['state']) => files.some((file) => file.state === state);
+  const blocked = has('newer') ? 'newer' : has('unreadable') && !has('readable') ? 'unreadable' : null;
+  return { folder, files, app: isEmpty(data) ? null : extentOf(data), blocked };
+}
+
+const extentOf = ({ entries, writtenAt }: Data): Extent => ({ entries: entries.length, writtenAt });
+
+/** Whether the folder still holds what was shown */
+export const isUnchanged = (now: FolderBackups, shown: FolderBackups) =>
+  now.files.length === shown.files.length &&
+  now.files.every(({ file, text }, i) => file === shown.files[i]?.file && text === shown.files[i].text);
+
+/** The data as it was before the first change of `day`; `null` when it needs no copy */
 export type DayStart = { day: Day; data: Data | null };
 
 type Source = {
   folders: BackupFolders;
+  /** Runs one task at a time in a folder; rejects if it can't */
+  inFolder: (uri: string, task: () => Promise<void>) => Promise<void>;
   now: () => string;
   /** What to back up, asked for right before each write */
   latest: () => { data: Data; dayStart: DayStart | null };
@@ -76,7 +113,7 @@ type Source = {
  * Returns the function that brings the Backup in the picked folder up to date. Never rejects.
  * Called during a write it makes sure another one follows. Folders don't wait for each other.
  */
-export function keepBackup({ folders, now, latest, record, onProgress }: Source): () => Promise<void> {
+export function keepBackup({ folders, inFolder, now, latest, record, onProgress }: Source): () => Promise<void> {
   const running = new Map<string, { again: boolean; done: Promise<void> }>();
 
   /** Notes the progress, unless another folder was picked meanwhile */
@@ -85,20 +122,19 @@ export function keepBackup({ folders, now, latest, record, onProgress }: Source)
     if (current?.folder.uri === uri) onProgress({ ...current, ...progress });
   }
 
-  async function writeOnce(uri: string) {
+  async function writeFiles(uri: string) {
     const { data, dayStart } = latest();
-    try {
-      // First, and alone if it fails: an interrupted write can then damage only one of the files
-      if (dayStart?.data && record()?.previousFrom !== dayStart.day) {
-        await folders.write(uri, PREVIOUS_FILE, JSON.stringify(dayStart.data));
-        note(uri, { previousFrom: dayStart.day });
-      }
-      await folders.write(uri, CURRENT_FILE, JSON.stringify(data));
-      note(uri, { lastBackup: now(), failed: false });
-    } catch {
-      note(uri, { failed: true });
+    // First, and alone if it fails: an interrupted write can then damage only one of the files
+    if (dayStart?.data && record()?.previousFrom !== dayStart.day) {
+      await folders.write(uri, PREVIOUS_FILE, JSON.stringify(dayStart.data));
+      note(uri, { previousFrom: dayStart.day });
     }
+    await folders.write(uri, CURRENT_FILE, JSON.stringify(data));
+    note(uri, { lastBackup: now(), failed: false });
   }
+
+  const writeOnce = (uri: string) =>
+    inFolder(uri, () => writeFiles(uri)).catch(() => note(uri, { failed: true }));
 
   return () => {
     const uri = record()?.folder.uri;
