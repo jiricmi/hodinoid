@@ -1,4 +1,4 @@
-import { dayOf, monthOf } from './calendar';
+import { dayOf, monthAfter, monthOf, weeksOf } from './calendar';
 import { emptyData, type Data, type Day, type Entry, type MonthId, type Settings } from './data';
 import { findProblems, normalize, type EntryDraft, type EntryProblem } from './entry';
 import { withMonthOpened } from './month';
@@ -15,12 +15,22 @@ export type Edges = {
 
 export type DayView = { day: Day; totalMinutes: number; entries: Entry[] };
 
+/** A Day in the calendar; no Entry can be added to a future one */
+export type CalendarDay = DayView & { future: boolean };
+
 export type MonthView = {
   month: MonthId;
   opened: boolean;
+  /** The calendar months around, opened or not; `next` is `null` in the current one */
+  previous: MonthId;
+  next: MonthId | null;
+  /** The Day to select on entering the Month */
+  initialDay: Day;
   totalMinutes: number;
   /** Only Days with Entries, in order */
   days: DayView[];
+  /** The calendar: every Day, in weeks from Monday; `null` is outside the Month */
+  weeks: (CalendarDay | null)[][];
 };
 
 export type SaveResult =
@@ -88,8 +98,25 @@ export async function openApp({ files, clock, newId, phoneLanguage }: Edges): Pr
         const ofDay = entries.filter((entry) => entry.day === day);
         return { day, totalMinutes: totalMinutes(ofDay), entries: ofDay };
       });
+      const weeks = weeksOf(month).map((week) =>
+        week.map((day) => {
+          if (!day) return null;
+          const view = days.find((d) => d.day === day) ?? { day, totalMinutes: 0, entries: [] };
+          return { ...view, future: day > today() };
+        }),
+      );
       const opened = data.months.some((m) => m.month === month);
-      return { month, opened, totalMinutes: totalMinutes(entries), days };
+      return {
+        month,
+        opened,
+        previous: monthAfter(month, -1),
+        next: month < monthOf(today()) ? monthAfter(month, 1) : null,
+        initialDay:
+          month === monthOf(today()) ? today() : (days.at(-1)?.day ?? `${month}-01`),
+        totalMinutes: totalMinutes(entries),
+        days,
+        weeks,
+      };
     },
 
     checkEntry,
