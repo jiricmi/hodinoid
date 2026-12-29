@@ -12,3 +12,13 @@ function fromHundredths(hundredths: bigint): string {
   const digits = String(hundredths).padStart(3, '0');
   return `${digits.slice(0, -2)}.${digits.slice(-2)}`;
 }
+
+/** Rounds half up twice: to hundredths of an hour, then to hundredths of the Currency */
+export function amountToInvoice(minutes: number, hourlyRate: string): string {
+  const hours = divideHalfUp(BigInt(minutes) * 100n, 60n);
+  const rate = BigInt(hourlyRate.replace('.', ''));
+  return fromHundredths(divideHalfUp(hours * rate, 100n));
+}
+
+/** For a positive even `by` */
+const divideHalfUp = (value: bigint, by: bigint) => (value + by / 2n) / by;

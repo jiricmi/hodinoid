@@ -1,7 +1,7 @@
 import { dayOf, monthAfter, monthOf, weeksOf } from './calendar';
 import { emptyData, type Data, type Day, type Entry, type MonthId, type Settings } from './data';
 import { findProblems, normalize, type EntryDraft, type EntryProblem } from './entry';
-import { parseHourlyRate } from './money';
+import { amountToInvoice, parseHourlyRate } from './money';
 import { withHourlyRate, withMonthOpened } from './month';
 import { readData, writeData, type AppFiles } from './store';
 
@@ -30,6 +30,8 @@ export type MonthView = {
   totalMinutes: number;
   /** Decimal string, e.g. `650.00`; `null` when there is none */
   hourlyRate: string | null;
+  /** The Amount to Invoice, a decimal string; `null` without an Hourly Rate */
+  amount: string | null;
   /** Only Days with Entries, in order */
   days: DayView[];
   /** The calendar: every Day, in weeks from Monday; `null` is outside the Month */
@@ -122,6 +124,8 @@ export async function openApp({ files, clock, newId, phoneLanguage }: Edges): Pr
         }),
       );
       const stored = data.months.find((m) => m.month === month);
+      const minutes = totalMinutes(entries);
+      const hourlyRate = stored?.hourlyRate ?? null;
       return {
         month,
         opened: stored !== undefined,
@@ -129,8 +133,9 @@ export async function openApp({ files, clock, newId, phoneLanguage }: Edges): Pr
         next: month < monthOf(today()) ? monthAfter(month, 1) : null,
         initialDay:
           month === monthOf(today()) ? today() : (days.at(-1)?.day ?? `${month}-01`),
-        totalMinutes: totalMinutes(entries),
-        hourlyRate: stored?.hourlyRate ?? null,
+        totalMinutes: minutes,
+        hourlyRate,
+        amount: hourlyRate && amountToInvoice(minutes, hourlyRate),
         days,
         weeks,
       };
