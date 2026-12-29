@@ -18,7 +18,10 @@ export const en = {
   otherDay: 'Other',
   previousMonth: 'Previous Month',
   nextMonth: 'Next Month',
+  months: 'Months',
   close: 'Close',
+  yes: 'Yes',
+  no: 'No',
 
   pickBackupFolder: 'Pick a Backup folder',
   backupExplained: 'After every change, Hodinoid saves a copy of all your data there.',
@@ -66,6 +69,9 @@ export const en = {
   deleteEntry: 'Delete this Entry?',
   overnight: (endDay: string, end: string, day: string) =>
     `Ends ${endDay} at ${end}, counts to ${day}`,
+  /** Said by the screen reader for the `!` badge in the calendar */
+  overlapping: 'overlapping',
+  overlaps: 'Overlaps (you can still save):',
 
   dayInvalid: 'This Day does not exist.',
   dayInFuture: 'This Day has not come yet.',
@@ -85,6 +91,12 @@ export const en = {
   hourlyRate: 'Hourly Rate',
   enterRate: 'Enter rate',
   hourlyRateInvalid: 'Enter a number above 0 with at most 2 decimals.',
+
+  invoiced: 'Invoiced',
+  /** For 1 or 2 Months, named below it */
+  saveInvoiced: (count: number): string =>
+    count > 1 ? 'These Months are invoiced, save anyway?' : 'This Month is invoiced, save anyway?',
+  monthInvoiced: 'This Month is invoiced.',
 
   notStored: 'The change could not be stored. Nothing was saved, try again.',
   dataUnreadable: 'The app’s data can’t be read. The file was left as it is.',

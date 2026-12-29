@@ -6,6 +6,8 @@ type Props = {
   /** The question */
   title: string;
   text?: string;
+  /** Stands out under the text */
+  warning?: string;
   /** What the confirming button does, e.g. "Delete" */
   action: string;
   destructive?: boolean;
@@ -14,7 +16,7 @@ type Props = {
 };
 
 /** Asks before a change. Render it to open it. Back and a tap outside cancel. */
-export function Confirm({ title, text, action, destructive = false, onConfirm, onCancel }: Props) {
+export function Confirm({ title, text, warning, action, destructive = false, onConfirm, onCancel }: Props) {
   const t = useTexts();
   const colors = useColors();
   const [fill, onFill] = destructive
@@ -40,6 +42,12 @@ export function Confirm({ title, text, action, destructive = false, onConfirm, o
             {title}
           </Text>
           {text && <Text style={[styles.text, { color: colors.text }]}>{text}</Text>}
+          {warning && (
+            <Text
+              style={[styles.warning, { color: colors.warning, backgroundColor: colors.warningFill }]}>
+              {warning}
+            </Text>
+          )}
           <View style={styles.buttons}>
             <Pressable
               accessibilityRole="button"
@@ -66,6 +74,7 @@ const styles = StyleSheet.create({
   dialog: { width: '100%', maxWidth: 420, alignSelf: 'center', borderTopWidth: 4, padding: 16 },
   title: { ...fonts.condensed, fontSize: 26, fontWeight: '700' },
   text: { ...fonts.running, fontSize: 15, marginTop: 8 },
+  warning: { ...fonts.running, fontSize: 15, marginTop: 12, paddingHorizontal: 12, paddingVertical: 10 },
   buttons: { flexDirection: 'row', gap: 8, marginTop: 20 },
   button: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', padding: 8 },
   buttonText: { ...fonts.condensed, fontSize: 19, fontWeight: '700', textAlign: 'center' },

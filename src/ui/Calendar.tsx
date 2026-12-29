@@ -37,7 +37,7 @@ export function Calendar({ month, selected, onSelect }: Props) {
 
 type DayCellProps = { day: CalendarDay; selected: boolean; onSelect: (day: Day) => void };
 
-function DayCell({ day: { day, totalMinutes, future }, selected, onSelect }: DayCellProps) {
+function DayCell({ day: { day, totalMinutes, future, overlapping }, selected, onSelect }: DayCellProps) {
   const t = useTexts();
   const colors = useColors();
   const today = useApp().today() === day;
@@ -52,7 +52,9 @@ function DayCell({ day: { day, totalMinutes, future }, selected, onSelect }: Day
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${formatDay(t, day)}, ${formatDuration(totalMinutes)}`}
+      accessibilityLabel={[formatDay(t, day), formatDuration(totalMinutes), overlapping && t.overlapping]
+        .filter(Boolean)
+        .join(', ')}
       accessibilityState={{ selected, disabled: future }}
       disabled={future}
       onPress={() => onSelect(day)}
@@ -67,6 +69,13 @@ function DayCell({ day: { day, totalMinutes, future }, selected, onSelect }: Day
         style={[styles.date, { color: dateColor, fontWeight: today ? '700' : '500' }]}>
         {Number(day.slice(8))}
       </Text>
+      {overlapping && (
+        <Text
+          allowFontScaling={false}
+          style={[styles.badge, { color: colors.warningFill, backgroundColor: colors.warning }]}>
+          !
+        </Text>
+      )}
       {totalMinutes > 0 && (
         <Text
           numberOfLines={1}
@@ -105,5 +114,17 @@ const styles = StyleSheet.create({
   day: { flex: 1, height: 53, justifyContent: 'space-between', borderBottomWidth: 1 },
   future: { opacity: 0.38 },
   date: { ...fonts.condensed, fontSize: 13, lineHeight: 17, paddingLeft: 3, paddingTop: 1 },
+  badge: {
+    ...fonts.running,
+    position: 'absolute',
+    top: 2,
+    right: 2,
+    width: 15,
+    height: 15,
+    fontSize: 12,
+    lineHeight: 15,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
   total: { ...fonts.condensed, lineHeight: 28, textAlign: 'center' },
 });

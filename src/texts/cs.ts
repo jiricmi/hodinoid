@@ -16,7 +16,10 @@ export const cs: Texts = {
   otherDay: 'Jiný den',
   previousMonth: 'Předchozí měsíc',
   nextMonth: 'Další měsíc',
+  months: 'Měsíce',
   close: 'Zavřít',
+  yes: 'Ano',
+  no: 'Ne',
 
   pickBackupFolder: 'Vyber složku pro zálohu',
   backupExplained: 'Hodinoid do ní po každé změně uloží kopii všech dat.',
@@ -61,6 +64,8 @@ export const cs: Texts = {
   cancel: 'Zrušit',
   deleteEntry: 'Smazat tento záznam?',
   overnight: (endDay, end, day) => `Končí ${endDay} v ${end}, počítá se ke dni ${day}`,
+  overlapping: 'překrývá se',
+  overlaps: 'Překrývá se s (uložit jde i tak):',
 
   dayInvalid: 'Takový den neexistuje.',
   dayInFuture: 'Tento den ještě nenastal.',
@@ -79,6 +84,13 @@ export const cs: Texts = {
   hourlyRate: 'Hodinová sazba',
   enterRate: 'Zadat sazbu',
   hourlyRateInvalid: 'Zadej číslo větší než 0, nejvýše na 2 desetinná místa.',
+
+  invoiced: 'Vyfakturováno',
+  saveInvoiced: (count) =>
+    count > 1
+      ? 'Tyto měsíce jsou vyfakturované, přesto uložit?'
+      : 'Tento měsíc je vyfakturovaný, přesto uložit?',
+  monthInvoiced: 'Tento měsíc je vyfakturovaný.',
 
   notStored: 'Změnu se nepodařilo uložit. Nic se neuložilo, zkus to znovu.',
   dataUnreadable: 'Data aplikace nejdou přečíst. Soubor zůstal beze změny.',
