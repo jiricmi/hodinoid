@@ -9,6 +9,7 @@ import { ErrorText } from './ErrorText';
 import { FoldingRow } from './FoldingRow';
 import { Segments } from './Segments';
 import { fonts, useColors } from './theme';
+import { TimesheetHeaderRow } from './TimesheetHeaderRow';
 
 const CURRENCIES: Currency[] = ['CZK', 'EUR', 'USD'];
 const TIME_STEPS: Settings['timeStep'][] = [1, 5, 15];
@@ -27,6 +28,7 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
         setting="currency"
         options={CURRENCIES.map((value) => ({ value, text: value }))}
       />
+      <TimesheetHeaderRow />
       <ChoiceRow
         icon="clock"
         label={t.timeStep}
