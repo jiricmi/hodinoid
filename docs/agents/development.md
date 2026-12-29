@@ -9,6 +9,7 @@ Everything runs in the Nix dev shell (`nix develop`, or one-off `nix develop -c 
 | `npm run typecheck` | `tsc` |
 | `npm run build:dev` | generate `android/`, build the debug APK (`arm64-v8a`) |
 | `npm run install:dev` | install and launch it on the phone over ADB |
+| `npm run release:android` | check, build, sign and install the release app (`scripts/release-android.mjs`), see `README.md`; needs the user's signing key |
 
 The debug APK holds its JS bundle, so it runs without a dev server; `npm start` with `adb reverse tcp:8081 tcp:8081` adds live reload.
 
@@ -28,6 +29,9 @@ The debug APK holds its JS bundle, so it runs without a dev server; `npm start` 
 
 ## Gotchas
 
+- `release:android` leaves a release `android/` behind. Delete it before `build:dev`, or the development app has no `INTERNET` permission and can't reach the dev server.
+- The release build is minified (R8), the debug build isn't. After adding a native package or changing `modules/`, try the release app too.
+- To try `release:android` without the user's key and phone: a clone on a branch called `main`, `HOME` set to a directory with a throwaway key in `.config/hodinoid/`, and `RELEASE_ABI=x86_64` for an emulator. The `arm64-v8a` APK installs on an x86_64 emulator but crashes at start (`couldn't find DSO to load`); that says nothing about a phone.
 - `expo-print` is patched (`patches/`, applied by `npm ci`) and built from source (`expo.autolinking` in `package.json`, or the patch would not reach the APK). Unpatched, its WebView is sometimes garbage collected while printing and `printToFileAsync` never settles. After an SDK upgrade check whether it still needs the patch: share a PDF twenty times.
 - Typing two `r`s with `adb shell input text` reloads the debug build (React Native's double-tap R) and closes an open sheet.
 - Add packages with `npx expo install`; it picks the version matching the SDK.

@@ -25,9 +25,10 @@
       gradleOpts = [
         # The aapt2 Gradle downloads does not run on NixOS
         "-Dorg.gradle.project.android.aapt2FromMavenOverride=${sdk}/build-tools/37.0.0/aapt2"
-        # React Native's Gradle plugin needs JDK 17, the build runs on 21; never download one
-        "-Dorg.gradle.java.installations.paths=${pkgs.jdk21.home},${pkgs.jdk17.home}"
-        "-Dorg.gradle.java.installations.auto-download=false"
+        # React Native's Gradle plugin needs JDK 17, the build runs on 21; never download one.
+        # Gradle reads these as Gradle properties only, a plain -D is ignored
+        "-Dorg.gradle.project.org.gradle.java.installations.paths=${pkgs.jdk21.home},${pkgs.jdk17.home}"
+        "-Dorg.gradle.project.org.gradle.java.installations.auto-download=false"
       ];
     in
     {
