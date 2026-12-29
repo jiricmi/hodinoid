@@ -20,6 +20,7 @@ export const cs: Texts = {
 
   addEntry: 'Přidat záznam',
   newEntry: 'Nový záznam',
+  editEntry: 'Upravit záznam',
   description: 'Popis',
   time: 'Čas',
   fromTo: 'Od – do',
@@ -30,6 +31,9 @@ export const cs: Texts = {
   hours: 'Hodiny',
   minutes: 'Minuty',
   save: 'Uložit',
+  delete: 'Smazat',
+  cancel: 'Zrušit',
+  deleteEntry: 'Smazat tento záznam?',
   overnight: (endDay, end, day) => `Končí ${endDay} v ${end}, počítá se ke dni ${day}`,
 
   dayInvalid: 'Takový den neexistuje.',

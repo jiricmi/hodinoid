@@ -1,9 +1,21 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { minutesOfTime, timeOf, type Day, type Entry, type EntryDraft, type EntryProblem } from '../core';
+import { Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  minutesOfTime,
+  switchMode,
+  timeOf,
+  type Day,
+  type Entry,
+  type EntryDraft,
+  type EntryMode,
+  type EntryProblem,
+} from '../core';
 import { formatDay, formatDuration } from '../texts/format';
 import { useApp, useTexts } from './AppContext';
+import { BottomSheet } from './BottomSheet';
+import { Confirm } from './Confirm';
 import { DayChips } from './DayChips';
+import { Icon } from './Icon';
 import { Segments } from './Segments';
 import { fonts, useColors } from './theme';
 import { TimeWheels } from './TimeWheels';
@@ -11,24 +23,35 @@ import { TimeWheels } from './TimeWheels';
 /** Shown under the wheels, the rest under the Description */
 const TIME_PROBLEMS: EntryProblem[] = ['timeInvalid', 'endEqualsStart', 'durationOutOfRange'];
 
-type Props = { day: Day; onSaved: (entry: Entry) => void };
+type Props = {
+  /** The Day of a new Entry */
+  day: Day;
+  /** The UUID of the Entry to edit; without it a new one is added */
+  id?: string;
+  onSaved: (entry: Entry) => void;
+  /** Closed without a change, or the Entry was deleted */
+  onClose: () => void;
+};
 
-export function EntryForm({ day: initialDay, onSaved }: Props) {
+/** The sheet for adding or editing an Entry. Stays open until a write ends, so its failure is always seen. */
+export function EntryForm({ day: newDay, id, onSaved, onClose }: Props) {
   const app = useApp();
   const t = useTexts();
   const colors = useColors();
-  const [day, setDay] = useState(initialDay);
-  const [description, setDescription] = useState('');
-  // What the wheels start at, and what they are at now
-  const [defaults, setDefaults] = useState(() => app.newEntry(initialDay));
-  const [times, setTimes] = useState(defaults);
-  const [mode, setMode] = useState(defaults.mode);
+  const [stored] = useState(() => (id === undefined ? null : app.editEntry(id)));
+  const [day, setDay] = useState(stored?.day ?? newDay);
+  const [description, setDescription] = useState(stored?.description ?? '');
+  // The times on offer keep their minutes on the wheels. The wheels start at `initial`, are now at `times`
+  const [offered, setOffered] = useState(() => stored ?? app.newEntry(newDay));
+  const [initial, setInitial] = useState(offered);
+  const [times, setTimes] = useState(offered);
   const [timesTouched, setTimesTouched] = useState(false);
   const [touched, setTouched] = useState(false);
   const [saving, setSaving] = useState(false);
   const [notStored, setNotStored] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
-  const { start, end, minutes } = times;
+  const { mode, start, end, minutes } = times;
   const draft: EntryDraft = {
     day,
     description,
@@ -51,10 +74,22 @@ export function EntryForm({ day: initialDay, onSaved }: Props) {
   function changeDay(next: Day) {
     setDay(next);
     setNotStored(false);
-    if (timesTouched || next === day) return;
+    // The times of a stored Entry are never defaults
+    if (stored || timesTouched || next === day) return;
     const nextDefaults = app.newEntry(next);
-    setDefaults(nextDefaults);
-    setTimes(nextDefaults);
+    setOffered(nextDefaults);
+    showTimes({ ...nextDefaults, mode });
+  }
+
+  /** Makes the wheels anew, turned to these times */
+  function showTimes(next: typeof times) {
+    setInitial(next);
+    setTimes(next);
+  }
+
+  function changeMode(next: EntryMode) {
+    showTimes(stored ? switchMode(times, next) : { ...times, mode: next });
+    setNotStored(false);
   }
 
   function changeTime(part: Partial<typeof times>) {
@@ -65,16 +100,25 @@ export function EntryForm({ day: initialDay, onSaved }: Props) {
 
   async function save() {
     setSaving(true);
-    const result = await app.saveEntry(draft);
+    const result = await app.saveEntry(draft, id);
     if (result.ok) return onSaved(result.entry);
     setSaving(false);
-    setNotStored(result.reason === 'notStored');
+    setNotStored(result.reason !== 'invalid');
+  }
+
+  async function remove(entryId: string) {
+    setDeleting(false);
+    setSaving(true);
+    const result = await app.deleteEntry(entryId);
+    if (result.ok) return onClose();
+    setSaving(false);
+    setNotStored(true);
   }
 
   const label = [styles.label, { color: colors.muted }];
 
   return (
-    <View>
+    <BottomSheet title={stored ? t.editEntry : t.newEntry} onClose={() => !saving && onClose()}>
       <DayChips day={day} disabled={saving} onChange={changeDay} />
       <Text style={label}>{t.description}</Text>
       <TextInput
@@ -99,27 +143,24 @@ export function EntryForm({ day: initialDay, onSaved }: Props) {
         ]}
         selected={mode}
         disabled={saving}
-        onSelect={(next) => {
-          // The wheels are about to be made anew
-          setDefaults(times);
-          setMode(next);
-          setNotStored(false);
-        }}
+        onSelect={changeMode}
       />
-      {/* New defaults need new wheels */}
-      <View key={JSON.stringify(defaults)} style={styles.wheels}>
+      {/* New initial times need new wheels */}
+      <View key={JSON.stringify(initial)} style={styles.wheels}>
         {mode === 'timeRange' ? (
           <>
             <TimeWheels
               label={t.start}
-              initial={minutesOfTime(defaults.start)}
+              initial={minutesOfTime(initial.start)}
+              keep={minutesOfTime(offered.start)}
               disabled={saving}
               onChange={(value) => changeTime({ start: timeOf(value) })}
             />
             <Text style={[styles.dash, { color: colors.muted }]}>–</Text>
             <TimeWheels
               label={t.end}
-              initial={minutesOfTime(defaults.end)}
+              initial={minutesOfTime(initial.end)}
+              keep={minutesOfTime(offered.end)}
               disabled={saving}
               onChange={(value) => changeTime({ end: timeOf(value) })}
             />
@@ -127,7 +168,8 @@ export function EntryForm({ day: initialDay, onSaved }: Props) {
         ) : (
           <TimeWheels
             label={t.duration}
-            initial={defaults.minutes}
+            initial={initial.minutes}
+            keep={offered.minutes}
             disabled={saving}
             onChange={(value) => changeTime({ minutes: value })}
           />
@@ -159,7 +201,31 @@ export function EntryForm({ day: initialDay, onSaved }: Props) {
         style={[styles.button, { backgroundColor: colors.accent, opacity: canSave ? 1 : 0.4 }]}>
         <Text style={[styles.buttonText, { color: colors.onAccent }]}>{t.save}</Text>
       </Pressable>
-    </View>
+      {stored && id !== undefined && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ disabled: saving }}
+          disabled={saving}
+          onPress={() => {
+            Keyboard.dismiss();
+            setDeleting(true);
+          }}
+          style={styles.delete}>
+          <Icon name="trash" size={18} color={colors.error} />
+          <Text style={[styles.buttonText, { color: colors.error }]}>{t.delete}</Text>
+        </Pressable>
+      )}
+      {stored && id !== undefined && deleting && (
+        <Confirm
+          title={t.deleteEntry}
+          text={`${stored.description}\n${formatDay(t, stored.day)}, ${formatDuration(stored.minutes)}`}
+          action={t.delete}
+          destructive
+          onConfirm={() => remove(id)}
+          onCancel={() => setDeleting(false)}
+        />
+      )}
+    </BottomSheet>
   );
 }
 
@@ -184,5 +250,13 @@ const styles = StyleSheet.create({
   previewDuration: { ...fonts.condensed, fontSize: 19, fontWeight: '700' },
   error: { ...fonts.running, fontSize: 14, marginTop: 6, paddingHorizontal: 12, paddingVertical: 10 },
   button: { alignItems: 'center', marginTop: 16, padding: 12 },
+  delete: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    minHeight: 48,
+    marginTop: 4,
+  },
   buttonText: { ...fonts.condensed, fontSize: 19, fontWeight: '700' },
 });

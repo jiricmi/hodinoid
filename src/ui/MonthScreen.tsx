@@ -5,7 +5,6 @@ import { monthOf, type Day, type MonthId } from '../core';
 import { formatMonth } from '../texts/format';
 import { useApp, useTexts } from './AppContext';
 import { BottomBar } from './BottomBar';
-import { BottomSheet } from './BottomSheet';
 import { Calendar } from './Calendar';
 import { DayEntries } from './DayEntries';
 import { EntryForm } from './EntryForm';
@@ -21,10 +20,11 @@ export function MonthScreen() {
   const insets = useSafeAreaInsets();
   // The Month shown is always the selected Day's
   const [selected, setSelected] = useState(app.today);
-  const [adding, setAdding] = useState(false);
+  /** The Entry form: a new Entry or the UUID of a stored one */
+  const [form, setForm] = useState<{ id?: string } | null>(null);
   const [timesheetOpen, setTimesheetOpen] = useState(false);
   useReturn((left) => {
-    if (selected === left && !adding && !timesheetOpen) setSelected(app.today());
+    if (selected === left && !form && !timesheetOpen) setSelected(app.today());
   });
 
   const month = app.month(monthOf(selected));
@@ -57,20 +57,20 @@ export function MonthScreen() {
       </View>
       <ScrollView style={styles.body}>
         <Calendar month={month} selected={selected} onSelect={setSelected} />
-        {day && <DayEntries day={day} onAdd={() => setAdding(true)} />}
+        {day && <DayEntries day={day} onAdd={() => setForm({})} onEdit={(id) => setForm({ id })} />}
       </ScrollView>
       <BottomBar month={month} onTimesheet={() => setTimesheetOpen(true)} />
       {timesheetOpen && <TimesheetSheet month={month} onClose={() => setTimesheetOpen(false)} />}
-      {adding && (
-        <BottomSheet title={t.newEntry} onClose={() => setAdding(false)}>
-          <EntryForm
-            day={selected}
-            onSaved={(entry) => {
-              setSelected(entry.day);
-              setAdding(false);
-            }}
-          />
-        </BottomSheet>
+      {form && (
+        <EntryForm
+          day={selected}
+          id={form.id}
+          onSaved={(entry) => {
+            setSelected(entry.day);
+            setForm(null);
+          }}
+          onClose={() => setForm(null)}
+        />
       )}
     </View>
   );

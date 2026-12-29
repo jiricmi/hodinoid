@@ -22,6 +22,7 @@ export const en = {
 
   addEntry: 'Add Entry',
   newEntry: 'New Entry',
+  editEntry: 'Edit Entry',
   description: 'Description',
   time: 'Time',
   fromTo: 'From – to',
@@ -32,6 +33,9 @@ export const en = {
   hours: 'Hours',
   minutes: 'Minutes',
   save: 'Save',
+  delete: 'Delete',
+  cancel: 'Cancel',
+  deleteEntry: 'Delete this Entry?',
   overnight: (endDay: string, end: string, day: string) =>
     `Ends ${endDay} at ${end}, counts to ${day}`,
 
