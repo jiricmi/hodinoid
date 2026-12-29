@@ -12,7 +12,7 @@ export function FirstRun() {
   const t = useTexts();
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { pick, picking, error } = usePickFolder();
+  const { pick, picking, error, choice } = usePickFolder();
 
   return (
     <ScrollView
@@ -29,6 +29,7 @@ export function FirstRun() {
       {error && <ErrorText text={error} />}
       <Button text={t.pickFolder} icon="folder" disabled={picking} onPress={pick} />
       <Button text={t.notNow} quiet disabled={picking} onPress={() => app.skipBackup()} />
+      {choice}
     </ScrollView>
   );
 }

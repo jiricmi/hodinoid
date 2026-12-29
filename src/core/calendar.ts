@@ -15,6 +15,8 @@ export function isDay(text: string): boolean {
   return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(text);
 }
 
+export const isMonth = (text: string) => isDay(`${text}-01`);
+
 export function dayAfter(day: Day, count: 1 | -1): Day {
   const date = new Date(`${day}T00:00:00Z`);
   date.setUTCDate(date.getUTCDate() + count);

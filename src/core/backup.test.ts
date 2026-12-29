@@ -344,12 +344,12 @@ describe('picking a folder that holds a Backup', () => {
     ['a Backup from a newer app', { [CURRENT]: backupOf('id-1').replace('"formatVersion":1', '"formatVersion":2') }],
     ['a previous Backup from a newer app', { [CURRENT]: backupOf('id-1'), [PREVIOUS]: '{"formatVersion":2}' }],
   ])('%s is refused and left unchanged', async (_, contents) => {
-    expect((await pickB(contents)).result).toEqual(REFUSED);
+    expect((await pickB(contents)).result).toMatchObject(REFUSED);
   });
 
   test('a Backup that can’t be read counts as a Backup', async () => {
     const { result } = await pickB({ [PREVIOUS]: backupOf('id-1') }, { unreadable: PREVIOUS });
-    expect(result).toEqual(REFUSED);
+    expect(result).toMatchObject(REFUSED);
   });
 
   test('this install’s Backup carries on without a question', async () => {
@@ -368,8 +368,8 @@ describe('picking a folder that holds a Backup', () => {
     ['this install’s', backupOf('id-1')],
     ['a damaged', '{'],
   ])('while the app is empty %s Backup is refused', async (_, backup) => {
-    expect((await pickB({ [CURRENT]: backup }, { empty: true })).result).toEqual(REFUSED);
-    expect((await pickB({ [PREVIOUS]: backup }, { empty: true })).result).toEqual(REFUSED);
+    expect((await pickB({ [CURRENT]: backup }, { empty: true })).result).toMatchObject(REFUSED);
+    expect((await pickB({ [PREVIOUS]: backup }, { empty: true })).result).toMatchObject(REFUSED);
   });
 
   test('on first run it is refused, nothing is stored and the question stays', async () => {
@@ -377,7 +377,7 @@ describe('picking a folder that holds a Backup', () => {
     folders.folders.get('uri:a')!.set(CURRENT, backupOf('other'));
     const { app, files } = await startApp({ folders });
 
-    expect(await app.pickBackupFolder(FOLDER_A)).toEqual(REFUSED);
+    expect(await app.pickBackupFolder(FOLDER_A)).toMatchObject(REFUSED);
     await settle();
     expect(app.backup()).toMatchObject({ state: 'off', ask: true, folder: null });
     expect(folders.folders.get('uri:a')!.get(CURRENT)).toBe(backupOf('other'));

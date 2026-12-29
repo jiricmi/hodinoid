@@ -1,4 +1,24 @@
-import { openApp, type AppFiles, type BackupFolders } from './index';
+import { openApp, type AppFiles, type BackupFolders, type Converters } from './index';
+
+/**
+ * Counts the steps of every write, private or in a folder, and breaks one: `crash` stops there for good,
+ * as if the app was killed, `fail` fails that step only, `failOn` fails it and every later one.
+ */
+export class PowerCut {
+  steps = 0;
+  constructor(
+    private readonly at = Infinity,
+    private readonly mode: 'crash' | 'fail' | 'failOn' = 'crash',
+  ) {}
+
+  async step() {
+    const step = this.steps++;
+    if (this.mode === 'fail' ? step !== this.at : step < this.at) return;
+    if (this.mode === 'crash') await new Promise(() => {});
+    throw new Error('cut off');
+  }
+}
+
 
 /** In-memory private storage. Survives a "restart": pass the same one to `startApp` again. */
 export class MemoryFiles implements AppFiles {
@@ -9,6 +29,7 @@ export class MemoryFiles implements AppFiles {
   failing: 'write' | 'rename' | null = null;
   /** Set to make every write of this one file fail */
   failingName: string | null = null;
+  power = new PowerCut();
 
   async read(name: string) {
     return this.contents.get(name) ?? null;
@@ -20,6 +41,9 @@ export class MemoryFiles implements AppFiles {
       this.contents.set(name, text.slice(0, 10));
       throw new Error('disk full');
     }
+    await this.power.step();
+    this.contents.set(name, text.slice(0, 10));
+    await this.power.step();
     this.contents.set(name, text);
     this.log.push(`write ${name}`);
   }
@@ -27,6 +51,7 @@ export class MemoryFiles implements AppFiles {
   async rename(from: string, to: string) {
     const text = this.contents.get(from);
     if (this.failing === 'rename' || text === undefined) throw new Error('cannot rename');
+    await this.power.step();
     this.contents.delete(from);
     this.contents.set(to, text);
     this.log.push(`rename ${from} ${to}`);
@@ -50,6 +75,7 @@ export class MemoryFolders implements BackupFolders {
   readonly failing = new Set<string>();
   /** Files that are there but can't be read */
   readonly unreadable = new Set<string>();
+  power = new PowerCut();
   private readonly held = new Map<string, Promise<void>>();
 
   /** Makes every write to the folder wait until the returned function is called */
@@ -79,12 +105,14 @@ export class MemoryFolders implements BackupFolders {
   }
 
   async write(uri: string, name: string, text: string) {
+    await this.power.step();
     this.folder(uri).set(name, '');
     await this.held.get(uri);
     if (this.failing.has(name)) {
       this.folder(uri).set(name, text.slice(0, 10));
       throw new Error('disk full');
     }
+    await this.power.step();
     this.folder(uri).set(name, text);
     this.log.push(`${uri} ${name}`);
   }
@@ -110,6 +138,7 @@ export async function startApp({
   now = NOW,
   ids = 'id',
   phoneLanguage = 'cs',
+  converters = undefined as Converters | undefined,
 } = {}) {
   let last = 0;
   const clock = { now };
@@ -119,6 +148,6 @@ export async function startApp({
     clock: () => clock.now,
     newId: () => `${ids}-${++last}`,
     phoneLanguage,
-  });
+  }, converters);
   return { app, files, folders, clock };
 }

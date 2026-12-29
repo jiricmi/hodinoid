@@ -4,15 +4,16 @@ import { useApp, useTexts } from './AppContext';
 import { Button } from './Button';
 import { ErrorText } from './ErrorText';
 import { FoldingRow } from './FoldingRow';
+import { RestoreButton } from './RestoreButton';
 import { fonts, useColors } from './theme';
 import { usePickFolder } from './usePickFolder';
 
-/** The Backup in Settings: the folder, the last successful write, "Change folder" */
+/** The Backup in Settings: the folder, the last successful write, "Change folder", "Restore from Backup…" */
 export function BackupRow() {
   const t = useTexts();
   const colors = useColors();
   const { state, folder, lastBackup } = useApp().backup();
-  const { pick, picking, error } = usePickFolder();
+  const { pick, picking, error, choice } = usePickFolder();
 
   return (
     <FoldingRow icon="folder" label={t.backup} value={t[`backupState_${state}`]}>
@@ -32,6 +33,8 @@ export function BackupRow() {
         disabled={picking}
         onPress={pick}
       />
+      {folder && <RestoreButton picking={picking} onPickAnother={pick} />}
+      {choice}
     </FoldingRow>
   );
 }

@@ -40,7 +40,12 @@ export function Root() {
   );
 }
 
-const Screen = () => (useApp().backup().ask ? <FirstRun /> : <MonthScreen />);
+function Screen() {
+  const app = useApp();
+  if (app.backup().ask) return <FirstRun />;
+  // After a Restore nothing on screen holds any more: start over, on today
+  return <MonthScreen key={app.restores()} />;
+}
 
 const styles = StyleSheet.create({
   message: { flex: 1, justifyContent: 'center', padding: 24 },
