@@ -25,7 +25,7 @@ export function OverlapWarning({ day, entries }: Props) {
   const text = [styles.text, { color: colors.warning }];
 
   return (
-    <View accessibilityLiveRegion="polite" style={{ height: HEIGHT * fontScale }}>
+    <View accessibilityLiveRegion="polite" style={[styles.room, { height: HEIGHT * fontScale }]}>
       {entries.length > 0 && (
         <View style={[styles.warning, { backgroundColor: colors.warningFill }]}>
           <Text numberOfLines={1} style={[text, styles.heading]}>
@@ -46,6 +46,7 @@ export function OverlapWarning({ day, entries }: Props) {
 }
 
 const styles = StyleSheet.create({
+  room: { marginTop: 6 },
   warning: { maxHeight: '100%', paddingHorizontal: 12, paddingVertical: 5 },
   text: { ...fonts.running, fontSize: 14, lineHeight: LINE },
   heading: { fontWeight: '600' },
