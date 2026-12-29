@@ -31,6 +31,7 @@ export function BackupChoice({ title, found, onChanged, picking, onPickAnother, 
   const [problem, setProblem] = useState<Exclude<ReplaceResult, { ok: true }>['reason'] | null>(null);
   const { folder, files, blocked } = found;
   const busy = picking || working;
+  const chosen = files.find(({ file }) => file === confirming);
   const offersKeep = canKeep && !blocked && found.app !== null;
 
   async function replace(action: Promise<ReplaceResult>) {
@@ -96,7 +97,11 @@ export function BackupChoice({ title, found, onChanged, picking, onPickAnother, 
       {confirming && (
         <Confirm
           title={t.restoreQuestion}
-          text={found.app ? `${t.restoreExplained} ${t.replacedIsKept}` : t.restoreExplained}
+          text={[
+            chosen?.state === 'readable' && `${t[`backupFile_${chosen.file}`]} · ${extent(chosen)}`,
+            t.restoreExplained,
+            found.app && t.replacedIsKept,
+          ].filter(Boolean).join('\n')}
           action={t.restore}
           onConfirm={() => replace(app.restore(found, confirming))}
           onCancel={() => setConfirming(null)}

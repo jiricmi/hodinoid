@@ -7,7 +7,7 @@ import { headerLines, MAX_HEADER_LINES } from './timesheet';
 /** By format version: turns the content of a file in it into the next version's. The version itself is seen to. */
 export type Converters = Record<number, (old: any) => object>;
 
-/** Raising `FORMAT_VERSION` takes a converter from the last one here, and nothing else */
+/** Raising `FORMAT_VERSION` takes a converter from the last one here */
 export const CONVERTERS: Converters = {};
 
 /** What a file holds, in the current format but not validated. Throws when it can't be read. */
