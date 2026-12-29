@@ -6,6 +6,7 @@ const PATHS = {
   right: 'm9 18 6-6-6-6',
   plus: 'M5 12h14M12 5v14',
   trash: 'M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2',
+  check: 'M20 6 9 17l-5-5',
   close: 'M18 6 6 18M6 6l12 12',
   down: 'm6 9 6 6 6-6',
   settings: 'M10 5H3M12 19H3M14 3v4M16 17v4M21 12h-9M21 19h-5M21 5h-7M8 10v4M8 12H3',

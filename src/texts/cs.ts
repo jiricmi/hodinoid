@@ -16,7 +16,10 @@ export const cs: Texts = {
   otherDay: 'Jiný den',
   previousMonth: 'Předchozí měsíc',
   nextMonth: 'Další měsíc',
+  months: 'Měsíce',
   close: 'Zavřít',
+  yes: 'Ano',
+  no: 'Ne',
 
   settings: 'Nastavení',
   currency: 'Měna',
@@ -45,6 +48,8 @@ export const cs: Texts = {
   cancel: 'Zrušit',
   deleteEntry: 'Smazat tento záznam?',
   overnight: (endDay, end, day) => `Končí ${endDay} v ${end}, počítá se ke dni ${day}`,
+  overlapping: 'překrývá se',
+  overlaps: 'Překrývá se s (uložit jde i tak):',
 
   dayInvalid: 'Takový den neexistuje.',
   dayInFuture: 'Tento den ještě nenastal.',
@@ -70,6 +75,13 @@ export const cs: Texts = {
   hourlyRate: 'Hodinová sazba',
   enterRate: 'Zadat sazbu',
   hourlyRateInvalid: 'Zadej číslo větší než 0, nejvýše na 2 desetinná místa.',
+
+  invoiced: 'Vyfakturováno',
+  saveInvoiced: (count) =>
+    count > 1
+      ? 'Tyto měsíce jsou vyfakturované, přesto uložit?'
+      : 'Tento měsíc je vyfakturovaný, přesto uložit?',
+  monthInvoiced: 'Tento měsíc je vyfakturovaný.',
 
   sharePdf: 'Sdílet PDF',
   notShared: 'PDF se nepodařilo sdílet, zkus to znovu.',

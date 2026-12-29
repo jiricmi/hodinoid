@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { AppState, type AppStateStatus, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AppState, type AppStateStatus, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { monthOf, type Day, type MonthId } from '../core';
 import { formatMonth } from '../texts/format';
@@ -8,7 +8,9 @@ import { BottomBar } from './BottomBar';
 import { Calendar } from './Calendar';
 import { DayEntries } from './DayEntries';
 import { EntryForm } from './EntryForm';
+import { Icon } from './Icon';
 import { IconButton } from './IconButton';
+import { MonthList } from './MonthList';
 import { SettingsSheet } from './SettingsSheet';
 import { TimesheetSheet } from './TimesheetSheet';
 import { fonts, useColors } from './theme';
@@ -23,6 +25,7 @@ export function MonthScreen() {
   const [selected, setSelected] = useState(app.today);
   /** The Entry form: a new Entry or the UUID of a stored one */
   const [form, setForm] = useState<{ id?: string } | null>(null);
+  const [listOpen, setListOpen] = useState(false);
   const [timesheetOpen, setTimesheetOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   useReturn((left) => {
@@ -36,13 +39,19 @@ export function MonthScreen() {
   return (
     <View style={[styles.screen, { backgroundColor: colors.background, paddingTop: insets.top }]}>
       <View style={styles.top}>
-        <Text
-          accessibilityRole="header"
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          style={[styles.title, { color: colors.text }]}>
-          {formatMonth(t, month.month)}
-        </Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityHint={t.months}
+          onPress={() => setListOpen(true)}
+          style={styles.titleButton}>
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            style={[styles.title, { color: colors.text }]}>
+            {formatMonth(t, month.month)}
+          </Text>
+          <Icon name="down" color={colors.text} />
+        </Pressable>
         <IconButton
           icon="left"
           color={colors.text}
@@ -66,6 +75,15 @@ export function MonthScreen() {
         onSettings={() => setSettingsOpen(true)}
         onTimesheet={() => setTimesheetOpen(true)}
       />
+      {listOpen && (
+        <MonthList
+          onSelect={(id) => {
+            enter(id);
+            setListOpen(false);
+          }}
+          onClose={() => setListOpen(false)}
+        />
+      )}
       {settingsOpen && <SettingsSheet onClose={() => setSettingsOpen(false)} />}
       {timesheetOpen && <TimesheetSheet month={month} onClose={() => setTimesheetOpen(false)} />}
       {form && (
@@ -110,5 +128,6 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   body: { flex: 1 },
   top: { flexDirection: 'row', alignItems: 'center', paddingLeft: 16, paddingRight: 6, paddingVertical: 8 },
-  title: { ...fonts.condensed, flex: 1, fontSize: 34, fontWeight: '700' },
+  titleButton: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 48 },
+  title: { ...fonts.condensed, flexShrink: 1, fontSize: 34, fontWeight: '700' },
 });

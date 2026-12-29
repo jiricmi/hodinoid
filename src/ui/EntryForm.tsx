@@ -17,6 +17,9 @@ import { Confirm } from './Confirm';
 import { DayChips } from './DayChips';
 import { ErrorText } from './ErrorText';
 import { Icon } from './Icon';
+import { InvoicedConfirm } from './InvoicedConfirm';
+import { OverlapWarning } from './OverlapWarning';
+import { RecentDescriptions } from './RecentDescriptions';
 import { Segments } from './Segments';
 import { fonts, useColors } from './theme';
 import { TimeWheels } from './TimeWheels';
@@ -51,6 +54,7 @@ export function EntryForm({ day: newDay, id, onSaved, onClose }: Props) {
   const [saving, setSaving] = useState(false);
   const [notStored, setNotStored] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [confirming, setConfirming] = useState(false);
 
   const { mode, start, end, minutes } = times;
   const draft: EntryDraft = {
@@ -60,6 +64,7 @@ export function EntryForm({ day: newDay, id, onSaved, onClose }: Props) {
   };
   const problems = app.checkEntry(draft);
   const preview = app.previewTime(draft);
+  const invoiced = app.invoicedAffected({ save: draft, id });
   const canSave = problems.length === 0 && !saving;
   const timeProblem = problems.find((problem) => TIME_PROBLEMS.includes(problem));
   // An untouched form doesn't complain about being empty
@@ -99,7 +104,14 @@ export function EntryForm({ day: newDay, id, onSaved, onClose }: Props) {
     changed();
   }
 
+  function requestSave() {
+    if (invoiced.length === 0) return save();
+    Keyboard.dismiss();
+    setConfirming(true);
+  }
+
   async function save() {
+    setConfirming(false);
     setSaving(true);
     const result = await app.saveEntry(draft, id);
     if (result.ok) return onSaved(result.entry);
@@ -116,6 +128,11 @@ export function EntryForm({ day: newDay, id, onSaved, onClose }: Props) {
     setNotStored(true);
   }
 
+  function changeDescription(text: string) {
+    setDescription(text);
+    changed();
+  }
+
   const label = [styles.label, { color: colors.muted }];
 
   return (
@@ -126,16 +143,14 @@ export function EntryForm({ day: newDay, id, onSaved, onClose }: Props) {
         accessibilityLabel={t.description}
         value={description}
         editable={!saving}
-        onChangeText={(text) => {
-          setDescription(text);
-          changed();
-        }}
+        onChangeText={changeDescription}
         selectionColor={colors.accent}
         style={[styles.input, { color: colors.text, borderColor: colors.line }]}
       />
       {otherProblems.map((problem) => (
         <ErrorText key={problem} text={t[problem]} />
       ))}
+      <RecentDescriptions typed={description} disabled={saving} onPick={changeDescription} />
       <Text style={label}>{t.time}</Text>
       <Segments
         options={[
@@ -193,12 +208,13 @@ export function EntryForm({ day: newDay, id, onSaved, onClose }: Props) {
           </Text>
         )}
       </View>
+      {mode === 'timeRange' && <OverlapWarning day={day} entries={app.overlaps(draft, id)} />}
       {notStored && <ErrorText text={t.notStored} />}
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ disabled: !canSave }}
         disabled={!canSave}
-        onPress={save}
+        onPress={requestSave}
         style={[styles.button, { backgroundColor: colors.accent, opacity: canSave ? 1 : 0.4 }]}>
         <Text style={[styles.buttonText, { color: colors.onAccent }]}>{t.save}</Text>
       </Pressable>
@@ -216,10 +232,18 @@ export function EntryForm({ day: newDay, id, onSaved, onClose }: Props) {
           <Text style={[styles.buttonText, { color: colors.error }]}>{t.delete}</Text>
         </Pressable>
       )}
+      {confirming && (
+        <InvoicedConfirm
+          months={invoiced}
+          onConfirm={save}
+          onCancel={() => setConfirming(false)}
+        />
+      )}
       {stored && id !== undefined && deleting && (
         <Confirm
           title={t.deleteEntry}
           text={`${stored.description}\n${formatDay(t, stored.day)}, ${formatDuration(stored.minutes)}`}
+          warning={app.invoicedAffected({ delete: id }).length > 0 ? t.monthInvoiced : undefined}
           action={t.delete}
           destructive
           onConfirm={() => remove(id)}
