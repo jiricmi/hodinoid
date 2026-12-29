@@ -42,6 +42,8 @@ export const cs: Texts = {
   cancel: 'Zrušit',
   deleteEntry: 'Smazat tento záznam?',
   overnight: (endDay, end, day) => `Končí ${endDay} v ${end}, počítá se ke dni ${day}`,
+  overlapping: 'překrývá se',
+  overlaps: 'Překrývá se s (uložit jde i tak):',
 
   dayInvalid: 'Takový den neexistuje.',
   dayInFuture: 'Tento den ještě nenastal.',

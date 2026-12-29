@@ -17,6 +17,8 @@ import { Confirm } from './Confirm';
 import { DayChips } from './DayChips';
 import { ErrorText } from './ErrorText';
 import { Icon } from './Icon';
+import { OverlapWarning } from './OverlapWarning';
+import { RecentDescriptions } from './RecentDescriptions';
 import { Segments } from './Segments';
 import { fonts, useColors } from './theme';
 import { TimeWheels } from './TimeWheels';
@@ -116,6 +118,11 @@ export function EntryForm({ day: newDay, id, onSaved, onClose }: Props) {
     setNotStored(true);
   }
 
+  function changeDescription(text: string) {
+    setDescription(text);
+    changed();
+  }
+
   const label = [styles.label, { color: colors.muted }];
 
   return (
@@ -126,16 +133,14 @@ export function EntryForm({ day: newDay, id, onSaved, onClose }: Props) {
         accessibilityLabel={t.description}
         value={description}
         editable={!saving}
-        onChangeText={(text) => {
-          setDescription(text);
-          changed();
-        }}
+        onChangeText={changeDescription}
         selectionColor={colors.accent}
         style={[styles.input, { color: colors.text, borderColor: colors.line }]}
       />
       {otherProblems.map((problem) => (
         <ErrorText key={problem} text={t[problem]} />
       ))}
+      <RecentDescriptions typed={description} disabled={saving} onPick={changeDescription} />
       <Text style={label}>{t.time}</Text>
       <Segments
         options={[
@@ -193,6 +198,7 @@ export function EntryForm({ day: newDay, id, onSaved, onClose }: Props) {
           </Text>
         )}
       </View>
+      {mode === 'timeRange' && <OverlapWarning day={day} entries={app.overlaps(draft, id)} />}
       {notStored && <ErrorText text={t.notStored} />}
       <Pressable
         accessibilityRole="button"

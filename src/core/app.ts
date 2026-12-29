@@ -5,6 +5,8 @@ import { amountToInvoice, parseHourlyRate } from './money';
 import { withHourlyRate, withMonthOpened } from './month';
 import { defaultTimes, timesOf, type FormTimes } from './entryForm';
 import { readPhoneState, writePhoneState, type EntryMode } from './phone';
+import { overlappingDays, overlapsOf } from './overlap';
+import { recentDescriptions } from './recentDescriptions';
 import { endDayOf, minutesOf } from './time';
 import { readData, writeData, type AppFiles } from './store';
 
@@ -23,10 +25,12 @@ export type EntryView = { id: string; day: Day; description: string; minutes: nu
   | { start?: undefined }
 );
 
+export type TimeRangeView = Extract<EntryView, { start: Time }>;
+
 export type DayView = { day: Day; totalMinutes: number; entries: EntryView[] };
 
-/** A Day in the calendar; no Entry can be added to a future one */
-export type CalendarDay = DayView & { future: boolean };
+/** A Day in the calendar; no Entry can be added to a future one. `overlapping`: one of its Entries overlaps another. */
+export type CalendarDay = DayView & { future: boolean; overlapping: boolean };
 
 export type MonthView = {
   month: MonthId;
@@ -81,6 +85,10 @@ export type App = {
   checkEntry(draft: EntryDraft): EntryProblem[];
   /** The draft's Duration and the Day it ends on; `null` when its times or Day are invalid */
   previewTime(draft: EntryDraft): { minutes: number; endDay: Day } | null;
+  /** The stored Entries the draft's Time Range overlaps, in time order. With an `id`, that one is left out. */
+  overlaps(draft: EntryDraft, id?: string): TimeRangeView[];
+  /** Up to 6 Descriptions containing what is typed, most recently used first; without the very one typed */
+  recentDescriptions(typed: string): string[];
   /** Adds a new Entry, or with an `id` replaces everything but the UUID of a stored one */
   saveEntry(draft: EntryDraft, id?: string): Promise<SaveResult>;
   deleteEntry(id: string): Promise<DeleteResult>;
@@ -159,11 +167,12 @@ export async function openApp({ files, clock, newId, phoneLanguage }: Edges): Pr
         const ofDay = entries.filter((entry) => entry.day === day);
         return { day, totalMinutes: totalMinutes(ofDay), entries: ofDay.sort(byStart) };
       });
+      const overlapping = overlappingDays(data.entries, month);
       const weeks = weeksOf(month).map((week) =>
         week.map((day) => {
           if (!day) return null;
           const view = days.find((d) => d.day === day) ?? { day, totalMinutes: 0, entries: [] };
-          return { ...view, future: day > today() };
+          return { ...view, future: day > today(), overlapping: overlapping.has(day) };
         }),
       );
       const stored = data.months.find((m) => m.month === month);
@@ -203,6 +212,17 @@ export async function openApp({ files, clock, newId, phoneLanguage }: Edges): Pr
       const endDay = 'start' in draft ? endDayOf(draft.day, draft) : draft.day;
       return { minutes: minutesOf(draft), endDay };
     },
+
+    overlaps(draft, id) {
+      if (!isDay(draft.day) || findTimeProblem(draft)) return [];
+      return overlapsOf(draft, data.entries)
+        .filter((entry) => entry.id !== id)
+        .map(viewOf)
+        .filter((entry): entry is TimeRangeView => entry.start !== undefined)
+        .sort((a, b) => (a.day === b.day ? byStart(a, b) : a.day < b.day ? -1 : 1));
+    },
+
+    recentDescriptions: (typed) => recentDescriptions(data.entries, typed),
 
     async saveEntry(draft, id) {
       const problems = checkEntry(draft);

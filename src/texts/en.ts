@@ -46,6 +46,9 @@ export const en = {
   deleteEntry: 'Delete this Entry?',
   overnight: (endDay: string, end: string, day: string) =>
     `Ends ${endDay} at ${end}, counts to ${day}`,
+  /** Said by the screen reader for the `!` badge in the calendar */
+  overlapping: 'overlapping',
+  overlaps: 'Overlaps (you can still save):',
 
   dayInvalid: 'This Day does not exist.',
   dayInFuture: 'This Day has not come yet.',
