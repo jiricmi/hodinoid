@@ -7,9 +7,11 @@ export type MonthId = string;
 
 export type Language = 'cs' | 'en';
 
+export type Currency = 'CZK' | 'EUR' | 'USD';
+
 export type Settings = {
   language: Language;
-  currency: 'CZK' | 'EUR' | 'USD';
+  currency: Currency;
   timeStep: 1 | 5 | 15;
   timesheetHeader: string;
 };

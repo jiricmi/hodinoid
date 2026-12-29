@@ -4,6 +4,7 @@ const MONTHS = [
   'Leden', 'Únor', 'Březen', 'Duben', 'Květen', 'Červen',
   'Červenec', 'Srpen', 'Září', 'Říjen', 'Listopad', 'Prosinec',
 ];
+const CURRENCIES = { CZK: 'Kč', EUR: '€', USD: 'US$' };
 const WEEKDAYS = ['po', 'út', 'st', 'čt', 'pá', 'so', 'ne'];
 
 export const cs: Texts = {
@@ -27,6 +28,16 @@ export const cs: Texts = {
   descriptionMissing: 'Vyplň popis.',
   descriptionTooLong: 'Popis může mít nejvýše 100 znaků.',
   durationOutOfRange: 'Doba musí být od 0:01 do 23:59.',
+
+  decimal: (whole, fraction) => `${whole.join('\u00a0')},${fraction}`,
+  money: (amount, currency) => `${amount}\u00a0${CURRENCIES[currency]}`,
+  perHour: (currency) => `${CURRENCIES[currency]}/h`,
+
+  timesheet: 'Výkaz',
+  timesheetOf: (month) => `Výkaz: ${month}`,
+  hourlyRate: 'Hodinová sazba',
+  enterRate: 'Zadat sazbu',
+  hourlyRateInvalid: 'Zadej číslo větší než 0, nejvýše na 2 desetinná místa.',
 
   notStored: 'Změnu se nepodařilo uložit. Nic se neuložilo, zkus to znovu.',
   dataUnreadable: 'Data aplikace nejdou přečíst. Soubor zůstal beze změny.',
