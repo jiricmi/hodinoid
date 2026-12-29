@@ -9,6 +9,7 @@ import { Calendar } from './Calendar';
 import { DayEntries } from './DayEntries';
 import { EntryForm } from './EntryForm';
 import { IconButton } from './IconButton';
+import { SettingsSheet } from './SettingsSheet';
 import { TimesheetSheet } from './TimesheetSheet';
 import { fonts, useColors } from './theme';
 
@@ -23,6 +24,7 @@ export function MonthScreen() {
   /** The Entry form: a new Entry or the UUID of a stored one */
   const [form, setForm] = useState<{ id?: string } | null>(null);
   const [timesheetOpen, setTimesheetOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   useReturn((left) => {
     if (selected === left && !form && !timesheetOpen) setSelected(app.today());
   });
@@ -59,7 +61,12 @@ export function MonthScreen() {
         <Calendar month={month} selected={selected} onSelect={setSelected} />
         {day && <DayEntries day={day} onAdd={() => setForm({})} onEdit={(id) => setForm({ id })} />}
       </ScrollView>
-      <BottomBar month={month} onTimesheet={() => setTimesheetOpen(true)} />
+      <BottomBar
+        month={month}
+        onSettings={() => setSettingsOpen(true)}
+        onTimesheet={() => setTimesheetOpen(true)}
+      />
+      {settingsOpen && <SettingsSheet onClose={() => setSettingsOpen(false)} />}
       {timesheetOpen && <TimesheetSheet month={month} onClose={() => setTimesheetOpen(false)} />}
       {form && (
         <EntryForm

@@ -18,6 +18,13 @@ export const cs: Texts = {
   nextMonth: 'Další měsíc',
   close: 'Zavřít',
 
+  settings: 'Nastavení',
+  currency: 'Měna',
+  timeStep: 'Krok času',
+  timeStepOf: (minutes) => `${minutes} min`,
+  language: 'Jazyk',
+  languageName: 'Čeština',
+
   addEntry: 'Přidat záznam',
   newEntry: 'Nový záznam',
   editEntry: 'Upravit záznam',

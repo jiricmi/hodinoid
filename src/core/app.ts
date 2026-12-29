@@ -60,6 +60,8 @@ export type RateResult =
   | { ok: true }
   | { ok: false; reason: 'invalid' | 'monthNotOpened' | 'notStored' };
 
+export type SettingsResult = { ok: true } | { ok: false; reason: 'notStored' };
+
 export type App = {
   /** Calls back after every stored change; returns the unsubscribe function */
   subscribe(listener: () => void): () => void;
@@ -68,6 +70,7 @@ export type App = {
 
   today(): Day;
   settings(): Settings;
+  changeSettings(changed: Partial<Settings>): Promise<SettingsResult>;
   month(month: MonthId): MonthView;
 
   /** What the form for a new Entry starts with */
@@ -141,6 +144,14 @@ export async function openApp({ files, clock, newId, phoneLanguage }: Edges): Pr
 
     today,
     settings: () => data.settings,
+
+    async changeSettings(changed) {
+      const stored = await store((data) => ({
+        ...data,
+        settings: { ...data.settings, ...changed },
+      }));
+      return stored ? { ok: true } : { ok: false, reason: 'notStored' };
+    },
 
     month(month) {
       const entries = data.entries.filter((entry) => monthOf(entry.day) === month).map(viewOf);
