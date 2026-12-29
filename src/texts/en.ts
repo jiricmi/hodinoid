@@ -18,7 +18,10 @@ export const en = {
   otherDay: 'Other',
   previousMonth: 'Previous Month',
   nextMonth: 'Next Month',
+  months: 'Months',
   close: 'Close',
+  yes: 'Yes',
+  no: 'No',
 
   settings: 'Settings',
   currency: 'Currency',
@@ -68,6 +71,12 @@ export const en = {
   hourlyRate: 'Hourly Rate',
   enterRate: 'Enter rate',
   hourlyRateInvalid: 'Enter a number above 0 with at most 2 decimals.',
+
+  invoiced: 'Invoiced',
+  /** For 1 or 2 Months, named below it */
+  saveInvoiced: (count: number): string =>
+    count > 1 ? 'These Months are invoiced, save anyway?' : 'This Month is invoiced, save anyway?',
+  monthInvoiced: 'This Month is invoiced.',
 
   notStored: 'The change could not be stored. Nothing was saved, try again.',
   dataUnreadable: 'The app’s data can’t be read. The file was left as it is.',
