@@ -43,6 +43,9 @@ export type Data = {
   entries: Entry[];
 };
 
+/** Nothing in it that a Restore or an overwrite could lose, Settings aside */
+export const isEmpty = (data: Data) => data.entries.length === 0 && data.months.length === 0;
+
 export const languageFor = (phoneLanguage: string): Language =>
   /^cs(-|$)/.test(phoneLanguage) ? 'cs' : 'en';
 

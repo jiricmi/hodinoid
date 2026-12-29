@@ -20,7 +20,27 @@ export const en = {
   nextMonth: 'Next Month',
   close: 'Close',
 
+  pickBackupFolder: 'Pick a Backup folder',
+  backupExplained: 'After every change, Hodinoid saves a copy of all your data there.',
+  pickFolder: 'Pick a folder',
+  notNow: 'Not now',
+  backupIsOff: 'Backup is off',
+  /** `last` is the time of the last successful one, if any */
+  backupFailed: (last: string | null) =>
+    last ? `Backup failed, last backed up on ${last}` : 'Backup failed, nothing is backed up in this folder yet',
+  tryAgain: 'Try again',
+  pickAnotherFolder: 'Pick another folder',
+  holdsBackup: 'This folder already holds a Backup. It was left as it is, pick another folder.',
+  unreachable: 'The folder can’t be read. Try again or pick another one.',
+
   settings: 'Settings',
+  backup: 'Backup',
+  backupState_on: 'OK',
+  backupState_off: 'Off',
+  backupState_failed: 'Failed',
+  lastBackup: (last: string) => `Last backed up on ${last}`,
+  noBackupYet: 'Nothing backed up yet',
+  changeFolder: 'Change folder',
   currency: 'Currency',
   timeStep: 'Time step',
   timeStepOf: (minutes: number) => `${minutes} min`,

@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { monthOf, type Day, type MonthId } from '../core';
 import { formatMonth } from '../texts/format';
 import { useApp, useTexts } from './AppContext';
+import { BackupBanner } from './BackupBanner';
 import { BottomBar } from './BottomBar';
 import { BottomSheet } from './BottomSheet';
 import { Calendar } from './Calendar';
@@ -57,6 +58,7 @@ export function MonthScreen() {
           onPress={() => month.next && enter(month.next)}
         />
       </View>
+      <BackupBanner />
       <ScrollView style={styles.body}>
         <Calendar month={month} selected={selected} onSelect={setSelected} />
         {day && <DayEntries day={day} onAdd={() => setAdding(true)} />}

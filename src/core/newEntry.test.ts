@@ -74,7 +74,7 @@ test('the last used mode is kept outside the data file', async () => {
   const { app, files } = await startApp();
   await app.saveEntry({ day: TODAY, description: 'call', minutes: 30 });
 
-  expect(files.json('phone.json')).toEqual({ entryMode: 'duration' });
+  expect(files.json('phone.json')).toMatchObject({ entryMode: 'duration' });
   expect(files.contents.get('hodinoid.json')).not.toMatch(/mode/i);
 });
 

@@ -1,3 +1,4 @@
+import type { DayStart } from './backup';
 import { FORMAT_VERSION, type Data } from './data';
 
 /** The app's private storage. */
@@ -23,6 +24,20 @@ export async function readData(files: AppFiles): Promise<Data | null> {
 }
 
 export const writeData = (files: AppFiles, data: Data) => writeJson(files, DATA_FILE, data);
+
+const DAY_START_FILE = 'day-start.json';
+
+/** `null` when there is none or it can't be read: the next change makes a new one */
+export async function readDayStart(files: AppFiles): Promise<DayStart | null> {
+  try {
+    return JSON.parse((await files.read(DAY_START_FILE)) ?? 'null');
+  } catch {
+    return null;
+  }
+}
+
+export const writeDayStart = (files: AppFiles, dayStart: DayStart) =>
+  writeJson(files, DAY_START_FILE, dayStart);
 
 /** Replaces the whole file at once, never leaving it half written */
 export async function writeJson(files: AppFiles, name: string, content: unknown): Promise<void> {

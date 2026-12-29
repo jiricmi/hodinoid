@@ -5,7 +5,8 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { phoneEdges } from '../adapters/edges';
 import { languageFor, openApp, type App } from '../core';
 import { texts } from '../texts';
-import { AppContext } from './AppContext';
+import { AppContext, useApp } from './AppContext';
+import { FirstRun } from './FirstRun';
 import { MonthScreen } from './MonthScreen';
 import { fonts, useColors } from './theme';
 
@@ -31,13 +32,15 @@ export function Root() {
       ) : (
         app && (
           <AppContext value={app}>
-            <MonthScreen />
+            <Screen />
           </AppContext>
         )
       )}
     </SafeAreaProvider>
   );
 }
+
+const Screen = () => (useApp().backup().ask ? <FirstRun /> : <MonthScreen />);
 
 const styles = StyleSheet.create({
   message: { flex: 1, justifyContent: 'center', padding: 24 },

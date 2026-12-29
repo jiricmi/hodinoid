@@ -1,5 +1,5 @@
 import type { Currency, Day, MonthId } from '../core';
-import { weekdayOf } from '../core/calendar';
+import { dayOf, weekdayOf } from '../core/calendar';
 import type { Texts } from './index';
 
 /** `90` → `1:30` */
@@ -13,6 +13,13 @@ export const formatMonth = (t: Texts, month: MonthId) =>
 /** `2026-12-28` → `Mon 28 Dec` */
 export const formatDay = (t: Texts, day: Day) =>
   t.day(weekdayOf(day), Number(day.slice(8)), Number(day.slice(5, 7)));
+
+/** `2026-12-28T17:20:00Z` → `Mon 28 Dec 18:20`, in the phone's time zone */
+export function formatMoment(t: Texts, moment: string) {
+  const date = new Date(moment);
+  const minutes = String(date.getMinutes()).padStart(2, '0');
+  return `${formatDay(t, dayOf(date))} ${date.getHours()}:${minutes}`;
+}
 
 /** `30764.50` → `CZK 30,764.50`; for the Hourly Rate too */
 export function formatAmount(t: Texts, amount: string, currency: Currency) {

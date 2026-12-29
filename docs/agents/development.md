@@ -16,6 +16,7 @@ The debug APK holds its JS bundle, so it runs without a dev server; `npm start` 
 
 - `src/core/`: the app core, no React Native or Expo imports. `index.ts` is its interface; `testing.ts` starts it with faked edges. Tests use only these two.
 - `src/adapters/`: the real edges.
+- `modules/backup-folder/`: our own Android module (Kotlin) for files in a picked folder, linked by Expo on its own. `expo-file-system` reports a folder it can't list as empty and can't tell a file's name from every provider.
 - `src/texts/`: every UI text, Czech and English, and number formats. Plain TypeScript, the core may use it.
 - `src/ui/`: thin over the core. `MonthScreen.tsx` is the one screen, put together from `Calendar`, `DayEntries` and `BottomBar`; everything else opens in a `BottomSheet`. A setting is a `FoldingRow` in `SettingsSheet`. `Wheel` is our own: the native Android wheels only come in a dialog, and the JavaScript packages say nothing to screen readers. Colours and fonts come from `theme.ts`, icons from `Icon.tsx` (paths copied from Lucide).
 - `app.config.ts`, `plugins/`: all native configuration; never edit `android/`. After changing them, or adding a native package, delete `android/` before building.
@@ -26,6 +27,6 @@ The debug APK holds its JS bundle, so it runs without a dev server; `npm start` 
 
 - Typing two `r`s with `adb shell input text` reloads the debug build (React Native's double-tap R) and closes an open sheet.
 - Add packages with `npx expo install`; it picks the version matching the SDK.
-- `File.write()` doesn't truncate files in a picked folder, and `File.move({ overwrite: true })` deletes the target first. Use `open('wt')` and `moveAsync` from `expo-file-system/legacy`.
+- `File.move({ overwrite: true })` deletes the target first. Use `moveAsync` from `expo-file-system/legacy`. `File.write()` doesn't truncate files in a picked folder; write there only through `modules/backup-folder`.
 - `selectTextOnFocus` on a controlled `TextInput` selects everything again while typing. Don't use it.
 - The Hourly Rate and the Amount to Invoice are decimal strings. Never turn them into a `number`; compute in `src/core/money.ts`, show with `formatAmount`.

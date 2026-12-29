@@ -4,6 +4,7 @@ import { appVersion } from '../adapters/version';
 import type { Currency, Language, Settings } from '../core';
 import { texts } from '../texts';
 import { useApp, useTexts } from './AppContext';
+import { BackupRow } from './BackupRow';
 import { BottomSheet } from './BottomSheet';
 import { ErrorText } from './ErrorText';
 import { FoldingRow } from './FoldingRow';
@@ -21,6 +22,7 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
 
   return (
     <BottomSheet title={t.settings} onClose={onClose}>
+      <BackupRow />
       <ChoiceRow
         icon="coins"
         label={t.currency}

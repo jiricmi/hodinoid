@@ -1,16 +1,18 @@
+import { canCarryOn, findBackups, keepBackup, type BackupFolders } from './backup';
 import { dayOf, isDay, monthAfter, monthOf, weeksOf } from './calendar';
 import { emptyData, type Data, type Day, type Entry, type MonthId, type Settings, type Time } from './data';
 import { findProblems, findTimeProblem, normalize, type EntryDraft, type EntryProblem } from './entry';
 import { amountToInvoice, parseHourlyRate } from './money';
 import { withHourlyRate, withMonthOpened } from './month';
 import { defaultTimes } from './newEntry';
-import { readPhoneState, writePhoneState, type EntryMode } from './phone';
+import { readPhoneState, writePhoneState, type EntryMode, type PhoneState, type PickedFolder } from './phone';
 import { endDayOf, minutesOf } from './time';
-import { readData, writeData, type AppFiles } from './store';
+import { readData, readDayStart, writeData, writeDayStart, type AppFiles } from './store';
 
 /** Everything the core gets from outside. */
 export type Edges = {
   files: AppFiles;
+  folders: BackupFolders;
   clock: () => Date;
   newId: () => string;
   /** Language tag, picks the language while nothing is stored */
@@ -60,13 +62,28 @@ export type RateResult =
 
 export type SettingsResult = { ok: true } | { ok: false; reason: 'notStored' };
 
+export type BackupView = {
+  /** `off` without a folder, `failed` until a write succeeds again */
+  state: 'off' | 'on' | 'failed';
+  /** Whether the first run still has to ask for a folder */
+  ask: boolean;
+  /** The folder's label */
+  folder: string | null;
+  /** The last successful write into this folder, `YYYY-MM-DDTHH:MM:SSZ` */
+  lastBackup: string | null;
+};
+
+export type PickFolderResult =
+  | { ok: true }
+  | { ok: false; reason: 'holdsBackup' | 'unreachable' | 'notStored' };
+
 /** What the form for a new Entry starts with */
 export type NewEntry = { mode: EntryMode; start: Time; end: Time; minutes: number };
 
 export type App = {
-  /** Calls back after every stored change; returns the unsubscribe function */
+  /** Calls back after every stored change and Backup; returns the unsubscribe function */
   subscribe(listener: () => void): () => void;
-  /** Changes with every stored change */
+  /** Changes whenever subscribers are called */
   revision(): number;
 
   today(): Day;
@@ -85,12 +102,24 @@ export type App = {
   checkHourlyRate(rate: string): RateProblem | null;
   /** Takes the rate as typed, with a comma or a point; an empty one clears it */
   setHourlyRate(month: MonthId, rate: string): Promise<RateResult>;
+
+  backup(): BackupView;
+  /** Answers the first run's question with "Not now" */
+  skipBackup(): Promise<void>;
+  /** Backs up to the folder from now on, unless it holds a Backup that needs a decision first */
+  pickBackupFolder(folder: PickedFolder): Promise<PickFolderResult>;
+  /** Done when the attempt is over; `backup()` tells how it went */
+  retryBackup(): Promise<void>;
 };
 
 /** Reads the stored data. Rejects when there is some but it can't be read. */
-export async function openApp({ files, clock, newId, phoneLanguage }: Edges): Promise<App> {
-  let data = (await readData(files)) ?? emptyData(newId(), phoneLanguage);
+export async function openApp({ files, folders, clock, newId, phoneLanguage }: Edges): Promise<App> {
+  const stored = await readData(files);
+  let data = stored ?? emptyData(newId(), phoneLanguage);
+  let dayStart = await readDayStart(files);
   let phone = await readPhoneState(files);
+  // The data got lost: a Backup may be all that is left of it, so its folder has to be checked again
+  if (!stored) phone = { ...phone, backup: null };
   let revision = 0;
   const listeners = new Set<() => void>();
   let queue: Promise<unknown> = Promise.resolve();
@@ -102,33 +131,84 @@ export async function openApp({ files, clock, newId, phoneLanguage }: Edges): Pr
     return written;
   }
 
+  function notify() {
+    revision++;
+    listeners.forEach((listener) => listener());
+  }
+
+  const now = () => clock().toISOString().replace(/\.\d+Z$/, 'Z');
+
+  /** Not worth failing or reporting anything: at worst the next start doesn't know it */
+  async function remember(changed: Partial<PhoneState>): Promise<void> {
+    phone = { ...phone, ...changed };
+    await enqueue(() => writePhoneState(files, phone)).catch(() => {});
+  }
+
+  const backUp = keepBackup({
+    folders,
+    now,
+    latest: () => ({ data, dayStart }),
+    record: () => phone.backup,
+    onProgress(backup) {
+      void remember({ backup });
+      notify();
+    },
+  });
+
+  /** Before the first change of a day, sets the data aside for the previous Backup */
+  async function keepDayStart(): Promise<void> {
+    if (dayStart?.day === today()) return;
+    dayStart = { day: today(), data: data.writtenAt ? data : null };
+    // The Backup must not stop the change; without this file a restart forgets the day's start
+    await writeDayStart(files, dayStart).catch(() => {});
+  }
+
   /** Stores a change. The state moves on only once the file is written. */
   function store(change: (data: Data) => Data): Promise<boolean> {
     return enqueue(async () => {
-      const writtenAt = clock().toISOString().replace(/\.\d+Z$/, 'Z');
-      const next = { ...change(data), writtenAt };
+      await keepDayStart();
+      const next = { ...change(data), writtenAt: now() };
       try {
         await writeData(files, next);
       } catch {
         return false;
       }
       data = next;
-      revision++;
-      listeners.forEach((listener) => listener());
+      notify();
+      void backUp();
       return true;
     });
   }
 
-  /** Not worth failing or reporting anything: at worst the next start forgets the mode */
-  async function rememberMode(entryMode: EntryMode): Promise<void> {
-    phone = { ...phone, entryMode };
-    await enqueue(() => writePhoneState(files, phone)).catch(() => {});
+  /** Stores the folder for good, and the data if there is no file yet, so the install ID stays */
+  function storeFolder(folder: PickedFolder): Promise<boolean> {
+    return enqueue(async () => {
+      const inUse = phone.backup?.folder.uri === folder.uri ? phone.backup : null;
+      const fresh = { lastBackup: null, failed: false, previousFrom: null };
+      const changed = { folderAsked: true, backup: { ...(inUse ?? fresh), folder } };
+      try {
+        if (!data.writtenAt) {
+          const first = { ...data, writtenAt: now() };
+          await writeData(files, first);
+          data = first;
+        }
+        await writePhoneState(files, { ...phone, ...changed });
+      } catch {
+        return false;
+      }
+      phone = { ...phone, ...changed };
+      notify();
+      return true;
+    });
   }
 
   const today = () => dayOf(clock());
   const checkEntry = (draft: EntryDraft) => findProblems(normalize(draft), today());
   const checkHourlyRate = (text: string) =>
     text.trim() === '' || parseHourlyRate(text) ? null : 'hourlyRateInvalid';
+
+  // Also makes up for a change the app didn't live to back up
+  void backUp();
 
   return {
     subscribe(listener) {
@@ -202,7 +282,7 @@ export async function openApp({ files, clock, newId, phoneLanguage }: Edges): Pr
         entries: [...data.entries, entry],
       }));
       if (!stored) return { ok: false, reason: 'notStored' };
-      await rememberMode('start' in entry ? 'timeRange' : 'duration');
+      await remember({ entryMode: 'start' in entry ? 'timeRange' : 'duration' });
       return { ok: true, entry };
     },
 
@@ -217,6 +297,35 @@ export async function openApp({ files, clock, newId, phoneLanguage }: Edges): Pr
       }));
       return stored ? { ok: true } : { ok: false, reason: 'notStored' };
     },
+
+    backup: () => ({
+      state: !phone.backup ? 'off' : phone.backup.failed ? 'failed' : 'on',
+      ask: !phone.backup && !phone.folderAsked,
+      folder: phone.backup?.folder.label ?? null,
+      lastBackup: phone.backup?.lastBackup ?? null,
+    }),
+
+    async skipBackup() {
+      const remembered = remember({ folderAsked: true });
+      notify();
+      await remembered;
+    },
+
+    async pickBackupFolder(folder) {
+      let found;
+      try {
+        found = await findBackups(folders, folder.uri);
+      } catch {
+        return { ok: false, reason: 'unreachable' };
+      }
+      const inUse = phone.backup?.folder.uri === folder.uri;
+      if (!canCarryOn(found, data, inUse)) return { ok: false, reason: 'holdsBackup' };
+      if (!(await storeFolder(folder))) return { ok: false, reason: 'notStored' };
+      void backUp();
+      return { ok: true };
+    },
+
+    retryBackup: backUp,
   };
 }
 
