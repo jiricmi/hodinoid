@@ -17,8 +17,16 @@ export const formatDay = (t: Texts, day: Day) =>
 /** `2026-12-28T17:20:00Z` → `Mon 28 Dec 18:20`, in the phone's time zone */
 export function formatMoment(t: Texts, moment: string) {
   const date = new Date(moment);
-  const minutes = String(date.getMinutes()).padStart(2, '0');
-  return `${formatDay(t, dayOf(date))} ${date.getHours()}:${minutes}`;
+  return `${formatDay(t, dayOf(date))} ${formatTime(date)}`;
+}
+
+const formatTime = (date: Date) =>
+  `${date.getHours()}:${String(date.getMinutes()).padStart(2, '0')}`;
+
+/** `2026-12-28T17:20:00Z` → `Mon 28 Dec 2026 18:20`; where it may be long ago */
+export function formatLongMoment(t: Texts, moment: string) {
+  const date = new Date(moment);
+  return `${formatDay(t, dayOf(date))} ${date.getFullYear()} ${formatTime(date)}`;
 }
 
 /** `30764.50` → `CZK 30,764.50`; for the Hourly Rate too */

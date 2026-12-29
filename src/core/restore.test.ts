@@ -464,6 +464,8 @@ async function breakEachStep(
     if (mode !== 'crash') {
       expect(result, label).not.toBeNull();
       if (!result!.ok) expect(own, label).toEqual(before.app);
+      // Where only one step failed, the half-written file is put back at once
+      if (!result!.ok && mode === 'fail') expect(inFolder(folders, uri), label).toEqual(before.folder);
     }
 
     // The next start is the one that puts things right
@@ -511,6 +513,23 @@ describe.each(['crash', 'fail', 'failOn'] as const)('no good copy of either side
     };
     expect(await breakEachStep(mode, begin, [['monday', 'tuesday'], ['monday']])).toBeGreaterThan(15);
   });
+});
+
+test('a finished Restore is never undone later, whichever step of it failed', async () => {
+  for (let at = 0; at < 30; at++) {
+    const { app, files, folders } = await twoDays();
+    const found = await lookUp(app);
+    files.power = folders.power = new PowerCut(at, 'fail');
+    const { ok } = await app.restore(found, 'previous');
+    await settle();
+    files.power = folders.power = new PowerCut();
+    // The next start can no longer tell by the app's own file that the Restore got done
+    await app.saveEntry(entry('after'));
+    await settle();
+    await startApp({ files, folders, now: NEXT_DAY, ids: 'later' });
+    await settle();
+    expect(inFolder(folders, 'uri:a').previous, `step ${at}`).toEqual(ok ? ['monday', 'tuesday'] : ['monday']);
+  }
 });
 
 test('a previous Backup that could not be put back is, once the folder can be written to again', async () => {

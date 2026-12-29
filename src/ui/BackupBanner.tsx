@@ -18,7 +18,7 @@ function Banner({ state }: { state: 'off' | 'failed' }) {
   const app = useApp();
   const t = useTexts();
   const colors = useColors();
-  const { pick, picking, error } = usePickFolder();
+  const { pick, picking, error, choice } = usePickFolder();
   const [retrying, setRetrying] = useState(false);
   const { lastBackup } = app.backup();
 
@@ -42,6 +42,7 @@ function Banner({ state }: { state: 'off' | 'failed' }) {
           <Action text={t.pickFolder} color={colors.accent} disabled={picking} onPress={pick} />
         </View>
         {refused}
+        {choice}
       </View>
     );
   }
@@ -59,6 +60,7 @@ function Banner({ state }: { state: 'off' | 'failed' }) {
         <Action text={t.tryAgain} color={colors.error} disabled={busy} onPress={retry} />
         <Action text={t.pickAnotherFolder} color={colors.error} disabled={busy} onPress={pick} />
       </View>
+      {choice}
     </View>
   );
 }
