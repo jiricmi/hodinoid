@@ -51,7 +51,7 @@ export const cs: Texts = {
   restoreExplained: 'Nahradí všechno v aplikaci včetně nastavení.',
   replacedIsKept: 'Data z aplikace zůstanou jako předchozí záloha.',
   restoreLoses: (current) =>
-    `Přepíše i zálohu ${current}. Jsou v ní data, která nikde jinde nejsou.`,
+    `Přepíše i tuto zálohu: ${current}. Jsou v ní data, která nikde jinde nejsou.`,
   folderChanged: 'Složka se mezitím změnila. Nic se nenahradilo, vyber znovu.',
   notSaved: 'Nahrazovaná data se nepodařilo uložit jako předchozí zálohu. Nic se nenahradilo.',
 
