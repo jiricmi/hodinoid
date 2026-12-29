@@ -10,7 +10,6 @@ export type AppFiles = {
 };
 
 const DATA_FILE = 'hodinoid.json';
-const TEMPORARY_FILE = `${DATA_FILE}.tmp`;
 
 /** `null` when nothing was stored yet. Throws rather than let an unreadable file be overwritten. */
 export async function readData(files: AppFiles): Promise<Data | null> {
@@ -23,7 +22,11 @@ export async function readData(files: AppFiles): Promise<Data | null> {
   return data;
 }
 
-export async function writeData(files: AppFiles, data: Data): Promise<void> {
-  await files.write(TEMPORARY_FILE, JSON.stringify(data));
-  await files.rename(TEMPORARY_FILE, DATA_FILE);
+export const writeData = (files: AppFiles, data: Data) => writeJson(files, DATA_FILE, data);
+
+/** Replaces the whole file at once, never leaving it half written */
+export async function writeJson(files: AppFiles, name: string, content: unknown): Promise<void> {
+  const temporary = `${name}.tmp`;
+  await files.write(temporary, JSON.stringify(content));
+  await files.rename(temporary, name);
 }

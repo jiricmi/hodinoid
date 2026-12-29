@@ -21,7 +21,7 @@ test('the data is written to a temporary file, then renamed over the old one', a
   const { app, files } = await startApp();
   await app.saveEntry(meeting);
 
-  expect(files.log).toEqual([
+  expect(files.log.filter((line) => line.includes('hodinoid.json'))).toEqual([
     'write hodinoid.json.tmp',
     'rename hodinoid.json.tmp hodinoid.json',
   ]);

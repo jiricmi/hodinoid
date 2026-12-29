@@ -1,31 +1,46 @@
 import { isDay } from './calendar';
-import type { Day, Entry } from './data';
+import type { Day, EntryTime } from './data';
+import { DAY_MINUTES, isTime } from './time';
 
-export type EntryDraft = Omit<Entry, 'id'>;
+export type EntryDraft = { day: Day; description: string } & EntryTime;
 
 export type EntryProblem =
   | 'dayInvalid'
   | 'dayInFuture'
   | 'descriptionMissing'
   | 'descriptionTooLong'
-  | 'durationOutOfRange';
+  | TimeProblem;
+
+export type TimeProblem = 'durationOutOfRange' | 'timeInvalid' | 'endEqualsStart';
 
 const MAX_DESCRIPTION = 100;
-const DAY_MINUTES = 24 * 60;
 
 export function normalize(draft: EntryDraft): EntryDraft {
-  return { day: draft.day, description: draft.description.trim(), minutes: draft.minutes };
+  const { day, description } = draft;
+  const time =
+    'start' in draft ? { start: draft.start, end: draft.end } : { minutes: draft.minutes };
+  return { day, description: description.trim(), ...time };
 }
 
 /** Expects a normalized draft */
-export function findProblems({ day, description, minutes }: EntryDraft, today: Day): EntryProblem[] {
+export function findProblems(draft: EntryDraft, today: Day): EntryProblem[] {
+  const { day, description } = draft;
   const problems: EntryProblem[] = [];
   if (!isDay(day)) problems.push('dayInvalid');
   else if (day > today) problems.push('dayInFuture');
   if (!description) problems.push('descriptionMissing');
   else if ([...description].length > MAX_DESCRIPTION) problems.push('descriptionTooLong');
-  if (!Number.isInteger(minutes) || minutes < 1 || minutes >= DAY_MINUTES) {
-    problems.push('durationOutOfRange');
-  }
+  const timeProblem = findTimeProblem(draft);
+  if (timeProblem) problems.push(timeProblem);
   return problems;
+}
+
+export function findTimeProblem(time: EntryTime): TimeProblem | null {
+  if ('minutes' in time) {
+    const { minutes } = time;
+    const inRange = Number.isInteger(minutes) && minutes > 0 && minutes < DAY_MINUTES;
+    return inRange ? null : 'durationOutOfRange';
+  }
+  if (!isTime(time.start) || !isTime(time.end)) return 'timeInvalid';
+  return time.start === time.end ? 'endEqualsStart' : null;
 }

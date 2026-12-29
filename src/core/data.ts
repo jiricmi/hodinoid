@@ -21,7 +21,13 @@ export type Month = {
   invoiced: boolean;
 };
 
-export type Entry = { id: string; day: Day; description: string; minutes: number };
+/** `HH:MM` on a 24-hour clock */
+export type Time = string;
+
+/** Either a Time Range, where an end before the start is on the next day, or a Duration alone */
+export type EntryTime = { start: Time; end: Time } | { minutes: number };
+
+export type Entry = { id: string; day: Day; description: string } & EntryTime;
 
 export const FORMAT_VERSION = 1;
 

@@ -1,8 +1,10 @@
 /** The app core's public interface. The UI and the tests use only this. */
 export { openApp } from './app';
-export { monthOf } from './calendar';
+export { dayAfter, monthOf } from './calendar';
+export { minutesOfTime, timeOf } from './time';
 export { languageFor } from './data';
-export type { App, CalendarDay, DayView, Edges, MonthView, SaveResult } from './app';
+export type { App, CalendarDay, DayView, Edges, EntryView, MonthView, NewEntry, SaveResult } from './app';
+export type { EntryMode } from './phone';
 export type { AppFiles } from './store';
-export type { Day, Entry, Language, MonthId, Settings } from './data';
+export type { Day, Entry, EntryTime, Language, MonthId, Settings, Time } from './data';
 export type { EntryDraft, EntryProblem } from './entry';

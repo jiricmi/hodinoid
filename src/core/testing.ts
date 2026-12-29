@@ -7,13 +7,15 @@ export class MemoryFiles implements AppFiles {
   readonly log: string[] = [];
   /** Set to make the next operations of that kind fail */
   failing: 'write' | 'rename' | null = null;
+  /** Set to make every write of this one file fail */
+  failingName: string | null = null;
 
   async read(name: string) {
     return this.contents.get(name) ?? null;
   }
 
   async write(name: string, text: string) {
-    if (this.failing === 'write') {
+    if (this.failing === 'write' || name === `${this.failingName}.tmp`) {
       // An interrupted write leaves part of the text behind
       this.contents.set(name, text.slice(0, 10));
       throw new Error('disk full');
