@@ -50,12 +50,15 @@ export const cs: Texts = {
   restoreQuestion: 'Obnovit tuto zálohu?',
   restoreExplained: 'Nahradí všechno v aplikaci včetně nastavení.',
   replacedIsKept: 'Data z aplikace zůstanou jako předchozí záloha.',
+  restoreLoses: (current) =>
+    `Přepíše i zálohu ${current}. Jsou v ní data, která nikde jinde nejsou.`,
   folderChanged: 'Složka se mezitím změnila. Nic se nenahradilo, vyber znovu.',
   notSaved: 'Nahrazovaná data se nepodařilo uložit jako předchozí zálohu. Nic se nenahradilo.',
 
   settings: 'Nastavení',
   backup: 'Záloha',
   backupState_on: 'V pořádku',
+  backupState_pending: 'Čeká',
   backupState_off: 'Vypnutá',
   backupState_failed: 'Selhala',
   lastBackup: (last) => `Naposledy zálohováno ${last}`,
@@ -75,7 +78,7 @@ export const cs: Texts = {
   editEntry: 'Upravit záznam',
   description: 'Popis',
   time: 'Čas',
-  fromTo: 'Od – do',
+  timeRange: 'Od – do',
   durationOnly: 'Jen doba',
   start: 'Začátek',
   end: 'Konec',
@@ -127,4 +130,6 @@ export const cs: Texts = {
 
   notStored: 'Změnu se nepodařilo uložit. Nic se neuložilo, zkus to znovu.',
   dataUnreadable: 'Data aplikace nejdou přečíst. Soubor zůstal beze změny.',
+  dataUnreadableHint:
+    'Pokud máš zálohu, vymaž v nastavení telefonu data aplikace, spusť ji znovu a vyber složku se zálohou.',
 };

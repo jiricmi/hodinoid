@@ -54,12 +54,16 @@ export const en = {
   restoreQuestion: 'Restore this Backup?',
   restoreExplained: 'It replaces everything in the app, Settings included.',
   replacedIsKept: 'The app’s data will be kept as the previous Backup.',
+  /** `current` is its date and Entry count */
+  restoreLoses: (current: string) =>
+    `It also overwrites the Backup from ${current}, which holds data found nowhere else.`,
   folderChanged: 'The folder has changed meanwhile. Nothing was replaced, choose again.',
   notSaved: 'The data to be replaced could not be saved as the previous Backup. Nothing was replaced.',
 
   settings: 'Settings',
   backup: 'Backup',
   backupState_on: 'OK',
+  backupState_pending: 'Waiting',
   backupState_off: 'Off',
   backupState_failed: 'Failed',
   lastBackup: (last: string) => `Last backed up on ${last}`,
@@ -81,7 +85,7 @@ export const en = {
   editEntry: 'Edit Entry',
   description: 'Description',
   time: 'Time',
-  fromTo: 'From – to',
+  timeRange: 'From – to',
   durationOnly: 'Duration only',
   start: 'Start',
   end: 'End',
@@ -136,4 +140,6 @@ export const en = {
 
   notStored: 'The change could not be stored. Nothing was saved, try again.',
   dataUnreadable: 'The app’s data can’t be read. The file was left as it is.',
+  dataUnreadableHint:
+    'If you have a Backup, clear the app’s data in the phone’s settings, start the app again and pick the Backup folder.',
 };

@@ -25,7 +25,7 @@ export function BottomSheet({ title, onClose, children }: Props) {
           accessible={false}
           importantForAccessibility="no"
           onPress={onClose}
-          style={[StyleSheet.absoluteFill, styles.backdrop]}
+          style={[StyleSheet.absoluteFill, { backgroundColor: colors.backdrop }]}
         />
         <View
           style={[styles.sheet, { backgroundColor: colors.background, borderColor: colors.accent }]}>
@@ -49,7 +49,6 @@ export function BottomSheet({ title, onClose, children }: Props) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, justifyContent: 'flex-end' },
-  backdrop: { backgroundColor: '#000a' },
   sheet: { flexShrink: 1, borderTopWidth: 4 },
   header: { flexDirection: 'row', alignItems: 'center', paddingLeft: 16, paddingRight: 4, paddingTop: 8 },
   title: { ...fonts.condensed, flex: 1, fontSize: 30, fontWeight: '700' },

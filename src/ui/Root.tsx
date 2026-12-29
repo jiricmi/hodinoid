@@ -14,6 +14,7 @@ const edges = phoneEdges();
 
 export function Root() {
   const colors = useColors();
+  const t = texts[languageFor(edges.phoneLanguage)];
   const [app, setApp] = useState<App | 'unreadable' | null>(null);
 
   useEffect(() => {
@@ -25,9 +26,8 @@ export function Root() {
       <StatusBar style="auto" />
       {app === 'unreadable' ? (
         <View style={styles.message}>
-          <Text style={[styles.messageText, { color: colors.text }]}>
-            {texts[languageFor(edges.phoneLanguage)].dataUnreadable}
-          </Text>
+          <Text style={[styles.messageText, { color: colors.text }]}>{t.dataUnreadable}</Text>
+          <Text style={[styles.messageText, { color: colors.text }]}>{t.dataUnreadableHint}</Text>
         </View>
       ) : (
         app && (
@@ -48,6 +48,6 @@ function Screen() {
 }
 
 const styles = StyleSheet.create({
-  message: { flex: 1, justifyContent: 'center', padding: 24 },
+  message: { flex: 1, justifyContent: 'center', gap: 12, padding: 24 },
   messageText: { ...fonts.running, fontSize: 17 },
 });

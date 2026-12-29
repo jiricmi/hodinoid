@@ -11,7 +11,9 @@ export type EntryProblem =
   | 'descriptionTooLong'
   | TimeProblem;
 
-export type TimeProblem = 'durationOutOfRange' | 'timeInvalid' | 'endEqualsStart';
+export const TIME_PROBLEMS = ['durationOutOfRange', 'timeInvalid', 'endEqualsStart'] as const;
+
+export type TimeProblem = (typeof TIME_PROBLEMS)[number];
 
 const MAX_DESCRIPTION = 100;
 

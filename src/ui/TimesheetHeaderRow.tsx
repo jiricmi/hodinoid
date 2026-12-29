@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Keyboard, Pressable, StyleSheet, Text, TextInput } from 'react-native';
+import { Keyboard, StyleSheet, TextInput } from 'react-native';
 import { useApp, useTexts } from './AppContext';
+import { Button } from './Button';
 import { ErrorText } from './ErrorText';
 import { FoldingRow } from './FoldingRow';
 import { fonts, useColors } from './theme';
@@ -49,16 +50,7 @@ export function TimesheetHeaderRow() {
         style={[styles.input, { color: colors.text, borderColor: colors.muted }]}
       />
       {error && <ErrorText text={error} />}
-      {text !== current && (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ disabled: !canSave }}
-          disabled={!canSave}
-          onPress={save}
-          style={[styles.button, { backgroundColor: colors.accent, opacity: canSave ? 1 : 0.4 }]}>
-          <Text style={[styles.buttonText, { color: colors.onAccent }]}>{t.save}</Text>
-        </Pressable>
-      )}
+      {text !== current && <Button text={t.save} disabled={!canSave} onPress={save} />}
     </FoldingRow>
   );
 }
@@ -75,6 +67,4 @@ const styles = StyleSheet.create({
     lineHeight: 24,
     textAlignVertical: 'top',
   },
-  button: { alignItems: 'center', marginTop: 12, padding: 12 },
-  buttonText: { ...fonts.condensed, fontSize: 19, fontWeight: '700' },
 });

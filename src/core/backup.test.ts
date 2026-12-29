@@ -435,6 +435,34 @@ describe('changing the folder', () => {
     expect(app.backup()).toEqual({ state: 'failed', ask: false, folder: 'Documents/B', lastBackup: null });
   });
 
+  test('a folder is on only once a write into it succeeded, also after a restart', async () => {
+    const { app, files, folders } = await startApp();
+    const release = folders.hold('uri:a');
+    await app.pickBackupFolder(FOLDER_A);
+    await settle();
+    const pending = { state: 'pending', ask: false, folder: 'Documents/A', lastBackup: null };
+    expect(app.backup()).toEqual(pending);
+    const { app: restarted } = await startApp({ files, folders });
+    expect(restarted.backup()).toEqual(pending);
+    release();
+    await settle();
+    expect(app.backup().state).toBe('on');
+  });
+
+  test('a failure stays reported until a write into the new folder succeeds', async () => {
+    const { app, folders } = await startWithFolder();
+    folders.folders.delete('uri:a');
+    await app.saveEntry(meeting);
+    await settle();
+    const release = folders.hold('uri:b');
+    await app.pickBackupFolder(FOLDER_B);
+    await settle();
+    expect(app.backup()).toEqual({ state: 'failed', ask: false, folder: 'Documents/B', lastBackup: null });
+    release();
+    await settle();
+    expect(app.backup().state).toBe('on');
+  });
+
   test('a write still stuck in the old folder neither holds up nor reports on the new one', async () => {
     const { app, folders } = await startWithFolder();
     const release = folders.hold('uri:a');

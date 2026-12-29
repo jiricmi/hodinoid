@@ -3,16 +3,17 @@ import { Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-na
 import {
   minutesOfTime,
   switchMode,
+  TIME_PROBLEMS,
   timeOf,
   type Day,
   type Entry,
   type EntryDraft,
   type EntryMode,
-  type EntryProblem,
 } from '../core';
 import { formatDay, formatDuration } from '../texts/format';
 import { useApp, useTexts } from './AppContext';
 import { BottomSheet } from './BottomSheet';
+import { Button } from './Button';
 import { Confirm } from './Confirm';
 import { DayChips } from './DayChips';
 import { ErrorText } from './ErrorText';
@@ -23,9 +24,6 @@ import { RecentDescriptions } from './RecentDescriptions';
 import { Segments } from './Segments';
 import { fonts, useColors } from './theme';
 import { TimeWheels } from './TimeWheels';
-
-/** Shown under the wheels, the rest under the Description */
-const TIME_PROBLEMS: EntryProblem[] = ['timeInvalid', 'endEqualsStart', 'durationOutOfRange'];
 
 type Props = {
   /** The Day of a new Entry */
@@ -66,7 +64,8 @@ export function EntryForm({ day: newDay, id, onSaved, onClose }: Props) {
   const preview = app.previewTime(draft);
   const invoiced = app.invoicedAffected({ save: draft, id });
   const canSave = problems.length === 0 && !saving;
-  const timeProblem = problems.find((problem) => TIME_PROBLEMS.includes(problem));
+  // Shown under the wheels, the rest under the Description
+  const timeProblem = TIME_PROBLEMS.find((problem) => problems.includes(problem));
   // An untouched form doesn't complain about being empty
   const otherProblems = problems.filter(
     (problem) => problem !== timeProblem && (touched || problem !== 'descriptionMissing'),
@@ -154,7 +153,7 @@ export function EntryForm({ day: newDay, id, onSaved, onClose }: Props) {
       <Text style={label}>{t.time}</Text>
       <Segments
         options={[
-          { value: 'timeRange', text: t.fromTo },
+          { value: 'timeRange', text: t.timeRange },
           { value: 'duration', text: t.durationOnly },
         ]}
         selected={mode}
@@ -210,14 +209,7 @@ export function EntryForm({ day: newDay, id, onSaved, onClose }: Props) {
       </View>
       {mode === 'timeRange' && <OverlapWarning day={day} entries={app.overlaps(draft, id)} />}
       {notStored && <ErrorText text={t.notStored} />}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ disabled: !canSave }}
-        disabled={!canSave}
-        onPress={requestSave}
-        style={[styles.button, { backgroundColor: colors.accent, opacity: canSave ? 1 : 0.4 }]}>
-        <Text style={[styles.buttonText, { color: colors.onAccent }]}>{t.save}</Text>
-      </Pressable>
+      <Button text={t.save} disabled={!canSave} onPress={requestSave} />
       {stored && id !== undefined && (
         <Pressable
           accessibilityRole="button"
@@ -229,7 +221,7 @@ export function EntryForm({ day: newDay, id, onSaved, onClose }: Props) {
           }}
           style={styles.delete}>
           <Icon name="trash" size={18} color={colors.error} />
-          <Text style={[styles.buttonText, { color: colors.error }]}>{t.delete}</Text>
+          <Text style={[styles.deleteText, { color: colors.error }]}>{t.delete}</Text>
         </Pressable>
       )}
       {confirming && (
@@ -262,7 +254,6 @@ const styles = StyleSheet.create({
   preview: { minHeight: 50, gap: 2, marginTop: 6 },
   previewText: { ...fonts.running, fontSize: 15, textAlign: 'center' },
   previewDuration: { ...fonts.condensed, fontSize: 19, fontWeight: '700' },
-  button: { alignItems: 'center', marginTop: 16, padding: 12 },
   delete: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -271,5 +262,5 @@ const styles = StyleSheet.create({
     minHeight: 48,
     marginTop: 4,
   },
-  buttonText: { ...fonts.condensed, fontSize: 19, fontWeight: '700' },
+  deleteText: { ...fonts.condensed, fontSize: 19, fontWeight: '700' },
 });

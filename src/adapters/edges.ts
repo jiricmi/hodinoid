@@ -11,7 +11,8 @@ const appFile = (name: string) => new File(Paths.document, name);
 const files: AppFiles = {
   async read(name) {
     const file = appFile(name);
-    return file.exists ? file.text() : null;
+    // `text()` would turn damaged bytes into odd characters; this rejects
+    return file.exists ? new TextDecoder('utf-8', { fatal: true }).decode(await file.bytes()) : null;
   },
   async write(name, text) {
     await appFile(name).write(text);

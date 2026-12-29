@@ -35,7 +35,7 @@ export function Confirm({ title, text, warning, action, destructive = false, onC
           accessible={false}
           importantForAccessibility="no"
           onPress={onCancel}
-          style={[StyleSheet.absoluteFill, styles.backdrop]}
+          style={[StyleSheet.absoluteFill, { backgroundColor: colors.backdrop }]}
         />
         <View style={[styles.dialog, { backgroundColor: colors.background, borderColor: fill }]}>
           <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
@@ -70,7 +70,6 @@ export function Confirm({ title, text, warning, action, destructive = false, onC
 
 const styles = StyleSheet.create({
   screen: { flex: 1, justifyContent: 'center', padding: 24 },
-  backdrop: { backgroundColor: '#000a' },
   dialog: { width: '100%', maxWidth: 420, alignSelf: 'center', borderTopWidth: 4, padding: 16 },
   title: { ...fonts.condensed, fontSize: 26, fontWeight: '700' },
   text: { ...fonts.running, fontSize: 15, marginTop: 8 },

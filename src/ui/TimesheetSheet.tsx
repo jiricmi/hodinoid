@@ -5,8 +5,8 @@ import type { MonthView } from '../core';
 import { formatAmount, formatDuration, formatMonth, formatTypedRate } from '../texts/format';
 import { useApp, useTexts } from './AppContext';
 import { BottomSheet } from './BottomSheet';
+import { Button } from './Button';
 import { ErrorText } from './ErrorText';
-import { Icon } from './Icon';
 import { InvoicedConfirm } from './InvoicedConfirm';
 import { InvoicedRow } from './InvoicedRow';
 import { fonts, useColors } from './theme';
@@ -18,6 +18,11 @@ export function TimesheetSheet({ month, onClose }: Props) {
   const { currency } = useApp().settings();
   const t = useTexts();
   const colors = useColors();
+  /** The Hourly Rate as typed; `null` while untouched */
+  const [typed, setTyped] = useState<string | null>(null);
+  const current = month.hourlyRate ? formatTypedRate(t, month.hourlyRate) : '';
+  const text = typed ?? current;
+  const unsaved = text !== current;
 
   return (
     <BottomSheet title={t.timesheetOf(formatMonth(t, month.month))} onClose={onClose}>
@@ -34,27 +39,32 @@ export function TimesheetSheet({ month, onClose }: Props) {
           </Text>
         )}
       </View>
-      <HourlyRate month={month} />
+      <HourlyRate month={month} text={text} unsaved={unsaved} onType={setTyped} />
       <InvoicedRow month={month} />
-      <SharePdf month={month} />
+      {/* The PDF has the stored rate, not the one typed */}
+      <SharePdf month={month} disabled={unsaved} />
     </BottomSheet>
   );
 }
 
+type HourlyRateProps = {
+  month: MonthView;
+  text: string;
+  unsaved: boolean;
+  /** `null` goes back to the stored rate */
+  onType: (text: string | null) => void;
+};
+
 /** Save shows up only once the rate differs from the stored one */
-function HourlyRate({ month: { month, opened, hourlyRate } }: { month: MonthView }) {
+function HourlyRate({ month: { month, opened }, text, unsaved, onType }: HourlyRateProps) {
   const app = useApp();
   const t = useTexts();
   const colors = useColors();
   const input = useRef<ComponentRef<typeof TextInput>>(null);
-  /** `null` while untouched */
-  const [typed, setTyped] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [notStored, setNotStored] = useState(false);
   const [confirming, setConfirming] = useState(false);
 
-  const current = hourlyRate ? formatTypedRate(t, hourlyRate) : '';
-  const text = typed ?? current;
   const problem = app.checkHourlyRate(text);
   const invoiced = app.invoicedAffected({ month, hourlyRate: text });
   const canSave = !problem && !saving;
@@ -73,7 +83,7 @@ function HourlyRate({ month: { month, opened, hourlyRate } }: { month: MonthView
     setSaving(false);
     setNotStored(!result.ok);
     if (!result.ok) return;
-    setTyped(null);
+    onType(null);
     Keyboard.dismiss();
   }
 
@@ -89,30 +99,18 @@ function HourlyRate({ month: { month, opened, hourlyRate } }: { month: MonthView
           keyboardType="decimal-pad"
           selectionColor={colors.accent}
           onChangeText={(changed) => {
-            setTyped(changed);
+            onType(changed);
             setNotStored(false);
           }}
-          onSubmitEditing={() => canSave && text !== current && requestSave()}
+          onSubmitEditing={() => canSave && unsaved && requestSave()}
           style={[styles.input, { color: colors.text, borderColor: colors.muted }]}
         />
         <Text style={[styles.unit, { color: colors.text }]}>
           {t.perHour(app.settings().currency)}
         </Text>
       </Pressable>
-      {error && (
-        <Text style={[styles.error, { color: colors.error, backgroundColor: colors.errorFill }]}>
-          {error}
-        </Text>
-      )}
-      {text !== current && (
-        <Pressable
-          accessibilityRole="button"
-          disabled={!canSave}
-          onPress={requestSave}
-          style={[styles.button, { backgroundColor: colors.accent, opacity: canSave ? 1 : 0.4 }]}>
-          <Text style={[styles.buttonText, { color: colors.onAccent }]}>{t.save}</Text>
-        </Pressable>
-      )}
+      {error && <ErrorText text={error} />}
+      {unsaved && <Button text={t.save} disabled={!canSave} onPress={requestSave} />}
       {confirming && (
         <InvoicedConfirm
           months={invoiced}
@@ -124,13 +122,12 @@ function HourlyRate({ month: { month, opened, hourlyRate } }: { month: MonthView
   );
 }
 
-function SharePdf({ month: { month, days } }: { month: MonthView }) {
+function SharePdf({ month: { month, days }, disabled }: { month: MonthView; disabled: boolean }) {
   const app = useApp();
   const t = useTexts();
-  const colors = useColors();
   const [sharing, setSharing] = useState(false);
   const [notShared, setNotShared] = useState(false);
-  const canShare = days.length > 0 && !sharing;
+  const canShare = days.length > 0 && !disabled && !sharing;
 
   async function share() {
     const timesheet = app.timesheet(month);
@@ -148,19 +145,7 @@ function SharePdf({ month: { month, days } }: { month: MonthView }) {
   return (
     <>
       {notShared && <ErrorText text={t.notShared} />}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ disabled: !canShare, busy: sharing }}
-        disabled={!canShare}
-        onPress={share}
-        style={[
-          styles.button,
-          styles.share,
-          { backgroundColor: colors.accent, opacity: canShare ? 1 : 0.4 },
-        ]}>
-        <Icon name="share" size={20} color={colors.onAccent} />
-        <Text style={[styles.buttonText, { color: colors.onAccent }]}>{t.sharePdf}</Text>
-      </Pressable>
+      <Button text={t.sharePdf} icon="share" disabled={!canShare} busy={sharing} onPress={share} />
     </>
   );
 }
@@ -184,8 +169,4 @@ const styles = StyleSheet.create({
     textAlign: 'right',
   },
   unit: { ...fonts.condensed, fontSize: 18, fontWeight: '600' },
-  error: { ...fonts.running, fontSize: 14, marginTop: 8, paddingHorizontal: 12, paddingVertical: 10 },
-  button: { alignItems: 'center', marginTop: 16, padding: 12 },
-  share: { flexDirection: 'row', justifyContent: 'center', gap: 8 },
-  buttonText: { ...fonts.condensed, fontSize: 19, fontWeight: '700' },
 });

@@ -40,7 +40,7 @@ export function MonthList({ onSelect, onClose }: Props) {
               numberOfLines={1}
               adjustsFontSizeToFit
               style={[styles.amount, { color: colors.muted }]}>
-              {amount ? formatAmount(t, amount, currency) : '—'}
+              {amount ? formatAmount(t, amount, currency) : t.noValue}
             </Text>
           </View>
         </Pressable>

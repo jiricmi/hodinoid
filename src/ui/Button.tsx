@@ -9,17 +9,19 @@ type Props = {
   /** For the less important of two */
   quiet?: boolean;
   disabled?: boolean;
+  /** Working on it, for screen readers */
+  busy?: boolean;
   onPress: () => void;
 };
 
 /** Over the whole width */
-export function Button({ text, icon, quiet = false, disabled = false, onPress }: Props) {
+export function Button({ text, icon, quiet = false, disabled = false, busy = false, onPress }: Props) {
   const colors = useColors();
   const color = quiet ? colors.text : colors.onAccent;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ disabled }}
+      accessibilityState={{ disabled, busy }}
       disabled={disabled}
       onPress={onPress}
       style={[

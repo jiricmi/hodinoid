@@ -12,6 +12,7 @@ import { defaultTimes, timesOf, type FormTimes } from './entryForm';
 import { readPhoneState, writePhoneState, type BackupRecord, type EntryMode, type PhoneState, type PickedFolder } from './phone';
 import { overlappingDays, overlapsOf } from './overlap';
 import { recentDescriptions } from './recentDescriptions';
+import { makeQueue, type Queue } from './queue';
 import { readData, readDayStart, writeData, writeDayStart, type AppFiles } from './store';
 import { endDayOf, minutesOf } from './time';
 import { headerLines, MAX_HEADER_LINES, timesheetFileName, timesheetHtml } from './timesheet';
@@ -92,8 +93,8 @@ export type SettingsResult = { ok: true } | { ok: false; reason: 'invalid' | 'no
 export type Timesheet = { fileName: string; html: string };
 
 export type BackupView = {
-  /** `off` without a folder, `failed` until a write succeeds again */
-  state: 'off' | 'on' | 'failed';
+  /** `off` without a folder, `pending` before the first write into it ends, `failed` until a write succeeds again */
+  state: 'off' | 'pending' | 'on' | 'failed';
   /** Whether the first run still has to ask for a folder */
   ask: boolean;
   /** The folder's label */
@@ -284,7 +285,9 @@ export async function openApp(
   /** The phone state with the folder in use */
   function phoneWith(folder: PickedFolder): PhoneState {
     const inUse = phone.backup?.folder.uri === folder.uri ? phone.backup : null;
-    const fresh: Omit<BackupRecord, 'folder'> = { lastBackup: null, failed: false, previousFrom: null };
+    // A failure is over only after a successful write, in whichever folder
+    const failed = phone.backup?.failed ?? false;
+    const fresh: Omit<BackupRecord, 'folder'> = { lastBackup: null, failed, previousFrom: null };
     return { ...phone, folderAsked: true, backup: { ...(inUse ?? fresh), folder } };
   }
 
@@ -332,6 +335,12 @@ export async function openApp(
     notify();
     void backUp();
     return true;
+  }
+
+  function backupState(): BackupView['state'] {
+    if (!phone.backup) return 'off';
+    if (phone.backup.failed) return 'failed';
+    return phone.backup.lastBackup ? 'on' : 'pending';
   }
 
   const lookInto = (folder: PickedFolder) => findBackups(folders, folder.uri, converters);
@@ -417,7 +426,6 @@ export async function openApp(
         }),
       );
       const stored = findMonth(month);
-      const minutes = totalMinutes(entries);
       const hourlyRate = stored?.hourlyRate ?? null;
       return {
         month,
@@ -426,9 +434,8 @@ export async function openApp(
         next: month < monthOf(today()) ? monthAfter(month, 1) : null,
         initialDay:
           month === monthOf(today()) ? today() : (days.at(-1)?.day ?? `${month}-01`),
-        totalMinutes: minutes,
         hourlyRate,
-        amount: hourlyRate && amountToInvoice(minutes, hourlyRate),
+        ...totalsOf(entries, hourlyRate),
         invoiced: stored?.invoiced ?? false,
         days,
         weeks,
@@ -446,11 +453,11 @@ export async function openApp(
 
     monthList: () =>
       data.months
-        .map(({ month, hourlyRate, invoiced }) => {
-          const minutes = totalMinutes(entriesOf(month));
-          const amount = hourlyRate && amountToInvoice(minutes, hourlyRate);
-          return { month, totalMinutes: minutes, amount, invoiced };
-        })
+        .map(({ month, hourlyRate, invoiced }) => ({
+          month,
+          ...totalsOf(entriesOf(month), hourlyRate),
+          invoiced,
+        }))
         .sort((a, b) => (a.month > b.month ? -1 : 1)),
 
     newEntry: (day) => ({
@@ -534,7 +541,7 @@ export async function openApp(
       [...new Set(affectedMonths(change))].filter((month) => findMonth(month)?.invoiced).sort(),
 
     backup: () => ({
-      state: !phone.backup ? 'off' : phone.backup.failed ? 'failed' : 'on',
+      state: backupState(),
       ask: !phone.backup && !phone.folderAsked,
       folder: phone.backup?.folder.label ?? null,
       lastBackup: phone.backup?.lastBackup ?? null,
@@ -640,18 +647,6 @@ export async function openApp(
   return app;
 }
 
-type Queue = <T>(task: () => Promise<T>) => Promise<T>;
-
-/** Runs tasks one after another, whether or not the ones before succeeded */
-function makeQueue(): Queue {
-  let last: Promise<unknown> = Promise.resolve();
-  return (task) => {
-    const done = last.then(task);
-    last = done.catch(() => {});
-    return done;
-  };
-}
-
 const isSame = (a: EntryDraft, b: EntryDraft) =>
   JSON.stringify(normalize(a)) === JSON.stringify(normalize(b));
 
@@ -670,3 +665,9 @@ const viewOf = (entry: Entry): EntryView =>
     : entry;
 
 const totalMinutes = (entries: EntryView[]) => entries.reduce((sum, entry) => sum + entry.minutes, 0);
+
+/** A Month's total Duration and Amount to Invoice */
+function totalsOf(entries: EntryView[], hourlyRate: string | null) {
+  const minutes = totalMinutes(entries);
+  return { totalMinutes: minutes, amount: hourlyRate && amountToInvoice(minutes, hourlyRate) };
+}

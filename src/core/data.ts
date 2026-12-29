@@ -5,14 +5,19 @@ export type Day = string;
 /** `YYYY-MM` */
 export type MonthId = string;
 
-export type Language = 'cs' | 'en';
+/** The values a setting can have, in the order they are offered */
+export const LANGUAGES = ['cs', 'en'] as const;
+export const CURRENCIES = ['CZK', 'EUR', 'USD'] as const;
+export const TIME_STEPS = [1, 5, 15] as const;
 
-export type Currency = 'CZK' | 'EUR' | 'USD';
+export type Language = (typeof LANGUAGES)[number];
+export type Currency = (typeof CURRENCIES)[number];
+export type TimeStep = (typeof TIME_STEPS)[number];
 
 export type Settings = {
   language: Language;
   currency: Currency;
-  timeStep: 1 | 5 | 15;
+  timeStep: TimeStep;
   timesheetHeader: string;
 };
 

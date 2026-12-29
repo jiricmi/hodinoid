@@ -40,5 +40,5 @@ export function usePickFolder() {
     />
   );
   /** `error` says why the last picked folder is not used */
-  return { pick, picking, error: problem && t[problem], choice };
+  return { pick, picking, error: problem && t[problem], clearError: () => setProblem(null), choice };
 }

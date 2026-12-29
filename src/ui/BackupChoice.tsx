@@ -102,6 +102,7 @@ export function BackupChoice({ title, found, onChanged, picking, onPickAnother, 
             t.restoreExplained,
             found.app && t.replacedIsKept,
           ].filter(Boolean).join('\n')}
+          warning={chosen?.state === 'readable' && chosen.loses ? t.restoreLoses(extent(chosen.loses)) : undefined}
           action={t.restore}
           onConfirm={() => replace(app.restore(found, confirming))}
           onCancel={() => setConfirming(null)}

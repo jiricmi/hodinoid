@@ -13,6 +13,8 @@ const dark = {
   warningFill: '#3d3a12',
   error: '#ffb3c1',
   errorFill: '#54182a',
+  /** Over the screen behind a sheet or a dialog; not in the spec */
+  backdrop: '#000a',
 };
 
 export type Colors = typeof dark;
@@ -29,6 +31,7 @@ const light: Colors = {
   warningFill: '#fbf1a9',
   error: '#a30f35',
   errorFill: '#ffdde3',
+  backdrop: '#000a',
 };
 
 export const useColors = (): Colors => (useColorScheme() === 'dark' ? dark : light);

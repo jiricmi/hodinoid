@@ -1,5 +1,7 @@
 import { isMonth } from './calendar';
-import { FORMAT_VERSION, type Data, type Entry, type Month, type Settings } from './data';
+import {
+  CURRENCIES, FORMAT_VERSION, LANGUAGES, TIME_STEPS, type Data, type Entry, type Month, type Settings,
+} from './data';
 import { findProblems, normalize, type EntryDraft } from './entry';
 import { parseHourlyRate } from './money';
 import { headerLines, MAX_HEADER_LINES } from './timesheet';
@@ -62,8 +64,7 @@ function check(valid: boolean) {
 const isText = (value: unknown): value is string => typeof value === 'string' && value !== '';
 
 function validSettings({ language, currency, timeStep, timesheetHeader }: any): Settings {
-  check(['cs', 'en'].includes(language) && ['CZK', 'EUR', 'USD'].includes(currency));
-  check([1, 5, 15].includes(timeStep));
+  check(LANGUAGES.includes(language) && CURRENCIES.includes(currency) && TIME_STEPS.includes(timeStep));
   check(typeof timesheetHeader === 'string' && headerLines(timesheetHeader).length <= MAX_HEADER_LINES);
   return { language, currency, timeStep, timesheetHeader };
 }

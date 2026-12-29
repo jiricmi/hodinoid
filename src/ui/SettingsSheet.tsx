@@ -1,7 +1,7 @@
 import { type ComponentProps, useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import { appVersion } from '../adapters/version';
-import type { Currency, Language, Settings } from '../core';
+import { CURRENCIES, LANGUAGES, TIME_STEPS, type Settings } from '../core';
 import { texts } from '../texts';
 import { useApp, useTexts } from './AppContext';
 import { BackupRow } from './BackupRow';
@@ -11,10 +11,6 @@ import { FoldingRow } from './FoldingRow';
 import { Segments } from './Segments';
 import { fonts, useColors } from './theme';
 import { TimesheetHeaderRow } from './TimesheetHeaderRow';
-
-const CURRENCIES: Currency[] = ['CZK', 'EUR', 'USD'];
-const TIME_STEPS: Settings['timeStep'][] = [1, 5, 15];
-const LANGUAGES: Language[] = ['cs', 'en'];
 
 /** The rows go in the order of the spec's Settings table (#12) */
 export function SettingsSheet({ onClose }: { onClose: () => void }) {

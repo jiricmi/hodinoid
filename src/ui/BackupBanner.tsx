@@ -8,17 +8,29 @@ import { usePickFolder } from './usePickFolder';
 
 /** Shown for as long as the Backup is off or failing */
 export function BackupBanner() {
-  // A banner of its own each time, so that an old error doesn't come back with it
   const { state } = useApp().backup();
-  if (state === 'on') return null;
-  return <Banner key={state} state={state} />;
+  // Here, as the choice must stay open when the banner goes away
+  const picker = usePickFolder();
+  const [last, setLast] = useState(state);
+  // An old error must not come back with the next banner
+  if (state !== last) {
+    setLast(state);
+    picker.clearError();
+  }
+  return (
+    <>
+      {(state === 'off' || state === 'failed') && <Banner key={state} state={state} picker={picker} />}
+      {picker.choice}
+    </>
+  );
 }
 
-function Banner({ state }: { state: 'off' | 'failed' }) {
+type BannerProps = { state: 'off' | 'failed'; picker: ReturnType<typeof usePickFolder> };
+
+function Banner({ state, picker: { pick, picking, error } }: BannerProps) {
   const app = useApp();
   const t = useTexts();
   const colors = useColors();
-  const { pick, picking, error, choice } = usePickFolder();
   const [retrying, setRetrying] = useState(false);
   const { lastBackup } = app.backup();
 
@@ -42,7 +54,6 @@ function Banner({ state }: { state: 'off' | 'failed' }) {
           <Action text={t.pickFolder} color={colors.accent} disabled={picking} onPress={pick} />
         </View>
         {refused}
-        {choice}
       </View>
     );
   }
@@ -60,7 +71,6 @@ function Banner({ state }: { state: 'off' | 'failed' }) {
         <Action text={t.tryAgain} color={colors.error} disabled={busy} onPress={retry} />
         <Action text={t.pickAnotherFolder} color={colors.error} disabled={busy} onPress={pick} />
       </View>
-      {choice}
     </View>
   );
 }

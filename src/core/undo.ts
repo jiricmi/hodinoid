@@ -1,4 +1,5 @@
 import { PREVIOUS_FILE, type BackupFolders } from './backup';
+import { makeQueue } from './queue';
 import { writeJson, type AppFiles } from './store';
 
 /** A Restore that is about to overwrite the previous Backup, which may be the very one being Restored */
@@ -21,16 +22,13 @@ export async function openUndo(files: AppFiles, folders: BackupFolders, own: str
   let started = stored.filter(({ next }) => next !== own);
   /** Whether the file still has a Restore that is over */
   let stale = started.length < stored.length;
-  let queue: Promise<unknown> = Promise.resolve();
+  const enqueue = makeQueue();
 
-  function save(): Promise<void> {
-    const saved = queue.then(async () => {
+  const save = () =>
+    enqueue(async () => {
       await writeJson(files, UNDO_FILE, started);
       stale = false;
     });
-    queue = saved.catch(() => {});
-    return saved;
-  }
 
   const undo = {
     uris: () => started.map(({ uri }) => uri),
