@@ -4,11 +4,13 @@ import type { MonthView } from '../core';
 import { formatAmount, formatDuration, formatMonth, formatTypedRate } from '../texts/format';
 import { useApp, useTexts } from './AppContext';
 import { BottomSheet } from './BottomSheet';
+import { InvoicedConfirm } from './InvoicedConfirm';
+import { InvoicedRow } from './InvoicedRow';
 import { fonts, useColors } from './theme';
 
 type Props = { month: MonthView; onClose: () => void };
 
-/** The Month's totals and its Hourly Rate */
+/** The Month's totals, Hourly Rate and Invoiced mark */
 export function TimesheetSheet({ month, onClose }: Props) {
   const { currency } = useApp().settings();
   const t = useTexts();
@@ -30,6 +32,7 @@ export function TimesheetSheet({ month, onClose }: Props) {
         )}
       </View>
       <HourlyRate month={month} />
+      <InvoicedRow month={month} />
     </BottomSheet>
   );
 }
@@ -44,14 +47,23 @@ function HourlyRate({ month: { month, opened, hourlyRate } }: { month: MonthView
   const [typed, setTyped] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [notStored, setNotStored] = useState(false);
+  const [confirming, setConfirming] = useState(false);
 
   const current = hourlyRate ? formatTypedRate(t, hourlyRate) : '';
   const text = typed ?? current;
   const problem = app.checkHourlyRate(text);
+  const invoiced = app.invoicedAffected({ month, hourlyRate: text });
   const canSave = !problem && !saving;
   const error = notStored ? t.notStored : problem && t[problem];
 
+  function requestSave() {
+    if (invoiced.length === 0) return save();
+    Keyboard.dismiss();
+    setConfirming(true);
+  }
+
   async function save() {
+    setConfirming(false);
     setSaving(true);
     const result = await app.setHourlyRate(month, text);
     setSaving(false);
@@ -76,7 +88,7 @@ function HourlyRate({ month: { month, opened, hourlyRate } }: { month: MonthView
             setTyped(changed);
             setNotStored(false);
           }}
-          onSubmitEditing={() => canSave && text !== current && save()}
+          onSubmitEditing={() => canSave && text !== current && requestSave()}
           style={[styles.input, { color: colors.text, borderColor: colors.muted }]}
         />
         <Text style={[styles.unit, { color: colors.text }]}>
@@ -92,10 +104,17 @@ function HourlyRate({ month: { month, opened, hourlyRate } }: { month: MonthView
         <Pressable
           accessibilityRole="button"
           disabled={!canSave}
-          onPress={save}
+          onPress={requestSave}
           style={[styles.button, { backgroundColor: colors.accent, opacity: canSave ? 1 : 0.4 }]}>
           <Text style={[styles.buttonText, { color: colors.onAccent }]}>{t.save}</Text>
         </Pressable>
+      )}
+      {confirming && (
+        <InvoicedConfirm
+          months={invoiced}
+          onConfirm={save}
+          onCancel={() => setConfirming(false)}
+        />
       )}
     </View>
   );
