@@ -2,7 +2,7 @@ import { dayOf, isDay, monthAfter, monthOf, weeksOf } from './calendar';
 import { emptyData, type Data, type Day, type Entry, type EntryTime, type MonthId, type Settings, type Time } from './data';
 import { findProblems, findTimeProblem, normalize, type EntryDraft, type EntryProblem } from './entry';
 import { amountToInvoice, parseHourlyRate } from './money';
-import { withHourlyRate, withMonthOpened } from './month';
+import { withHourlyRate, withInvoiced, withMonthOpened } from './month';
 import { defaultTimes, timesOf, type FormTimes } from './entryForm';
 import { readPhoneState, writePhoneState, type EntryMode } from './phone';
 import { endDayOf, minutesOf } from './time';
@@ -41,11 +41,15 @@ export type MonthView = {
   hourlyRate: string | null;
   /** The Amount to Invoice, a decimal string; `null` without an Hourly Rate */
   amount: string | null;
+  invoiced: boolean;
   /** Only Days with Entries, in order */
   days: DayView[];
   /** The calendar: every Day, in weeks from Monday; `null` is outside the Month */
   weeks: (CalendarDay | null)[][];
 };
+
+/** A row of the Month list */
+export type MonthSummary = Pick<MonthView, 'month' | 'totalMinutes' | 'amount' | 'invoiced'>;
 
 export type SaveResult =
   | { ok: true; entry: Entry }
@@ -60,6 +64,14 @@ export type RateResult =
   | { ok: true }
   | { ok: false; reason: 'invalid' | 'monthNotOpened' | 'notStored' };
 
+/** A change about to be made: what goes to `saveEntry`, `deleteEntry` or `setHourlyRate` */
+export type Change =
+  | { save: EntryDraft; id?: string }
+  | { delete: string }
+  | { month: MonthId; hourlyRate: string };
+
+export type InvoicedResult = { ok: true } | { ok: false; reason: 'monthNotOpened' | 'notStored' };
+
 export type SettingsResult = { ok: true } | { ok: false; reason: 'notStored' };
 
 export type App = {
@@ -72,6 +84,8 @@ export type App = {
   settings(): Settings;
   changeSettings(changed: Partial<Settings>): Promise<SettingsResult>;
   month(month: MonthId): MonthView;
+  /** Opened Months only, newest first */
+  monthList(): MonthSummary[];
 
   /** What the form for a new Entry starts with */
   newEntry(day: Day): FormTimes;
@@ -89,6 +103,13 @@ export type App = {
   checkHourlyRate(rate: string): RateProblem | null;
   /** Takes the rate as typed, with a comma or a point; an empty one clears it */
   setHourlyRate(month: MonthId, rate: string): Promise<RateResult>;
+
+  setInvoiced(month: MonthId, invoiced: boolean): Promise<InvoicedResult>;
+  /**
+   * The Invoiced Months the change affects, in order; ask before making it unless empty.
+   * The mark is no lock: the commands themselves don't check it.
+   */
+  invoicedAffected(change: Change): MonthId[];
 };
 
 /** Reads the stored data. Rejects when there is some but it can't be read. */
@@ -132,8 +153,27 @@ export async function openApp({ files, clock, newId, phoneLanguage }: Edges): Pr
   const today = () => dayOf(clock());
   const findEntry = (id: string) => data.entries.find((entry) => entry.id === id);
   const checkEntry = (draft: EntryDraft) => findProblems(normalize(draft), today());
+  const findMonth = (month: MonthId) => data.months.find((m) => m.month === month);
+  const entriesOf = (month: MonthId) =>
+    data.entries.filter((entry) => monthOf(entry.day) === month).map(viewOf);
   const checkHourlyRate = (text: string) =>
     text.trim() === '' || parseHourlyRate(text) ? null : 'hourlyRateInvalid';
+
+  /** Unsorted, and empty when the change changes nothing */
+  function affectedMonths(change: Change): MonthId[] {
+    if ('hourlyRate' in change) {
+      const { month, hourlyRate } = change;
+      return parseHourlyRate(hourlyRate) === (findMonth(month)?.hourlyRate ?? null) ? [] : [month];
+    }
+    const id = 'delete' in change ? change.delete : change.id;
+    const old = id === undefined ? undefined : findEntry(id);
+    const entries: EntryDraft[] = old ? [old] : [];
+    if ('save' in change) {
+      if (old && isSame(old, change.save)) return [];
+      entries.push(change.save);
+    }
+    return entries.map((entry) => monthOf(entry.day));
+  }
 
   return {
     subscribe(listener) {
@@ -154,7 +194,7 @@ export async function openApp({ files, clock, newId, phoneLanguage }: Edges): Pr
     },
 
     month(month) {
-      const entries = data.entries.filter((entry) => monthOf(entry.day) === month).map(viewOf);
+      const entries = entriesOf(month);
       const days = [...new Set(entries.map((entry) => entry.day))].sort().map((day) => {
         const ofDay = entries.filter((entry) => entry.day === day);
         return { day, totalMinutes: totalMinutes(ofDay), entries: ofDay.sort(byStart) };
@@ -166,7 +206,7 @@ export async function openApp({ files, clock, newId, phoneLanguage }: Edges): Pr
           return { ...view, future: day > today() };
         }),
       );
-      const stored = data.months.find((m) => m.month === month);
+      const stored = findMonth(month);
       const minutes = totalMinutes(entries);
       const hourlyRate = stored?.hourlyRate ?? null;
       return {
@@ -179,10 +219,20 @@ export async function openApp({ files, clock, newId, phoneLanguage }: Edges): Pr
         totalMinutes: minutes,
         hourlyRate,
         amount: hourlyRate && amountToInvoice(minutes, hourlyRate),
+        invoiced: stored?.invoiced ?? false,
         days,
         weeks,
       };
     },
+
+    monthList: () =>
+      data.months
+        .map(({ month, hourlyRate, invoiced }) => {
+          const minutes = totalMinutes(entriesOf(month));
+          const amount = hourlyRate && amountToInvoice(minutes, hourlyRate);
+          return { month, totalMinutes: minutes, amount, invoiced };
+        })
+        .sort((a, b) => (a.month > b.month ? -1 : 1)),
 
     newEntry: (day) => ({
       mode: phone.entryMode,
@@ -236,15 +286,30 @@ export async function openApp({ files, clock, newId, phoneLanguage }: Edges): Pr
 
     async setHourlyRate(month, text) {
       if (checkHourlyRate(text)) return { ok: false, reason: 'invalid' };
-      if (!data.months.some((m) => m.month === month)) return { ok: false, reason: 'monthNotOpened' };
+      if (!findMonth(month)) return { ok: false, reason: 'monthNotOpened' };
       const stored = await store((data) => ({
         ...data,
         months: withHourlyRate(data.months, month, parseHourlyRate(text)),
       }));
       return stored ? { ok: true } : { ok: false, reason: 'notStored' };
     },
+
+    async setInvoiced(month, invoiced) {
+      if (!findMonth(month)) return { ok: false, reason: 'monthNotOpened' };
+      const stored = await store((data) => ({
+        ...data,
+        months: withInvoiced(data.months, month, invoiced),
+      }));
+      return stored ? { ok: true } : { ok: false, reason: 'notStored' };
+    },
+
+    invoicedAffected: (change) =>
+      [...new Set(affectedMonths(change))].filter((month) => findMonth(month)?.invoiced).sort(),
   };
 }
+
+const isSame = (a: EntryDraft, b: EntryDraft) =>
+  JSON.stringify(normalize(a)) === JSON.stringify(normalize(b));
 
 const modeOf = (time: EntryTime): EntryMode => ('start' in time ? 'timeRange' : 'duration');
 

@@ -12,3 +12,6 @@ const byMonth = (a: Month, b: Month) => (a.month < b.month ? -1 : 1);
 
 export const withHourlyRate = (months: Month[], month: MonthId, hourlyRate: string | null) =>
   months.map((m) => (m.month === month ? { ...m, hourlyRate } : m));
+
+export const withInvoiced = (months: Month[], month: MonthId, invoiced: boolean) =>
+  months.map((m) => (m.month === month ? { ...m, invoiced } : m));
