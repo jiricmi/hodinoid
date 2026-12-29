@@ -3,7 +3,7 @@ export { openApp } from './app';
 export { dayAfter, monthOf } from './calendar';
 export { minutesOfTime, timeOf } from './time';
 export { languageFor } from './data';
-export type { App, CalendarDay, DayView, Edges, EntryView, MonthView, NewEntry, RateProblem, RateResult, SaveResult } from './app';
+export type { App, CalendarDay, DayView, Edges, EntryView, MonthView, NewEntry, RateProblem, RateResult, SaveResult, SettingsResult } from './app';
 export type { EntryMode } from './phone';
 export type { AppFiles } from './store';
 export type { Currency, Day, Entry, EntryTime, Language, MonthId, Settings, Time } from './data';
