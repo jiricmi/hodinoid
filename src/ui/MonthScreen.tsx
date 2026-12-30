@@ -69,7 +69,15 @@ export function MonthScreen() {
       </View>
       <BackupBanner />
       <ScrollView style={styles.body}>
-        <Calendar month={month} selected={selected} onSelect={setSelected} />
+        <Calendar
+          month={month}
+          selected={selected}
+          onSelect={(day) => {
+            // A tap on the Day already selected adds an Entry to it
+            if (day === selected) setForm({});
+            else setSelected(day);
+          }}
+        />
         {day && <DayEntries day={day} onAdd={() => setForm({})} onEdit={(id) => setForm({ id })} />}
       </ScrollView>
       <BottomBar
