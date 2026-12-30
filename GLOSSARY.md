@@ -19,7 +19,7 @@ The calendar date an Entry belongs to: the date its work started, even when it e
 _Avoid_: Work date, start date
 
 **Časový úsek / Time Range**:
-The start and end time of an Entry. An end at or before the start means the next day, so 23:00–01:00 is two hours on the Day of 23:00. Always shorter than 24 hours.
+The start and end time of an Entry. An end before the start means the next day, so 23:00–01:00 is two hours on the Day of 23:00. Always shorter than 24 hours.
 _Avoid_: Interval, shift, from–to
 
 **Doba / Duration**:

@@ -1,0 +1,46 @@
+import type { Currency, Day, MonthId } from '../core';
+import { dayOf, weekdayOf } from '../core/calendar';
+import type { Texts } from './index';
+
+/** `90` → `1:30` */
+export const formatDuration = (minutes: number) =>
+  `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
+
+/** `2026-12` → `December 2026` */
+export const formatMonth = (t: Texts, month: MonthId) =>
+  t.month(Number(month.slice(5)), Number(month.slice(0, 4)));
+
+/** `2026-12-28` → `Mon 28 Dec` */
+export const formatDay = (t: Texts, day: Day) =>
+  t.day(weekdayOf(day), Number(day.slice(8)), Number(day.slice(5, 7)));
+
+/** `2026-12-28T17:20:00Z` → `Mon 28 Dec 18:20`, in the phone's time zone */
+export function formatMoment(t: Texts, moment: string) {
+  const date = new Date(moment);
+  return `${formatDay(t, dayOf(date))} ${formatTime(date)}`;
+}
+
+const formatTime = (date: Date) =>
+  `${date.getHours()}:${String(date.getMinutes()).padStart(2, '0')}`;
+
+/** `2026-12-28T17:20:00Z` → `Mon 28 Dec 2026 18:20`; where it may be long ago */
+export function formatLongMoment(t: Texts, moment: string) {
+  const date = new Date(moment);
+  return `${formatDay(t, dayOf(date))} ${date.getFullYear()} ${formatTime(date)}`;
+}
+
+/** `30764.50` → `CZK 30,764.50`; for the Hourly Rate too */
+export const formatAmount = (t: Texts, amount: string, currency: Currency) =>
+  t.money(formatDecimal(t, amount), currency);
+
+/** `30764.50` → `30,764.50` */
+export function formatDecimal(t: Texts, decimal: string) {
+  const [whole, fraction] = decimal.split('.') as [string, string];
+  return t.decimal(whole.split(/(?=(?:\d{3})+$)/), fraction);
+}
+
+/** `1650.00` → `1650`, `1650.50` → `1650.50`: the way it is typed */
+export function formatTypedRate(t: Texts, rate: string) {
+  const [whole, fraction] = rate.split('.') as [string, string];
+  return fraction === '00' ? whole : t.decimal([whole], fraction);
+}
