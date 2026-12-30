@@ -75,6 +75,13 @@ npm run release:android
 
 It checks git, the key and the phone, runs the tests, builds the APK, checks it is signed with your key and installs it over the old version. The data stays. When anything is wrong it stops, and it never uninstalls the app. With several devices connected, pick one: `ANDROID_SERIAL=<serial> npm run release:android`.
 
+To publish it on GitHub Releases:
+
+1. Raise the version in a PR: `npm version <version> --no-git-tag-version`.
+2. After the merge, on `main`, run `npm run release:android` and try the app on the phone.
+3. Run `npm run release:publish`. It uploads that same APK to a draft release, once CI passed on the commit and the APK was built from it. It needs `gh auth login` done once; add `-- --dry-run` to only check and see the notes.
+4. Edit the notes on GitHub and publish the draft. That creates the tag.
+
 ## Documentation
 
 - [Glossary](GLOSSARY.md): what Entry, Month, Timesheet and the other terms mean

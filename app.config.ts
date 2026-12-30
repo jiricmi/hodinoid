@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import type { ExpoConfig } from 'expo/config';
+import { version } from './package.json';
 
 // The development app is the default, so only the release command can touch the release app
 const release = process.env.APP_VARIANT === 'release';
@@ -27,7 +28,7 @@ const font = (fontFamily: string, name: string, file: string) => ({
 const config: ExpoConfig = {
   name: release ? 'Hodinoid' : 'Hodinoid dev',
   slug: 'hodinoid',
-  version: '1.0.0',
+  version,
   orientation: 'portrait',
   userInterfaceStyle: 'automatic',
   icon: './assets/icon.png',

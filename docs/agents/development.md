@@ -10,6 +10,7 @@ Everything runs in the Nix dev shell (`nix develop`, or one-off `nix develop -c 
 | `npm run build:dev` | generate `android/`, build the debug APK (`arm64-v8a`) |
 | `npm run install:dev` | install and launch it on the phone over ADB |
 | `npm run release:android` | check, build, sign and install the release app (`scripts/release-android.mjs`), see `README.md`; needs the user's signing key |
+| `npm run release:publish` | upload that APK to a draft GitHub Release (`scripts/release-publish.mjs`); `-- --dry-run` only checks and prints the notes |
 
 The debug APK holds its JS bundle, so it runs without a dev server; `npm start` with `adb reverse tcp:8081 tcp:8081` adds live reload.
 
@@ -24,7 +25,7 @@ The debug APK holds its JS bundle, so it runs without a dev server; `npm start` 
 - `src/ui/`: thin over the core. `MonthScreen.tsx` is the one screen, put together from `Calendar`, `DayEntries` and `BottomBar`; everything else opens in a `BottomSheet`, and a question before a change in a `Confirm`. A Restore remounts the screen (`Root.tsx`), so nothing in it may outlive one. A change to Entries or rates asks the core's `invoicedAffected` first. A setting is a `FoldingRow` in `SettingsSheet`. `Wheel` is our own: the native Android wheels only come in a dialog, and the JavaScript packages say nothing to screen readers. Colours and fonts come from `theme.ts`, icons from `Icon.tsx` (paths copied from Lucide).
 - The Timesheet PDF: `src/core/timesheet.ts` makes the HTML, `src/adapters/sharePdf.ts` adds the font, prints and shares it. The HTML gets no JavaScript, and page numbers come from CSS (`@page`), so only a printed PDF shows them.
 - `app.config.ts`, `plugins/`: all native configuration; never edit `android/`. After changing them, or adding a native package, delete `android/` before building.
-- The version, version code and commit in Settings come from `app.config.ts` through `expo-constants`. Gradle writes them into the APK on every build, outside the JS bundle, so no cache can make them stale. The APK's own version code is set by prebuild, so never build with Gradle alone after a commit.
+- The version lives in `package.json` only. It, the version code and the commit in Settings come from `app.config.ts` through `expo-constants`. Gradle writes them into the APK on every build, outside the JS bundle, so no cache can make them stale. The APK's own version code is set by prebuild, so never build with Gradle alone after a commit.
 - `assets/*.png` are rendered from the `.svg` next to them: `rsvg-convert -w 1024 -h 1024 icon.svg -o icon.png`.
 
 ## Gotchas
