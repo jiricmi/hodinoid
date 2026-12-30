@@ -13,6 +13,10 @@ Everything runs in the Nix dev shell (`nix develop`, or one-off `nix develop -c 
 
 The debug APK holds its JS bundle, so it runs without a dev server; `npm start` with `adb reverse tcp:8081 tcp:8081` adds live reload.
 
+## CI
+
+`.github/workflows/ci.yml` runs on PRs and pushes to `main`, and by hand. `checks` runs the tests and the type check. `android` builds the release variant in the Nix dev shell with a throwaway key, only when native files changed (the path list is in `checks`; extend it when native code gets a new place). It proves the app builds, not that it runs. No secrets, nothing is published. Actions are pinned to commit SHAs.
+
 ## Layout
 
 - `src/core/`: the app core, no React Native or Expo imports. `index.ts` is its interface; `testing.ts` starts it with faked edges. Tests use only these two.
