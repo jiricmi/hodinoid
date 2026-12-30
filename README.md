@@ -15,9 +15,15 @@ An Android app for people who work by the hour for one client and invoice once a
 
 The data in the screenshots is made up.
 
+## Install
+
+Download the APK from [Releases](https://github.com/jiricmi/hodinoid/releases/latest) on a 64-bit ARM phone with Android 7 or newer, open it and allow installing from that source. There is no store listing and the app doesn't update itself: install a newer APK over the old one, the data stays.
+
+An app you built and signed with your own key can't be updated with the published APK, nor the other way round ([why](docs/adr/0003-installed-only-over-adb-with-own-key.md)).
+
 ## Building
 
-There is no published APK: you build the app yourself and install it over ADB ([why](docs/adr/0003-installed-only-over-adb-with-own-key.md)). You need Linux on x86_64, [Nix](https://nixos.org/download/) with flakes enabled, and an Android phone with USB debugging allowed.
+To build the app yourself and install it over ADB, you need Linux on x86_64, [Nix](https://nixos.org/download/) with flakes enabled, and an Android phone with USB debugging allowed.
 
 Build from a full git clone. A downloaded archive won't do, and a shallow clone gives a wrong version: the version code and the commit shown in Settings come from git.
 
