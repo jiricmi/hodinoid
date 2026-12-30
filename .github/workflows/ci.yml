@@ -1,0 +1,93 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+# The ruleset of `main` requires both jobs by name: `checks` and `android`
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      native: ${{ steps.native.outputs.changed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # In this job, not its own: were it to fail, `android` would be skipped, which counts as passed
+      - name: Does the change need an Android build?
+        id: native
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          case "$EVENT" in
+            pull_request) base=HEAD^1 ;; # HEAD is the PR merged into main
+            push) base=$BEFORE ;;
+            *) echo changed=true >> "$GITHUB_OUTPUT"; exit ;;
+          esac
+          files=$(git diff --name-only --no-renames "$base" HEAD -- \
+            modules plugins patches assets scripts app.config.ts package.json package-lock.json \
+            flake.nix flake.lock .github/workflows/ci.yml)
+          echo "$files"
+          echo "changed=$([ -n "$files" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run typecheck
+
+  # The release variant as `release:android` builds it, signed with a throwaway key and never published
+  android:
+    needs: checks
+    if: needs.checks.outputs.native == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      APP_VARIANT: release
+      NODE_ENV: production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the version code is the commit count
+          persist-credentials: false
+      - name: Make room for the dev shell
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+          df -h /
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - name: Dev shell
+        run: nix develop -c node --version
+      - run: nix develop -c npm ci --include=dev
+      - run: nix develop -c npx expo prebuild --platform android --clean --no-install
+      - name: Throwaway key
+        run: >
+          nix develop -c keytool -genkeypair -keystore "$RUNNER_TEMP/ci.jks" -alias ci
+          -keyalg RSA -keysize 2048 -validity 1 -dname CN=CI -storepass throwaway
+      - name: Build
+        working-directory: android
+        run: >
+          nix develop .. -c ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a
+          "-Pandroid.injected.signing.store.file=$RUNNER_TEMP/ci.jks"
+          -Pandroid.injected.signing.store.password=throwaway
+          -Pandroid.injected.signing.key.alias=ci
+          -Pandroid.injected.signing.key.password=throwaway
+      - name: Signed with the given key, not the debug one?
+        run: |
+          nix develop -c bash -c '"$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs \
+            android/app/build/outputs/apk/release/app-release.apk' | tee certs.txt
+          grep -q 'DN: CN=CI$' certs.txt
+          df -h /

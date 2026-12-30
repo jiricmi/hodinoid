@@ -1,0 +1,10 @@
+# GitHub Actions only: npm versions follow the Expo SDK, whose upgrades are deliberate work (ADR 0001)
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']
