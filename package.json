@@ -11,6 +11,7 @@
     "build:dev": "npm run prebuild:dev && cd android && ./gradlew assembleDebug -PreactNativeArchitectures=arm64-v8a",
     "install:dev": "adb install -r android/app/build/outputs/apk/debug/app-debug.apk && adb shell am start -n io.github.jiricmi.hodinoid.dev/.MainActivity",
     "release:android": "node scripts/release-android.mjs",
+    "release:publish": "node scripts/release-publish.mjs",
     "start": "expo start"
   },
   "dependencies": {

@@ -36,6 +36,7 @@
         packages = [
           pkgs.nodejs_24
           pkgs.jdk21
+          pkgs.gh
           android.androidsdk
         ];
         ANDROID_HOME = sdk;
