@@ -24,6 +24,10 @@ export function amountForHours(minutes: number, hourlyRate: string): string {
   return fromHundredths(divideHalfUp(hundredthsOfHours(minutes) * toHundredths(hourlyRate), 100n));
 }
 
+/** With the sign its kind gives it: an Expense as it is, a Deduction below zero */
+export const signedAmount = ({ kind, amount }: Pick<ExpenseOrDeduction, 'kind' | 'amount'>): string =>
+  kind === 'deduction' ? `-${amount}` : amount;
+
 /** Adds the Expenses to the amount for the hours and takes the Deductions off */
 export function amountToInvoice(
   forHours: string,
@@ -31,7 +35,7 @@ export function amountToInvoice(
 ): string {
   return fromHundredths(
     expensesAndDeductions.reduce(
-      (sum, { kind, amount }) => (kind === 'expense' ? sum + toHundredths(amount) : sum - toHundredths(amount)),
+      (sum, expenseOrDeduction) => sum + toHundredths(signedAmount(expenseOrDeduction)),
       toHundredths(forHours),
     ),
   );

@@ -1,5 +1,6 @@
 import type { Currency, Day, ExpenseOrDeduction, MonthId } from '../core';
 import { dayOf, weekdayOf } from '../core/calendar';
+import { signedAmount } from '../core/money';
 import type { Texts } from './index';
 
 /** `90` → `1:30` */
@@ -44,9 +45,9 @@ export function formatSignedAmount(t: Texts, amount: string, currency: Currency)
 /** An Expense with a `+`, a Deduction with a `−` */
 export const formatExpenseOrDeduction = (
   t: Texts,
-  { kind, amount }: Pick<ExpenseOrDeduction, 'kind' | 'amount'>,
+  expenseOrDeduction: Pick<ExpenseOrDeduction, 'kind' | 'amount'>,
   currency: Currency,
-) => formatSignedAmount(t, kind === 'deduction' ? `-${amount}` : amount, currency);
+) => formatSignedAmount(t, signedAmount(expenseOrDeduction), currency);
 
 /** `30764.50` → `30,764.50`; never below zero, the sign goes before the Currency */
 export function formatDecimal(t: Texts, decimal: string) {
