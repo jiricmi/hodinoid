@@ -27,10 +27,14 @@ export function dayAfter(day: Day, count: 1 | -1): Day {
 export const weekdayOf = (day: Day): number =>
   (new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7;
 
+export function lastDayOf(month: MonthId): Day {
+  const [year, number] = month.split('-').map(Number) as [number, number];
+  return `${month}-${new Date(Date.UTC(year, number, 0)).getUTCDate()}`;
+}
+
 /** Every Day of the Month in weeks from Monday; `null` fills up the first and last one */
 export function weeksOf(month: MonthId): (Day | null)[][] {
-  const [year, number] = month.split('-').map(Number) as [number, number];
-  const length = new Date(Date.UTC(year, number, 0)).getUTCDate();
+  const length = Number(lastDayOf(month).slice(8));
   const cells: (Day | null)[] = Array(weekdayOf(`${month}-01`)).fill(null);
   for (let date = 1; date <= length; date++) cells.push(`${month}-${pad(date)}`);
   while (cells.length % 7 > 0) cells.push(null);

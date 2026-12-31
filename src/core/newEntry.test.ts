@@ -57,6 +57,14 @@ test('today the end is an hour after the start unless now is at least one step a
   expect(endAt(8, 10)).toBe('08:10');
 });
 
+test('a future Day has the same defaults as any other', async () => {
+  const { app } = await startApp();
+  expect(app.newEntry('2027-01-15')).toMatchObject({ start: '08:00', end: '09:00', minutes: 60 });
+  await app.saveEntry(range('2027-01-15', '10:00', '12:30'));
+  expect(app.newEntry('2027-01-15')).toMatchObject({ start: '12:30', end: '13:30' });
+  expect(app.recentDescriptions('')).toEqual(['meeting']);
+});
+
 test('the form starts in the last used mode, From – to at first', async () => {
   const { app, files } = await startApp();
   expect(app.newEntry(TODAY).mode).toBe('timeRange');

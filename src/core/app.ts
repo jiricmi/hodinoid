@@ -2,7 +2,7 @@ import {
   canCarryOn, describeFolder, findBackups, goodText, isUnchanged, keepBackup, PREVIOUS_FILE,
   type BackupFile, type BackupFolders, type DayStart, type FolderBackups, type FoundFiles,
 } from './backup';
-import { dayOf, isDay, monthAfter, monthOf, weeksOf } from './calendar';
+import { dayOf, isDay, lastDayOf, monthAfter, monthOf, weeksOf } from './calendar';
 import { emptyData, isEmpty, type Data, type Day, type Entry, type EntryTime, type MonthId, type Settings, type Time } from './data';
 import { findProblems, findTimeProblem, normalize, type EntryDraft, type EntryProblem } from './entry';
 import { CONVERTERS, type Converters } from './format';
@@ -38,13 +38,13 @@ export type TimeRangeView = Extract<EntryView, { start: Time }>;
 
 export type DayView = { day: Day; totalMinutes: number; entries: EntryView[] };
 
-/** A Day in the calendar; no Entry can be added to a future one. `overlapping`: one of its Entries overlaps another. */
+/** A Day in the calendar. `future`: after today, whatever the time. `overlapping`: one of its Entries overlaps another. */
 export type CalendarDay = DayView & { future: boolean; overlapping: boolean };
 
 export type MonthView = {
   month: MonthId;
   opened: boolean;
-  /** The calendar months around, opened or not; `next` is `null` in the current one */
+  /** The calendar months around, opened or not; `next` is `null` in the last reachable one */
   previous: MonthId;
   next: MonthId | null;
   /** The Day to select on entering the Month */
@@ -128,6 +128,11 @@ export type App = {
   revision(): number;
 
   today(): Day;
+  /**
+   * The last Month to look at and the last Day an Entry can have: the end of the next calendar month.
+   * There is no first one. Moves with today, so don't keep it.
+   */
+  lastReachable(): { month: MonthId; day: Day };
   settings(): Settings;
   changeSettings(changed: Partial<Settings>): Promise<SettingsResult>;
   /** What is wrong with the Timesheet header as typed; `null` when it can be saved */
@@ -359,8 +364,12 @@ export async function openApp(
   }
 
   const today = () => dayOf(clock());
+  const lastReachable = () => {
+    const month = monthAfter(monthOf(today()), 1);
+    return { month, day: lastDayOf(month) };
+  };
   const findEntry = (id: string) => data.entries.find((entry) => entry.id === id);
-  const checkEntry = (draft: EntryDraft) => findProblems(normalize(draft), today());
+  const checkEntry = (draft: EntryDraft) => findProblems(normalize(draft), lastReachable().day);
   const findMonth = (month: MonthId) => data.months.find((m) => m.month === month);
   const entriesOf = (month: MonthId) =>
     data.entries.filter((entry) => monthOf(entry.day) === month).map(viewOf);
@@ -398,6 +407,7 @@ export async function openApp(
     revision: () => revision,
 
     today,
+    lastReachable,
     settings: () => data.settings,
 
     async changeSettings(changed) {
@@ -425,15 +435,18 @@ export async function openApp(
           return { ...view, future: day > today(), overlapping: overlapping.has(day) };
         }),
       );
+      const currentMonth = monthOf(today());
       const stored = findMonth(month);
       const hourlyRate = stored?.hourlyRate ?? null;
       return {
         month,
         opened: stored !== undefined,
         previous: monthAfter(month, -1),
-        next: month < monthOf(today()) ? monthAfter(month, 1) : null,
+        next: month < lastReachable().month ? monthAfter(month, 1) : null,
         initialDay:
-          month === monthOf(today()) ? today() : (days.at(-1)?.day ?? `${month}-01`),
+          month === currentMonth
+            ? today()
+            : (days.at(month > currentMonth ? 0 : -1)?.day ?? `${month}-01`),
         hourlyRate,
         ...totalsOf(entries, hourlyRate),
         invoiced: stored?.invoiced ?? false,
