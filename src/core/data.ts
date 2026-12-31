@@ -1,4 +1,4 @@
-/** The data file's format, shared with the Backup. See "Data and storage" in the spec (#12). */
+/** The data file's format, shared with the Backup. See "Data and storage" in the spec (#12), changed by "Data and Backup" in #59. */
 
 /** `YYYY-MM-DD` */
 export type Day = string;
@@ -10,6 +10,9 @@ export const LANGUAGES = ['cs', 'en'] as const;
 export const CURRENCIES = ['CZK', 'EUR', 'USD'] as const;
 export const TIME_STEPS = [1, 5, 15] as const;
 
+export const KINDS = ['expense', 'deduction'] as const;
+
+export type Kind = (typeof KINDS)[number];
 export type Language = (typeof LANGUAGES)[number];
 export type Currency = (typeof CURRENCIES)[number];
 export type TimeStep = (typeof TIME_STEPS)[number];
@@ -21,11 +24,22 @@ export type Settings = {
   timesheetHeader: string;
 };
 
+/** The kind alone gives the sign */
+export type ExpenseOrDeduction = {
+  id: string;
+  kind: Kind;
+  description: string;
+  /** Decimal string like the Hourly Rate, always more than zero */
+  amount: string;
+};
+
 export type Month = {
   month: MonthId;
   /** Decimal string, e.g. `650.00` */
   hourlyRate: string | null;
   invoiced: boolean;
+  /** In the order they were added, across both kinds */
+  expensesAndDeductions: ExpenseOrDeduction[];
 };
 
 /** `HH:MM` on a 24-hour clock */
@@ -36,7 +50,7 @@ export type EntryTime = { start: Time; end: Time } | { minutes: number };
 
 export type Entry = { id: string; day: Day; description: string } & EntryTime;
 
-export const FORMAT_VERSION = 1;
+export const FORMAT_VERSION = 2;
 
 export type Data = {
   formatVersion: typeof FORMAT_VERSION;

@@ -113,6 +113,7 @@ export const en = {
   /** `whole` comes in groups of three digits; see `formatAmount` */
   decimal: (whole: string[], fraction: string) => `${whole.join(',')}.${fraction}`,
   money: (amount: string, currency: Currency) => `${CURRENCIES[currency]}${amount}`,
+  currencySymbol: (currency: Currency) => CURRENCIES[currency].trim(),
   perHour: (currency: Currency) => `${CURRENCIES[currency].trim()}/h`,
 
   /** In the PDF; the rest of its texts are the UI's own */
@@ -122,12 +123,30 @@ export const en = {
   range: 'From–to',
   totalDuration: 'Total duration',
   amountToInvoice: 'Amount to Invoice',
+  /** The section's name when the Month has only this kind */
+  only_expense: 'Expenses',
+  only_deduction: 'Deductions',
 
   timesheet: 'Timesheet',
   timesheetOf: (month: string) => `Timesheet: ${month}`,
   hourlyRate: 'Hourly Rate',
   enterRate: 'Enter rate',
-  hourlyRateInvalid: 'Enter a number above 0 with at most 2 decimals.',
+  /** Of the Hourly Rate, an Expense or a Deduction */
+  amountInvalid: 'Enter a number above 0 with at most 2 decimals.',
+
+  expensesAndDeductions: 'Expenses and Deductions',
+  forHours: 'For the hours',
+  kind_expense: 'Expense',
+  kind_deduction: 'Deduction',
+  add_expense: 'Add Expense',
+  add_deduction: 'Add Deduction',
+  new_expense: 'New Expense',
+  new_deduction: 'New Deduction',
+  edit_expense: 'Edit Expense',
+  edit_deduction: 'Edit Deduction',
+  delete_expense: 'Delete this Expense?',
+  delete_deduction: 'Delete this Deduction?',
+  amount: 'Amount',
 
   invoiced: 'Invoiced',
   /** For 1 or 2 Months, named below it */

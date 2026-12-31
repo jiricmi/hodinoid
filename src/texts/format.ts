@@ -1,5 +1,6 @@
-import type { Currency, Day, MonthId } from '../core';
+import type { Currency, Day, ExpenseOrDeduction, MonthId } from '../core';
 import { dayOf, weekdayOf } from '../core/calendar';
+import { signedAmount } from '../core/money';
 import type { Texts } from './index';
 
 /** `90` → `1:30` */
@@ -29,18 +30,33 @@ export function formatLongMoment(t: Texts, moment: string) {
   return `${formatDay(t, dayOf(date))} ${date.getFullYear()} ${formatTime(date)}`;
 }
 
-/** `30764.50` → `CZK 30,764.50`; for the Hourly Rate too */
-export const formatAmount = (t: Texts, amount: string, currency: Currency) =>
-  t.money(formatDecimal(t, amount), currency);
+/** `30764.50` → `CZK 30,764.50`, `-371.00` → `−CZK 371.00`; for the Hourly Rate too */
+export function formatAmount(t: Texts, amount: string, currency: Currency) {
+  const below = amount.startsWith('-');
+  return `${below ? '−' : ''}${t.money(formatDecimal(t, below ? amount.slice(1) : amount), currency)}`;
+}
 
-/** `30764.50` → `30,764.50` */
+/** Above zero with a `+`: `6200.00` → `+CZK 6,200.00`. Never for the Amount to Invoice. */
+export function formatSignedAmount(t: Texts, amount: string, currency: Currency) {
+  const above = !amount.startsWith('-') && /[1-9]/.test(amount);
+  return `${above ? '+' : ''}${formatAmount(t, amount, currency)}`;
+}
+
+/** An Expense with a `+`, a Deduction with a `−` */
+export const formatExpenseOrDeduction = (
+  t: Texts,
+  expenseOrDeduction: Pick<ExpenseOrDeduction, 'kind' | 'amount'>,
+  currency: Currency,
+) => formatSignedAmount(t, signedAmount(expenseOrDeduction), currency);
+
+/** `30764.50` → `30,764.50`; never below zero, the sign goes before the Currency */
 export function formatDecimal(t: Texts, decimal: string) {
   const [whole, fraction] = decimal.split('.') as [string, string];
   return t.decimal(whole.split(/(?=(?:\d{3})+$)/), fraction);
 }
 
-/** `1650.00` → `1650`, `1650.50` → `1650.50`: the way it is typed */
-export function formatTypedRate(t: Texts, rate: string) {
-  const [whole, fraction] = rate.split('.') as [string, string];
+/** `1650.00` → `1650`, `1650.50` → `1650.50`: the way it is typed; for the Hourly Rate, Expenses and Deductions */
+export function formatTypedAmount(t: Texts, amount: string) {
+  const [whole, fraction] = amount.split('.') as [string, string];
   return fraction === '00' ? whole : t.decimal([whole], fraction);
 }

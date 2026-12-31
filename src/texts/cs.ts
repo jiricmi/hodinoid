@@ -103,6 +103,7 @@ export const cs: Texts = {
 
   decimal: (whole, fraction) => `${whole.join('\u00a0')},${fraction}`,
   money: (amount, currency) => `${amount}\u00a0${CURRENCIES[currency]}`,
+  currencySymbol: (currency) => CURRENCIES[currency],
   perHour: (currency) => `${CURRENCIES[currency]}/h`,
 
   timesheetTitle: 'Výkaz práce',
@@ -111,12 +112,28 @@ export const cs: Texts = {
   range: 'Od–do',
   totalDuration: 'Doba celkem',
   amountToInvoice: 'Částka k fakturaci',
+  only_expense: 'Výdaje',
+  only_deduction: 'Srážky',
 
   timesheet: 'Výkaz',
   timesheetOf: (month) => `Výkaz: ${month}`,
   hourlyRate: 'Hodinová sazba',
   enterRate: 'Zadat sazbu',
-  hourlyRateInvalid: 'Zadej číslo větší než 0, nejvýše na 2 desetinná místa.',
+  amountInvalid: 'Zadej číslo větší než 0, nejvýše na 2 desetinná místa.',
+
+  expensesAndDeductions: 'Výdaje a srážky',
+  forHours: 'Za hodiny',
+  kind_expense: 'Výdaj',
+  kind_deduction: 'Srážka',
+  add_expense: 'Přidat výdaj',
+  add_deduction: 'Přidat srážku',
+  new_expense: 'Nový výdaj',
+  new_deduction: 'Nová srážka',
+  edit_expense: 'Upravit výdaj',
+  edit_deduction: 'Upravit srážku',
+  delete_expense: 'Smazat tento výdaj?',
+  delete_deduction: 'Smazat tuto srážku?',
+  amount: 'Částka',
 
   invoiced: 'Vyfakturováno',
   saveInvoiced: (count) =>

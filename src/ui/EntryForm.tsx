@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Keyboard, StyleSheet, Text, TextInput, View } from 'react-native';
 import {
   minutesOfTime,
   switchMode,
@@ -16,8 +16,8 @@ import { BottomSheet } from './BottomSheet';
 import { Button } from './Button';
 import { Confirm } from './Confirm';
 import { DayChips } from './DayChips';
+import { DeleteButton } from './DeleteButton';
 import { ErrorText } from './ErrorText';
-import { Icon } from './Icon';
 import { InvoicedConfirm } from './InvoicedConfirm';
 import { OverlapWarning } from './OverlapWarning';
 import { RecentDescriptions } from './RecentDescriptions';
@@ -211,18 +211,7 @@ export function EntryForm({ day: newDay, id, onSaved, onClose }: Props) {
       {notStored && <ErrorText text={t.notStored} />}
       <Button text={t.save} disabled={!canSave} onPress={requestSave} />
       {stored && id !== undefined && (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ disabled: saving }}
-          disabled={saving}
-          onPress={() => {
-            Keyboard.dismiss();
-            setDeleting(true);
-          }}
-          style={styles.delete}>
-          <Icon name="trash" size={18} color={colors.error} />
-          <Text style={[styles.deleteText, { color: colors.error }]}>{t.delete}</Text>
-        </Pressable>
+        <DeleteButton disabled={saving} onPress={() => setDeleting(true)} />
       )}
       {confirming && (
         <InvoicedConfirm
@@ -254,13 +243,4 @@ const styles = StyleSheet.create({
   preview: { minHeight: 50, gap: 2, marginTop: 6 },
   previewText: { ...fonts.running, fontSize: 15, textAlign: 'center' },
   previewDuration: { ...fonts.condensed, fontSize: 19, fontWeight: '700' },
-  delete: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    minHeight: 48,
-    marginTop: 4,
-  },
-  deleteText: { ...fonts.condensed, fontSize: 19, fontWeight: '700' },
 });

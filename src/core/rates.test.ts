@@ -22,6 +22,7 @@ test('a Month holds its own Hourly Rate; changing it leaves the others that have
     month: '2026-11',
     hourlyRate: '650.00',
     invoiced: false,
+    expensesAndDeductions: [],
   });
   const { app: restarted } = await startApp({ files });
   expect(restarted.month('2026-11').hourlyRate).toBe('650.00');
@@ -79,7 +80,7 @@ test.each(['0', '0,00', '-1', '650,555', '1.250,00', '1 250', '6e2', 'abc', ',']
     const { app } = await startWith('2026-12');
     await app.setHourlyRate('2026-12', '650');
 
-    expect(app.checkHourlyRate(typed)).toBe('hourlyRateInvalid');
+    expect(app.checkHourlyRate(typed)).toBe('amountInvalid');
     expect(await app.setHourlyRate('2026-12', typed)).toEqual({ ok: false, reason: 'invalid' });
     expect(app.month('2026-12').hourlyRate).toBe('650.00');
   },

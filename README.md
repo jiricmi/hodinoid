@@ -5,6 +5,7 @@ An Android app for people who work by the hour for one client and invoice once a
 - A Month as a calendar, the selected Day's Entries below, the totals always in sight.
 - An Entry is a Time Range or just a Duration. Night work past midnight and overlaps are handled.
 - Each Month has its own Hourly Rate and can be marked Invoiced.
+- Expenses are added to a Month's Amount to Invoice, Deductions taken off it.
 - A Timesheet as a PDF, sent through the phone's share sheet.
 - The data stays on the phone, with a Backup in a folder you pick after every change. No account, no cloud; the app doesn't even have the permission to use the network.
 - Czech and English, light and dark.

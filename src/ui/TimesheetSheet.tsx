@@ -2,25 +2,26 @@ import { type ComponentRef, useRef, useState } from 'react';
 import { Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { sharePdf } from '../adapters/sharePdf';
 import type { MonthView } from '../core';
-import { formatAmount, formatDuration, formatMonth, formatTypedRate } from '../texts/format';
+import { formatAmount, formatDuration, formatMonth, formatTypedAmount } from '../texts/format';
 import { useApp, useTexts } from './AppContext';
 import { BottomSheet } from './BottomSheet';
 import { Button } from './Button';
 import { ErrorText } from './ErrorText';
+import { ExpensesAndDeductions } from './ExpensesAndDeductions';
 import { InvoicedConfirm } from './InvoicedConfirm';
 import { InvoicedRow } from './InvoicedRow';
 import { fonts, useColors } from './theme';
 
 type Props = { month: MonthView; onClose: () => void };
 
-/** The Month's totals, Hourly Rate, Invoiced mark and the PDF */
+/** The Month's totals, Hourly Rate, Expenses and Deductions, Invoiced mark and the PDF */
 export function TimesheetSheet({ month, onClose }: Props) {
   const { currency } = useApp().settings();
   const t = useTexts();
   const colors = useColors();
   /** The Hourly Rate as typed; `null` while untouched */
   const [typed, setTyped] = useState<string | null>(null);
-  const current = month.hourlyRate ? formatTypedRate(t, month.hourlyRate) : '';
+  const current = month.hourlyRate ? formatTypedAmount(t, month.hourlyRate) : '';
   const text = typed ?? current;
   const unsaved = text !== current;
 
@@ -40,6 +41,7 @@ export function TimesheetSheet({ month, onClose }: Props) {
         )}
       </View>
       <HourlyRate month={month} text={text} unsaved={unsaved} onType={setTyped} />
+      <ExpensesAndDeductions month={month} />
       <InvoicedRow month={month} />
       {/* The PDF has the stored rate, not the one typed */}
       <SharePdf month={month} disabled={unsaved} />
@@ -122,12 +124,12 @@ function HourlyRate({ month: { month, opened }, text, unsaved, onType }: HourlyR
   );
 }
 
-function SharePdf({ month: { month, days }, disabled }: { month: MonthView; disabled: boolean }) {
+function SharePdf({ month: { month, hasTimesheet }, disabled }: { month: MonthView; disabled: boolean }) {
   const app = useApp();
   const t = useTexts();
   const [sharing, setSharing] = useState(false);
   const [notShared, setNotShared] = useState(false);
-  const canShare = days.length > 0 && !disabled && !sharing;
+  const canShare = hasTimesheet && !disabled && !sharing;
 
   async function share() {
     const timesheet = app.timesheet(month);
