@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Prototype: how future Days look</title>
+<!-- Throwaway prototype for "How do Entries on future Days behave?". Made-up data. Today is 16 December. -->
+<style>
+@font-face{font-family:BC;font-weight:400;src:local("Barlow Condensed"),url(../../node_modules/@expo-google-fonts/barlow-condensed/400Regular/BarlowCondensed_400Regular.ttf)}
+@font-face{font-family:BC;font-weight:500;src:local("Barlow Condensed Medium"),url(../../node_modules/@expo-google-fonts/barlow-condensed/500Medium/BarlowCondensed_500Medium.ttf)}
+@font-face{font-family:BC;font-weight:600;src:local("Barlow Condensed SemiBold"),url(../../node_modules/@expo-google-fonts/barlow-condensed/600SemiBold/BarlowCondensed_600SemiBold.ttf)}
+@font-face{font-family:BC;font-weight:700;src:local("Barlow Condensed Bold"),url(../../node_modules/@expo-google-fonts/barlow-condensed/700Bold/BarlowCondensed_700Bold.ttf)}
+.dark{--bg:#1b1b1a;--line:#474743;--text:#f4eee1;--muted:#aaa598;--accent:#ff7038;--on:#1b0a02}
+.light{--bg:#f3ede0;--line:#c9bfab;--text:#1c1a16;--muted:#625c50;--accent:#b03c0c;--on:#fff8ec}
+body{margin:0;padding:20px;background:#777;font-family:Barlow,system-ui,sans-serif;color:#fff}
+p{margin:4px 0 16px}
+main{display:flex;flex-wrap:wrap;gap:24px}
+h2{font-size:18px;margin:0}
+.phone{box-sizing:border-box;width:360px;padding:12px;margin-bottom:16px;background:var(--bg);color:var(--text);border-radius:12px}
+.title{font:700 30px BC,"Arial Narrow",sans-serif;margin:0 0 8px 3px}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:0 4px;font-family:BC,"Arial Narrow",sans-serif;font-variant-numeric:tabular-nums}
+.wd{font-size:12px;font-weight:600;text-align:center;color:var(--muted);padding-bottom:5px}
+.day{all:unset;box-sizing:border-box;height:53px;display:flex;flex-direction:column;justify-content:space-between;border-bottom:1px solid var(--line);cursor:pointer;min-width:0}
+.date{font-size:13px;font-weight:500;line-height:17px;padding:1px 0 0 3px;color:var(--muted)}
+.today .date{font-weight:700;color:var(--text)}
+.total{line-height:28px;text-align:center}
+.s1{font-size:16px;font-weight:400}.s2{font-size:19px;font-weight:600}.s3{font-size:22px;font-weight:700}.s4{font-size:25px;font-weight:700}
+.big{color:var(--accent)}
+.A40 .future:not(.sel){opacity:.4}
+.A50 .future:not(.sel){opacity:.5}
+.A60 .future:not(.sel){opacity:.6}
+.B .future:not(.sel) .total{color:var(--muted);font-weight:400}
+.C .future:not(.sel){border-bottom-style:dashed;border-bottom-color:var(--muted)}
+.C .future:not(.sel) .total{font-weight:400}
+.day.sel{background:var(--accent);border-color:var(--accent)}
+.day.sel .date,.day.sel .total{color:var(--on)}
+</style>
+<p>Dnes je středa 16. 12. Budoucí hodiny jsou 17., 18., 22. a 29. Na Den jde ťuknout a vybrat ho.</p>
+<main></main>
+<script>
+const hours={1:480,2:450,3:90,4:510,7:240,8:480,9:330,10:480,11:120,14:480,15:390,16:180,17:60,18:480,22:210,29:360};
+const today=16;let selected=16;
+const variants={A40:['A40 · Vybledlé 40 %','Skoro jako dnes (38 %)'],A50:['A50 · Vybledlé 50 %','Celý Den na 50 %'],A60:['A60 · Vybledlé 60 %','Celý Den na 60 %'],B:['B · Šedé','Hodiny šedě a tence, bez oranžové'],C:['C · Čárkované','Plné barvy, tenké číslo, čárkovaná linka']};
+const size=m=>m<=120?'s1':m<=240?'s2':m<=360?'s3':'s4';
+const cal=()=>{
+  let h=['Po','Út','St','Čt','Pá','So','Ne'].map(d=>`<div class="wd">${d}</div>`).join('')+'<div></div>';
+  for(let d=1;d<=31;d++){const m=hours[d];
+    h+=`<button class="day ${d>today?'future':''} ${d===today?'today':''} ${d===selected?'sel':''}" data-d="${d}"><span class="date">${d}</span>${m?`<span class="total ${size(m)} ${m>240?'big':''}">${Math.floor(m/60)}:${String(m%60).padStart(2,'0')}</span>`:''}</button>`}
+  return h};
+function render(){document.querySelector('main').innerHTML=Object.entries(variants).map(([k,[n,d]])=>`<section class="${k}"><h2>${n}</h2><p>${d}</p>${['dark','light'].map(t=>`<div class="phone ${t}"><div class="title">Prosinec 2026</div><div class="grid">${cal()}</div></div>`).join('')}</section>`).join('')}
+document.querySelector('main').onclick=e=>{const b=e.target.closest('.day');if(b){selected=+b.dataset.d;render()}};
+render();
+</script></html>
