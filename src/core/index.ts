@@ -8,7 +8,6 @@ export { CURRENCIES, LANGUAGES, languageFor, TIME_STEPS } from './data';
 export { TIME_PROBLEMS } from './entry';
 export type { App, BackupView, CalendarDay, Change, DayView, DeleteResult, Edges, EntryView, FolderBackupsResult, HeaderProblem, InvoicedResult, MonthSummary, MonthView, PickFolderResult, RateProblem, RateResult, ReplaceResult, SaveResult, SettingsResult, TimeRangeView, Timesheet } from './app';
 export type { BackupFile, BackupFolders, Extent, FolderBackups } from './backup';
-export type { Converters } from './format';
 export type { EntryMode, PickedFolder } from './phone';
 export type { AppFiles } from './store';
 export type { Currency, Day, Entry, EntryTime, Language, MonthId, Settings, Time } from './data';

@@ -1,6 +1,6 @@
 import { isEmpty, type Data, type Day } from './data';
 import { normalize } from './entry';
-import { parseBackup, type Converters } from './format';
+import { parseBackup } from './format';
 import type { BackupRecord, PickedFolder } from './phone';
 
 /** The folders picked on the phone, by URI. A slow one holds up only the Backup. */
@@ -23,16 +23,12 @@ type FoundFile = { text: string | null; backup: Data | 'unreadable' | 'newer' };
 export type FoundFiles = { current: FoundFile | null; previous: FoundFile | null };
 
 /** Rejects when the folder can't be listed */
-export async function findBackups(
-  folders: BackupFolders,
-  uri: string,
-  converters: Converters,
-): Promise<FoundFiles> {
+export async function findBackups(folders: BackupFolders, uri: string): Promise<FoundFiles> {
   const names = await folders.names(uri);
   const find = async (name: string): Promise<FoundFile | null> => {
     if (!names.includes(name)) return null;
     const text = await folders.read(uri, name).catch(() => null);
-    return { text, backup: text === null ? 'unreadable' : parseBackup(text, converters) };
+    return { text, backup: text === null ? 'unreadable' : parseBackup(text) };
   };
   return { current: await find(CURRENT_FILE), previous: await find(PREVIOUS_FILE) };
 }
@@ -104,9 +100,14 @@ export function describeFolder(folder: PickedFolder, found: FoundFiles, data: Da
   return { folder, files, app: isEmpty(data) ? null : extentOf(data), blocked };
 }
 
-/** Every Month and Entry, comparable as text */
+/** Every Month, Expense, Deduction and Entry, comparable as text */
 const partsOf = ({ months, entries }: Data): string[] => [
   ...months.map(({ month, hourlyRate, invoiced }) => JSON.stringify([month, hourlyRate, invoiced])),
+  ...months.flatMap(({ month, expensesAndDeductions }) =>
+    expensesAndDeductions.map(({ id, kind, description, amount }) =>
+      JSON.stringify([month, id, kind, description.trim(), amount]),
+    ),
+  ),
   ...entries.map((entry) => JSON.stringify([entry.id, normalize(entry)])),
 ];
 
@@ -117,7 +118,7 @@ export const isUnchanged = (now: FolderBackups, shown: FolderBackups) =>
   now.files.length === shown.files.length &&
   now.files.every(({ file, text }, i) => file === shown.files[i]?.file && text === shown.files[i].text);
 
-/** The data as it was before the first change of `day`; `null` when it needs no copy */
+/** The data as it was before the first change of `day`, maybe in an older format; `null` when it needs no copy */
 export type DayStart = { day: Day; data: Data | null };
 
 type Source = {

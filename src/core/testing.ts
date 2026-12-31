@@ -1,4 +1,4 @@
-import { openApp, type AppFiles, type BackupFolders, type Converters } from './index';
+import { openApp, type AppFiles, type BackupFolders } from './index';
 
 /**
  * Counts the steps of every write, private or in a folder, and breaks one: `crash` stops there for good,
@@ -138,7 +138,6 @@ export async function startApp({
   now = NOW,
   ids = 'id',
   phoneLanguage = 'cs',
-  converters = undefined as Converters | undefined,
 } = {}) {
   let last = 0;
   const clock = { now };
@@ -148,6 +147,6 @@ export async function startApp({
     clock: () => clock.now,
     newId: () => `${ids}-${++last}`,
     phoneLanguage,
-  }, converters);
+  });
   return { app, files, folders, clock };
 }

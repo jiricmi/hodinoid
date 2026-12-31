@@ -5,8 +5,7 @@ import {
 import { dayOf, isDay, lastDayOf, monthAfter, monthOf, weeksOf } from './calendar';
 import { emptyData, isEmpty, type Data, type Day, type Entry, type EntryTime, type Month, type MonthId, type Settings, type Time } from './data';
 import { findProblems, findTimeProblem, normalize, type EntryDraft, type EntryProblem } from './entry';
-import { CONVERTERS, type Converters } from './format';
-import { amountToInvoice, parseHourlyRate } from './money';
+import { amountToInvoice, parseAmount } from './money';
 import { withHourlyRate, withInvoiced, withMonthOpened } from './month';
 import { defaultTimes, timesOf, type FormTimes } from './entryForm';
 import { readPhoneState, writePhoneState, type BackupRecord, type EntryMode, type PhoneState, type PickedFolder } from './phone';
@@ -194,11 +193,8 @@ export type App = {
 };
 
 /** Reads the stored data. Rejects when there is some but it can't be read. */
-export async function openApp(
-  { files, folders, clock, newId, phoneLanguage }: Edges,
-  converters: Converters = CONVERTERS,
-): Promise<App> {
-  const stored = await readData(files, converters);
+export async function openApp({ files, folders, clock, newId, phoneLanguage }: Edges): Promise<App> {
+  const stored = await readData(files);
   const undo = await openUndo(files, folders, stored?.text ?? null);
   let data = stored?.data ?? emptyData(newId(), phoneLanguage);
   let dayStart = await readDayStart(files);
@@ -353,7 +349,7 @@ export async function openApp(
     return phone.backup.lastBackup ? 'on' : 'pending';
   }
 
-  const lookInto = (folder: PickedFolder) => findBackups(folders, folder.uri, converters);
+  const lookInto = (folder: PickedFolder) => findBackups(folders, folder.uri);
 
   /** Does it unless the folder changed since it was shown; `replace` gets what is in it */
   function replaceShown(
@@ -379,10 +375,10 @@ export async function openApp(
   const entriesOf = (month: MonthId) =>
     data.entries.filter((entry) => monthOf(entry.day) === month).map(viewOf);
   const checkHourlyRate = (text: string) =>
-    text.trim() === '' || parseHourlyRate(text) ? null : 'hourlyRateInvalid';
+    text.trim() === '' || parseAmount(text) ? null : 'hourlyRateInvalid';
 
   const withRateTyped = (months: Month[], month: MonthId, text: string) =>
-    withHourlyRate(months, month, parseHourlyRate(text), monthOf(today()));
+    withHourlyRate(months, month, parseAmount(text), monthOf(today()));
 
   const checkTimesheetHeader = (text: string) =>
     headerLines(text).length > MAX_HEADER_LINES ? 'timesheetHeaderTooLong' : null;

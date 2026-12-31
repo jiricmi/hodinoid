@@ -4,12 +4,9 @@ import { DAY_MINUTES, isTime } from './time';
 
 export type EntryDraft = { day: Day; description: string } & EntryTime;
 
-export type EntryProblem =
-  | 'dayInvalid'
-  | 'dayTooLate'
-  | 'descriptionMissing'
-  | 'descriptionTooLong'
-  | TimeProblem;
+export type EntryProblem = 'dayInvalid' | 'dayTooLate' | DescriptionProblem | TimeProblem;
+
+export type DescriptionProblem = 'descriptionMissing' | 'descriptionTooLong';
 
 export const TIME_PROBLEMS = ['durationOutOfRange', 'timeInvalid', 'endEqualsStart'] as const;
 
@@ -30,11 +27,17 @@ export function findProblems(draft: EntryDraft, lastDay: Day): EntryProblem[] {
   const problems: EntryProblem[] = [];
   if (!isDay(day)) problems.push('dayInvalid');
   else if (day > lastDay) problems.push('dayTooLate');
-  if (!description) problems.push('descriptionMissing');
-  else if ([...description].length > MAX_DESCRIPTION) problems.push('descriptionTooLong');
+  const descriptionProblem = findDescriptionProblem(description);
+  if (descriptionProblem) problems.push(descriptionProblem);
   const timeProblem = findTimeProblem(draft);
   if (timeProblem) problems.push(timeProblem);
   return problems;
+}
+
+/** Of an Entry, Expense or Deduction; expects it trimmed */
+export function findDescriptionProblem(description: string): DescriptionProblem | null {
+  if (!description) return 'descriptionMissing';
+  return [...description].length > MAX_DESCRIPTION ? 'descriptionTooLong' : null;
 }
 
 export function findTimeProblem(time: EntryTime): TimeProblem | null {

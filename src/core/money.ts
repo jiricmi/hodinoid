@@ -1,7 +1,7 @@
-/** Exact decimal arithmetic for the Hourly Rate and the Amount to Invoice; both are strings like `650.00` */
+/** Exact decimal arithmetic for the Hourly Rate and other amounts; all are strings like `650.00` */
 
-/** What the user typed, comma or point, as a decimal string; `null` when it can't be an Hourly Rate */
-export function parseHourlyRate(text: string): string | null {
+/** What the user typed, comma or point, as a decimal string; `null` when it can't be an Hourly Rate, Expense or Deduction */
+export function parseAmount(text: string): string | null {
   const [, whole, fraction = ''] = /^(\d+)(?:[.,](\d{0,2}))?$/.exec(text.trim()) ?? [];
   if (whole === undefined) return null;
   const hundredths = BigInt(whole + fraction.padEnd(2, '0'));
