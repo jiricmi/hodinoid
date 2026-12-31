@@ -1,10 +1,11 @@
-import { memo, type ReactNode } from 'react';
+import { memo, use, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated, { useAnimatedStyle, useDerivedValue } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useDerivedValue, type SharedValue } from 'react-native-reanimated';
 import type { CalendarDay, Day, MonthView } from '../core';
 import { formatDay, formatDuration } from '../texts/format';
 import { useApp, useTexts } from './AppContext';
 import type { Kind, Pager } from './pagers';
+import { part, SplashClock } from './splashClock';
 import { fonts, useColors } from './theme';
 
 const ROW = 53;
@@ -197,6 +198,7 @@ type DayContentProps = { day: CalendarDay; filled: boolean };
 function DayContent({ day: { day, totalMinutes, overlapping }, filled }: DayContentProps) {
   const colors = useColors();
   const today = useApp().today() === day;
+  const splash = use(SplashClock);
 
   const dateColor = filled ? colors.onAccent : today ? colors.text : colors.muted;
   const totalColor = filled
@@ -204,6 +206,16 @@ function DayContent({ day: { day, totalMinutes, overlapping }, filled }: DayCont
     : totalMinutes > 4 * 60
       ? colors.accent
       : colors.text;
+
+  const total = totalMinutes > 0 && (
+    <Text
+      numberOfLines={1}
+      adjustsFontSizeToFit
+      allowFontScaling={false}
+      style={[styles.total, totalSize(totalMinutes), { color: totalColor }]}>
+      {formatDuration(totalMinutes)}
+    </Text>
+  );
 
   return (
     <>
@@ -219,17 +231,19 @@ function DayContent({ day: { day, totalMinutes, overlapping }, filled }: DayCont
           !
         </Text>
       )}
-      {totalMinutes > 0 && (
-        <Text
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          allowFontScaling={false}
-          style={[styles.total, totalSize(totalMinutes), { color: totalColor }]}>
-          {formatDuration(totalMinutes)}
-        </Text>
-      )}
+      {total && splash ? <ComingIn clock={splash} date={Number(day.slice(8))}>{total}</ComingIn> : total}
     </>
   );
+}
+
+/** Grows in as the splash uncovers the calendar, one Day after another */
+function ComingIn({ clock, date, children }: { clock: SharedValue<number>; date: number; children: ReactNode }) {
+  const style = useAnimatedStyle(() => {
+    const x = part(clock.value, 1230 + date * 6, 1440 + date * 6) - 1;
+    // Goes a little over its size and back
+    return { opacity: x > -1 ? 1 : 0, transform: [{ scale: 1 + 0.65 * (2.2 * x ** 3 + 1.2 * x ** 2) }] };
+  });
+  return <Animated.View style={style}>{children}</Animated.View>;
 }
 
 /** The more hours, the bigger the number */
