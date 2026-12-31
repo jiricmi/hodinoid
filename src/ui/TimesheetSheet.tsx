@@ -2,7 +2,7 @@ import { type ComponentRef, useRef, useState } from 'react';
 import { Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { sharePdf } from '../adapters/sharePdf';
 import type { MonthView } from '../core';
-import { formatAmount, formatDuration, formatMonth, formatTypedRate } from '../texts/format';
+import { formatAmount, formatDuration, formatMonth, formatTypedAmount } from '../texts/format';
 import { useApp, useTexts } from './AppContext';
 import { BottomSheet } from './BottomSheet';
 import { Button } from './Button';
@@ -21,7 +21,7 @@ export function TimesheetSheet({ month, onClose }: Props) {
   const colors = useColors();
   /** The Hourly Rate as typed; `null` while untouched */
   const [typed, setTyped] = useState<string | null>(null);
-  const current = month.hourlyRate ? formatTypedRate(t, month.hourlyRate) : '';
+  const current = month.hourlyRate ? formatTypedAmount(t, month.hourlyRate) : '';
   const text = typed ?? current;
   const unsaved = text !== current;
 
@@ -124,18 +124,11 @@ function HourlyRate({ month: { month, opened }, text, unsaved, onType }: HourlyR
   );
 }
 
-function SharePdf({
-  month: { month, days, expensesAndDeductions },
-  disabled,
-}: {
-  month: MonthView;
-  disabled: boolean;
-}) {
+function SharePdf({ month: { month, hasTimesheet }, disabled }: { month: MonthView; disabled: boolean }) {
   const app = useApp();
   const t = useTexts();
   const [sharing, setSharing] = useState(false);
   const [notShared, setNotShared] = useState(false);
-  const hasTimesheet = days.length > 0 || expensesAndDeductions.length > 0;
   const canShare = hasTimesheet && !disabled && !sharing;
 
   async function share() {

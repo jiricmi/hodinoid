@@ -60,6 +60,8 @@ export type MonthView = {
   /** The Amount to Invoice, a decimal string, below zero e.g. `-371.00`; `null` without an Hourly Rate */
   amount: string | null;
   invoiced: boolean;
+  /** Whether there is anything for a Timesheet: an Entry, an Expense or a Deduction */
+  hasTimesheet: boolean;
   /** In the order they were added, across both kinds */
   expensesAndDeductions: ExpenseOrDeduction[];
   /** Only Days with Entries, in order */
@@ -160,7 +162,7 @@ export type App = {
   /** What is wrong with the Timesheet header as typed; `null` when it can be saved */
   checkTimesheetHeader(header: string): HeaderProblem | null;
   month(month: MonthId): MonthView;
-  /** In the UI language; `null` when the Month has no Entry, Expense or Deduction */
+  /** In the UI language; `null` when the Month's `hasTimesheet` is false */
   timesheet(month: MonthId): Timesheet | null;
   /** Opened Months only, newest first */
   monthList(): MonthSummary[];
@@ -505,6 +507,7 @@ export async function openApp({ files, folders, clock, newId, phoneLanguage }: E
         hourlyRate,
         ...totalsOf(entries, hourlyRate, expensesAndDeductions),
         invoiced: stored?.invoiced ?? false,
+        hasTimesheet: days.length > 0 || expensesAndDeductions.length > 0,
         expensesAndDeductions,
         days,
         weeks,
@@ -513,7 +516,7 @@ export async function openApp({ files, folders, clock, newId, phoneLanguage }: E
 
     timesheet(month) {
       const view = app.month(month);
-      if (view.days.length === 0 && view.expensesAndDeductions.length === 0) return null;
+      if (!view.hasTimesheet) return null;
       return {
         fileName: timesheetFileName(month, data.settings),
         html: timesheetHtml(view, data.settings),

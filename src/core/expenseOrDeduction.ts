@@ -14,10 +14,8 @@ export function normalizeExpenseOrDeduction(draft: ExpenseOrDeductionDraft): Exp
 }
 
 /** Whether saving the draft would change nothing */
-export function isSameExpenseOrDeduction(stored: ExpenseOrDeduction, draft: ExpenseOrDeductionDraft): boolean {
-  const { kind, description, amount } = normalizeExpenseOrDeduction(draft);
-  return kind === stored.kind && description === stored.description && amount === stored.amount;
-}
+export const isSameExpenseOrDeduction = (stored: ExpenseOrDeduction, draft: ExpenseOrDeductionDraft): boolean =>
+  JSON.stringify(normalizeExpenseOrDeduction(stored)) === JSON.stringify(normalizeExpenseOrDeduction(draft));
 
 /** Expects a normalized draft */
 export function findExpenseOrDeductionProblems(draft: ExpenseOrDeductionDraft): ExpenseOrDeductionProblem[] {

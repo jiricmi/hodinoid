@@ -1,5 +1,6 @@
 import type { Currency, Day, ExpenseOrDeduction, MonthId } from '../core';
 import { dayOf, weekdayOf } from '../core/calendar';
+import { signedAmount } from '../core/money';
 import type { Texts } from './index';
 
 /** `90` → `1:30` */
@@ -44,9 +45,9 @@ export function formatSignedAmount(t: Texts, amount: string, currency: Currency)
 /** An Expense with a `+`, a Deduction with a `−` */
 export const formatExpenseOrDeduction = (
   t: Texts,
-  { kind, amount }: Pick<ExpenseOrDeduction, 'kind' | 'amount'>,
+  expenseOrDeduction: Pick<ExpenseOrDeduction, 'kind' | 'amount'>,
   currency: Currency,
-) => formatSignedAmount(t, kind === 'deduction' ? `-${amount}` : amount, currency);
+) => formatSignedAmount(t, signedAmount(expenseOrDeduction), currency);
 
 /** `30764.50` → `30,764.50`; never below zero, the sign goes before the Currency */
 export function formatDecimal(t: Texts, decimal: string) {
@@ -54,8 +55,8 @@ export function formatDecimal(t: Texts, decimal: string) {
   return t.decimal(whole.split(/(?=(?:\d{3})+$)/), fraction);
 }
 
-/** `1650.00` → `1650`, `1650.50` → `1650.50`: the way it is typed */
-export function formatTypedRate(t: Texts, rate: string) {
-  const [whole, fraction] = rate.split('.') as [string, string];
+/** `1650.00` → `1650`, `1650.50` → `1650.50`: the way it is typed; for the Hourly Rate, Expenses and Deductions */
+export function formatTypedAmount(t: Texts, amount: string) {
+  const [whole, fraction] = amount.split('.') as [string, string];
   return fraction === '00' ? whole : t.decimal([whole], fraction);
 }

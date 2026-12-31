@@ -1,7 +1,7 @@
 import { type ComponentRef, useRef, useState } from 'react';
 import { Keyboard, Pressable, StyleSheet, Text, TextInput } from 'react-native';
 import type { ExpenseOrDeduction, ExpenseOrDeductionDraft, Kind, MonthId } from '../core';
-import { formatExpenseOrDeduction, formatTypedRate } from '../texts/format';
+import { formatExpenseOrDeduction, formatTypedAmount } from '../texts/format';
 import { useApp, useTexts } from './AppContext';
 import { BottomSheet } from './BottomSheet';
 import { Button } from './Button';
@@ -40,7 +40,7 @@ export function ExpenseOrDeductionForm({ month, kind, stored, onClose }: Props) 
   const draft: ExpenseOrDeductionDraft = {
     kind,
     description: description ?? stored?.description ?? '',
-    amount: amount ?? (stored ? formatTypedRate(t, stored.amount) : ''),
+    amount: amount ?? (stored ? formatTypedAmount(t, stored.amount) : ''),
   };
   const problems = app.checkExpenseOrDeduction(draft);
   const amountProblem = problems.find((problem) => problem === 'amountInvalid');

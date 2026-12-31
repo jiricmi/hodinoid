@@ -284,6 +284,19 @@ describe('Restore from the folder in use', () => {
     }
   });
 
+  test('keeps the spaces around a Description, and an edit that changes nothing still does not ask', async () => {
+    const spaced = { ...fuel, description: ' fuel ' };
+    const { app, found } = await pickB({ current: backupOf('theirs', withExpenses(spaced)) });
+    expect(await app.restore(found, 'current')).toEqual({ ok: true });
+    expect(app.month('2026-11')).toMatchObject({ invoiced: true, expensesAndDeductions: [spaced] });
+
+    const affected = (changed: object) =>
+      app.invoicedAffected({ month: '2026-11', expenseOrDeduction: { ...spaced, kind: 'expense', ...changed }, id: 'fuel' });
+    expect(affected({})).toEqual([]);
+    expect(affected({ amount: '1240' })).toEqual([]);
+    expect(affected({ amount: '5' })).toEqual(['2026-11']);
+  });
+
   test('a damaged current file is reported, the previous one still works', async () => {
     const { app, files, folders } = await twoDays();
     folders.folders.get('uri:a')!.set(CURRENT, '{"formatVersion":2,"entr');
