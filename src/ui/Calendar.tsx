@@ -223,7 +223,7 @@ function DayContent({ day: { day, totalMinutes, overlapping }, filled }: DayCont
         <Text
           numberOfLines={1}
           adjustsFontSizeToFit
-          maxFontSizeMultiplier={1}
+          allowFontScaling={false}
           style={[styles.total, totalSize(totalMinutes), { color: totalColor }]}>
           {formatDuration(totalMinutes)}
         </Text>
@@ -260,7 +260,8 @@ const styles = StyleSheet.create({
   future: { opacity: 0.5 },
   square: { position: 'absolute', left: 0, height: ROW, overflow: 'hidden' },
   filled: { borderColor: 'transparent' },
-  date: { ...fonts.condensed, fontSize: 13, lineHeight: 17, paddingLeft: 3, paddingTop: 1 },
+  // No lineHeight: on Android it would grow past `maxFontSizeMultiplier`
+  date: { ...fonts.condensed, fontSize: 13, includeFontPadding: false, paddingLeft: 3, paddingTop: 2 },
   badge: {
     ...fonts.running,
     position: 'absolute',
