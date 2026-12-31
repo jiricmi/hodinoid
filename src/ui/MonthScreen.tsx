@@ -131,7 +131,8 @@ export function MonthScreen() {
             const day = months(id).initialDay;
             go(day);
             setListOpen(false);
-            announce(day);
+            // Not before the list's window is gone: the screen reader would talk over it
+            setTimeout(announce, 500, day);
           }}
           onClose={() => setListOpen(false)}
         />

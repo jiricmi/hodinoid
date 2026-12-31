@@ -4,7 +4,7 @@
  * Every page has a fixed slot number and lies at (slot - position) pages, so a change of the selection moves
  * nothing on screen. Only the position animates, on the UI thread; React puts pages around it.
  */
-import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
@@ -84,9 +84,8 @@ export function usePagers({ start, width, step }: Options) {
     reach: { month: [false, false], day: [false, false] },
     crosses: [false, false],
   });
-  /** The running swipe: the offset and the finger where it began, and whether it moves the Months */
+  /** The running swipe: the offset where it began, and whether it moves the Months */
   const from = useSharedValue(0);
-  const origin = useSharedValue(0);
   const movesMonths = useSharedValue(false);
 
   const update = useCallback((next: Selection) => setSelection((latest.current = next)), []);
@@ -137,107 +136,112 @@ export function usePagers({ start, width, step }: Options) {
     if (daySlot === latest.current.slots.day) onStill();
   }, [onStill]);
 
-  /** Both positions always end together, so the Days' one reports */
-  const settle = (kind: Kind, velocity = 0) => {
-    'worklet';
-    const slot = target.value[kind];
-    const position = kind === 'month' ? monthPosition : dayPosition;
-    // Without a velocity it keeps the one of the running animation
-    position.value = withSpring(slot, velocity ? { ...SPRING, velocity } : SPRING, (finished) => {
-      if (finished && kind === 'day') scheduleOnRN(onSettled, slot);
-    });
-  };
-
-  const sendTo = (slots: Slots) => {
-    'worklet';
-    target.value = slots;
-    for (const kind of ['month', 'day'] as const) {
+  // Stable, so that a render during a swipe doesn't configure the gestures anew
+  const { sendTo, byMonth, byDay } = useMemo(() => {
+    /** Both positions always end together, so the Days' one reports */
+    const settle = (kind: Kind, velocity = 0) => {
+      'worklet';
+      const slot = target.value[kind];
       const position = kind === 'month' ? monthPosition : dayPosition;
-      // After many quick taps never more than a page and a half behind
-      const behind = slots[kind] - position.value;
-      if (Math.abs(behind) > 1.5) position.value = slots[kind] - Math.sign(behind) * 1.5;
-      settle(kind);
-    }
-  };
+      // Without a velocity it keeps the one of the running animation
+      position.value = withSpring(slot, velocity ? { ...SPRING, velocity } : SPRING, (finished) => {
+        if (finished && kind === 'day') scheduleOnRN(onSettled, slot);
+      });
+    };
 
-  /** `null` until React catches up with the last swipe */
-  const known = () => {
-    'worklet';
-    const { slots } = around.value;
-    return slots.month === target.value.month && slots.day === target.value.day ? around.value : null;
-  };
-  /** A guess while not known; React corrects a wrong one */
-  const canGo = (by: Kind, offset: number) => {
-    'worklet';
-    return known()?.reach[by][offset > 0 ? 1 : 0] ?? true;
-  };
-  const crosses = (offset: number) => {
-    'worklet';
-    return offset !== 0 && (known()?.crosses[offset > 0 ? 1 : 0] ?? false);
-  };
+    const sendTo = (slots: Slots) => {
+      'worklet';
+      target.value = slots;
+      for (const kind of ['month', 'day'] as const) {
+        const position = kind === 'month' ? monthPosition : dayPosition;
+        // After many quick taps never more than a page and a half behind
+        const behind = slots[kind] - position.value;
+        if (Math.abs(behind) > 1.5) position.value = slots[kind] - Math.sign(behind) * 1.5;
+        settle(kind);
+      }
+    };
 
-  const swipe = (by: Kind) => ({
-    activeOffsetX: [-10, 10] as [number, number],
-    failOffsetY: [-12, 12] as [number, number],
-    maxPointers: 1,
-    onActivate: (e: { translationX: number }) => {
+    /** `null` until React catches up with the last swipe */
+    const known = () => {
       'worklet';
-      cancelAnimation(monthPosition);
-      cancelAnimation(dayPosition);
-      // The other kind of swipe may show other pages, and may not move the Months: let it end first
-      if (swipedBy.value !== by) {
-        monthPosition.value = target.value.month;
-        dayPosition.value = target.value.day;
-        swipedBy.value = by;
-      }
-      from.value = clamp(dayPosition.value - target.value.day);
-      origin.value = e.translationX;
-      movesMonths.value = by === 'month' || monthPosition.value !== target.value.month;
-      scheduleOnRN(onStill);
-    },
-    onUpdate: (e: { translationX: number }) => {
+      const { slots } = around.value;
+      return slots.month === target.value.month && slots.day === target.value.day ? around.value : null;
+    };
+    /** A guess while not known; React corrects a wrong one */
+    const canGo = (by: Kind, offset: number) => {
       'worklet';
-      let offset = from.value - (e.translationX - origin.value) / stride;
-      if (!canGo(by, offset)) {
-        const most = (GIVE * width) / stride;
-        const pulled = Math.abs(offset);
-        offset = Math.sign(offset) * most * (1 - 1 / ((pulled * 0.6) / most + 1));
-      }
-      offset = clamp(offset);
-      dayPosition.value = target.value.day + offset;
-      if (by === 'month' || crosses(offset)) {
-        movesMonths.value = true;
-        monthPosition.value = target.value.month + offset;
-      } else if (movesMonths.value) {
-        movesMonths.value = false;
-        monthPosition.value = target.value.month;
-      }
-    },
-    onDeactivate: (e: { translationX: number; velocityX: number; canceled: boolean }) => {
+      return known()?.reach[by][offset > 0 ? 1 : 0] ?? true;
+    };
+    const crosses = (offset: number) => {
       'worklet';
-      const direction = e.translationX < 0 ? 1 : -1;
-      const counts =
-        Math.abs(e.velocityX) >= FLICK
-          ? e.velocityX * e.translationX > 0
-          : Math.abs(e.translationX) >= DISTANCE * width;
-      const free = canGo(by, direction);
-      if (!e.canceled && counts && free) {
-        const crossed = by === 'month' || crosses(direction);
-        target.value = {
-          month: target.value.month + (crossed ? direction : 0),
-          day: target.value.day + direction,
-        };
-        movesMonths.value ||= crossed;
-        scheduleOnRN(onSwipe, by, direction, target.value);
-      }
-      // At the end the content is slower than the finger, whose speed would pull it out further
-      const velocity = e.canceled || !free ? 0 : -e.velocityX / stride;
-      settle('day', velocity);
-      if (movesMonths.value) settle('month', velocity);
-    },
-  });
-  const swipeMonths = usePanGesture(swipe('month'));
-  const swipeDays = usePanGesture(swipe('day'));
+      return offset !== 0 && (known()?.crosses[offset > 0 ? 1 : 0] ?? false);
+    };
+
+    const swipe = (by: Kind) => ({
+      activeOffsetX: [-10, 10] as [number, number],
+      failOffsetY: [-12, 12] as [number, number],
+      maxPointers: 1,
+      onActivate: () => {
+        'worklet';
+        cancelAnimation(monthPosition);
+        cancelAnimation(dayPosition);
+        // The other kind of swipe may show other pages, and may not move the Months: let it end first
+        if (swipedBy.value !== by) {
+          monthPosition.value = target.value.month;
+          dayPosition.value = target.value.day;
+          swipedBy.value = by;
+        }
+        from.value = clamp(dayPosition.value - target.value.day);
+        movesMonths.value = by === 'month' || monthPosition.value !== target.value.month;
+        scheduleOnRN(onStill);
+      },
+      onUpdate: (e: { translationX: number }) => {
+        'worklet';
+        let offset = from.value - e.translationX / stride;
+        if (!canGo(by, offset)) {
+          const most = (GIVE * width) / stride;
+          const pulled = Math.abs(offset);
+          offset = Math.sign(offset) * most * (1 - 1 / ((pulled * 0.6) / most + 1));
+        }
+        offset = clamp(offset);
+        dayPosition.value = target.value.day + offset;
+        if (by === 'month' || crosses(offset)) {
+          movesMonths.value = true;
+          monthPosition.value = target.value.month + offset;
+        } else if (movesMonths.value) {
+          movesMonths.value = false;
+          monthPosition.value = target.value.month;
+        }
+      },
+      onDeactivate: (e: { translationX: number; velocityX: number; canceled: boolean }) => {
+        'worklet';
+        const direction = e.translationX < 0 ? 1 : -1;
+        const counts =
+          Math.abs(e.velocityX) >= FLICK
+            ? e.velocityX * e.translationX > 0
+            : Math.abs(e.translationX) >= DISTANCE * width;
+        const free = canGo(by, direction);
+        if (!e.canceled && counts && free) {
+          const crossed = by === 'month' || crosses(direction);
+          target.value = {
+            month: target.value.month + (crossed ? direction : 0),
+            day: target.value.day + direction,
+          };
+          movesMonths.value ||= crossed;
+          scheduleOnRN(onSwipe, by, direction, target.value);
+        }
+        // At the end the content is slower than the finger, whose speed would pull it out further
+        const velocity = e.canceled || !free ? 0 : -e.velocityX / stride;
+        settle('day', velocity);
+        if (movesMonths.value) settle('month', velocity);
+      },
+    });
+
+    return { sendTo, byMonth: swipe('month'), byDay: swipe('day') };
+    // The rest never changes
+  }, [stride, width]);
+  const swipeMonths = usePanGesture(byMonth);
+  const swipeDays = usePanGesture(byDay);
 
   const { day, slots, moving, push } = selection;
   useLayoutEffect(() => {
