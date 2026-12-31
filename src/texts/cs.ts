@@ -129,6 +129,10 @@ export const cs: Texts = {
   add_deduction: 'Přidat srážku',
   new_expense: 'Nový výdaj',
   new_deduction: 'Nová srážka',
+  edit_expense: 'Upravit výdaj',
+  edit_deduction: 'Upravit srážku',
+  delete_expense: 'Smazat tento výdaj?',
+  delete_deduction: 'Smazat tuto srážku?',
   amount: 'Částka',
 
   invoiced: 'Vyfakturováno',

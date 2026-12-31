@@ -13,6 +13,12 @@ export function normalizeExpenseOrDeduction(draft: ExpenseOrDeductionDraft): Exp
   return { kind, description: description.trim(), amount: parseAmount(amount) ?? amount };
 }
 
+/** Whether saving the draft would change nothing */
+export function isSameExpenseOrDeduction(stored: ExpenseOrDeduction, draft: ExpenseOrDeductionDraft): boolean {
+  const { kind, description, amount } = normalizeExpenseOrDeduction(draft);
+  return kind === stored.kind && description === stored.description && amount === stored.amount;
+}
+
 /** Expects a normalized draft */
 export function findExpenseOrDeductionProblems(draft: ExpenseOrDeductionDraft): ExpenseOrDeductionProblem[] {
   const problems: ExpenseOrDeductionProblem[] = [];

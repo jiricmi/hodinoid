@@ -3,14 +3,14 @@ import {
   type BackupFile, type BackupFolders, type DayStart, type FolderBackups, type FoundFiles,
 } from './backup';
 import { dayOf, isDay, isMonth, lastDayOf, monthAfter, monthOf, weeksOf } from './calendar';
-import { emptyData, isEmpty, type Data, type Day, type Entry, type EntryTime, type ExpenseOrDeduction, type Month, type MonthId, type Settings, type Time } from './data';
+import { emptyData, isEmpty, type Data, type Day, type Entry, type EntryTime, type ExpenseOrDeduction, type Kind, type Month, type MonthId, type Settings, type Time } from './data';
 import { findProblems, findTimeProblem, normalize, type EntryDraft, type EntryProblem } from './entry';
 import { amountForHours, amountToInvoice, parseAmount } from './money';
 import {
-  findExpenseOrDeductionProblems, normalizeExpenseOrDeduction,
+  findExpenseOrDeductionProblems, isSameExpenseOrDeduction, normalizeExpenseOrDeduction,
   type ExpenseOrDeductionDraft, type ExpenseOrDeductionProblem,
 } from './expenseOrDeduction';
-import { withExpenseOrDeduction, withHourlyRate, withInvoiced, withMonthOpened } from './month';
+import { withExpenseOrDeduction, withHourlyRate, withInvoiced, withMonthOpened, withoutExpenseOrDeduction } from './month';
 import { defaultTimes, timesOf, type FormTimes } from './entryForm';
 import { readPhoneState, writePhoneState, type BackupRecord, type EntryMode, type PhoneState, type PickedFolder } from './phone';
 import { overlappingDays, overlapsOf } from './overlap';
@@ -78,7 +78,13 @@ export type SaveResult =
 
 export type DeleteResult = { ok: true } | { ok: false; reason: 'entryNotFound' | 'notStored' };
 
-export type ExpenseOrDeductionResult = { ok: true } | { ok: false; reason: 'invalid' | 'notStored' };
+export type ExpenseOrDeductionResult =
+  | { ok: true }
+  | { ok: false; reason: 'invalid' | 'expenseOrDeductionNotFound' | 'notStored' };
+
+export type DeleteExpenseOrDeductionResult =
+  | { ok: true }
+  | { ok: false; reason: 'expenseOrDeductionNotFound' | 'notStored' };
 
 export type RateProblem = 'amountInvalid';
 
@@ -86,12 +92,16 @@ export type RateResult =
   | { ok: true }
   | { ok: false; reason: 'invalid' | 'monthNotOpened' | 'notStored' };
 
-/** A change about to be made: what goes to `saveEntry`, `deleteEntry`, `setHourlyRate` or `saveExpenseOrDeduction` */
+/**
+ * A change about to be made: what goes to `saveEntry`, `deleteEntry`, `setHourlyRate`, `saveExpenseOrDeduction`
+ * or `deleteExpenseOrDeduction`
+ */
 export type Change =
   | { save: EntryDraft; id?: string }
   | { delete: string }
   | { month: MonthId; hourlyRate: string }
-  | { month: MonthId; expenseOrDeduction: ExpenseOrDeductionDraft };
+  | { month: MonthId; expenseOrDeduction: ExpenseOrDeductionDraft; id?: string }
+  | { month: MonthId; deleteExpenseOrDeduction: string };
 
 export type InvoicedResult = { ok: true } | { ok: false; reason: 'monthNotOpened' | 'notStored' };
 
@@ -165,16 +175,24 @@ export type App = {
   previewTime(draft: EntryDraft): { minutes: number; endDay: Day } | null;
   /** The stored Entries the draft's Time Range overlaps, in time order. With an `id`, that one is left out. */
   overlaps(draft: EntryDraft, id?: string): TimeRangeView[];
-  /** Up to 6 Descriptions containing what is typed, most recently used first; without the very one typed */
-  recentDescriptions(typed: string): string[];
+  /**
+   * Up to 6 Descriptions containing what is typed, most recently used first; without the very one typed.
+   * Those of Entries, or with a `kind` those of Expenses or of Deductions, the latest Month first.
+   */
+  recentDescriptions(typed: string, kind?: Kind): string[];
   /** Adds a new Entry, or with an `id` replaces everything but the UUID of a stored one */
   saveEntry(draft: EntryDraft, id?: string): Promise<SaveResult>;
   deleteEntry(id: string): Promise<DeleteResult>;
 
   /** What is wrong with the draft; empty when it can be saved */
   checkExpenseOrDeduction(draft: ExpenseOrDeductionDraft): ExpenseOrDeductionProblem[];
-  /** Adds a new one as the Month's last, and opens the Month if it isn't yet, at the latest the last reachable one */
-  saveExpenseOrDeduction(month: MonthId, draft: ExpenseOrDeductionDraft): Promise<ExpenseOrDeductionResult>;
+  /**
+   * Adds a new one as the Month's last, and opens the Month if it isn't yet, at the latest the last reachable one.
+   * With an `id` changes the Description and amount of a stored one, in its place; its kind can't be changed.
+   */
+  saveExpenseOrDeduction(month: MonthId, draft: ExpenseOrDeductionDraft, id?: string): Promise<ExpenseOrDeductionResult>;
+  /** The Month stays open even after its last one */
+  deleteExpenseOrDeduction(month: MonthId, id: string): Promise<DeleteExpenseOrDeductionResult>;
 
   /** What is wrong with the rate as typed; `null` when it can be saved */
   checkHourlyRate(rate: string): RateProblem | null;
@@ -390,6 +408,8 @@ export async function openApp({ files, folders, clock, newId, phoneLanguage }: E
   const checkExpenseOrDeduction = (draft: ExpenseOrDeductionDraft) =>
     findExpenseOrDeductionProblems(normalizeExpenseOrDeduction(draft));
   const findMonth = (month: MonthId) => data.months.find((m) => m.month === month);
+  const findExpenseOrDeduction = (month: MonthId, id: string) =>
+    findMonth(month)?.expensesAndDeductions.find((stored) => stored.id === id);
   const entriesOf = (month: MonthId) =>
     data.entries.filter((entry) => monthOf(entry.day) === month).map(viewOf);
   const checkHourlyRate = (text: string) =>
@@ -409,7 +429,15 @@ export async function openApp({ files, folders, clock, newId, phoneLanguage }: E
         .filter((m) => m.hourlyRate !== findMonth(m.month)?.hourlyRate)
         .map((m) => m.month);
     }
-    if ('expenseOrDeduction' in change) return [change.month];
+    if ('expenseOrDeduction' in change) {
+      const { month, expenseOrDeduction, id } = change;
+      const old = id === undefined ? undefined : findExpenseOrDeduction(month, id);
+      return old && isSameExpenseOrDeduction(old, expenseOrDeduction) ? [] : [month];
+    }
+    if ('deleteExpenseOrDeduction' in change) {
+      const { month, deleteExpenseOrDeduction: id } = change;
+      return findExpenseOrDeduction(month, id) ? [month] : [];
+    }
     const id = 'delete' in change ? change.delete : change.id;
     const old = id === undefined ? undefined : findEntry(id);
     const entries: EntryDraft[] = old ? [old] : [];
@@ -529,7 +557,7 @@ export async function openApp({ files, folders, clock, newId, phoneLanguage }: E
         .sort((a, b) => (a.day === b.day ? byStart(a, b) : a.day < b.day ? -1 : 1));
     },
 
-    recentDescriptions: (typed) => recentDescriptions(data.entries, typed),
+    recentDescriptions: (typed, kind) => recentDescriptions(data, typed, kind),
 
     async saveEntry(draft, id) {
       const problems = checkEntry(draft);
@@ -561,15 +589,27 @@ export async function openApp({ files, folders, clock, newId, phoneLanguage }: E
 
     checkExpenseOrDeduction,
 
-    async saveExpenseOrDeduction(month, draft) {
+    async saveExpenseOrDeduction(month, draft, id) {
       const reachable = isMonth(month) && month <= lastReachable().month;
       if (!reachable || checkExpenseOrDeduction(draft).length > 0) return { ok: false, reason: 'invalid' };
-      const added = { id: newId(), ...normalizeExpenseOrDeduction(draft) };
-      return store<never>((data) => ({
-        ...data,
-        months: withExpenseOrDeduction(withMonthOpened(data.months, month), month, added),
-      }));
+      const saved = { id: id ?? newId(), ...normalizeExpenseOrDeduction(draft) };
+      return store((data) => {
+        if (id !== undefined) {
+          const old = findExpenseOrDeduction(month, id);
+          if (!old) return 'expenseOrDeductionNotFound';
+          if (old.kind !== saved.kind) return 'invalid';
+        }
+        const months = withExpenseOrDeduction(withMonthOpened(data.months, month), month, saved);
+        return { ...data, months };
+      });
     },
+
+    deleteExpenseOrDeduction: (month, id) =>
+      store((data) =>
+        findExpenseOrDeduction(month, id)
+          ? { ...data, months: withoutExpenseOrDeduction(data.months, month, id) }
+          : 'expenseOrDeductionNotFound',
+      ),
 
     checkHourlyRate,
 
