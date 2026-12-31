@@ -12,9 +12,14 @@ export function ExpensesAndDeductions({ month }: { month: MonthView }) {
   const { currency } = useApp().settings();
   const t = useTexts();
   const colors = useColors();
-  /** The kind being added */
-  const [adding, setAdding] = useState<Kind | null>(null);
+  /** What the form is open for: a stored one, or a new one of the kind */
+  const [open, setOpen] = useState<{ kind: Kind; stored?: ExpenseOrDeduction } | null>(null);
   const { amountForHours, expensesAndDeductions } = month;
+
+  function openForm(kind: Kind, stored?: ExpenseOrDeduction) {
+    Keyboard.dismiss();
+    setOpen({ kind, stored });
+  }
 
   return (
     <View style={[styles.section, { borderColor: colors.line }]}>
@@ -33,41 +38,37 @@ export function ExpensesAndDeductions({ month }: { month: MonthView }) {
         </View>
       )}
       {expensesAndDeductions.map((stored) => (
-        <Row key={stored.id} stored={stored} />
+        <Row key={stored.id} stored={stored} onPress={() => openForm(stored.kind, stored)} />
       ))}
       <View style={styles.links}>
         {KINDS.map((kind) => (
           <Pressable
             key={kind}
             accessibilityRole="button"
-            onPress={() => {
-              Keyboard.dismiss();
-              setAdding(kind);
-            }}
+            onPress={() => openForm(kind)}
             style={styles.link}>
             <Icon name={kind === 'expense' ? 'plus' : 'minus'} size={18} color={colors.accent} />
             <Text style={[styles.linkText, { color: colors.accent }]}>{t[`add_${kind}`]}</Text>
           </Pressable>
         ))}
       </View>
-      {adding && (
-        <ExpenseOrDeductionForm month={month.month} kind={adding} onClose={() => setAdding(null)} />
-      )}
+      {open && <ExpenseOrDeductionForm month={month.month} {...open} onClose={() => setOpen(null)} />}
     </View>
   );
 }
 
-function Row({ stored }: { stored: ExpenseOrDeduction }) {
+function Row({ stored, onPress }: { stored: ExpenseOrDeduction; onPress: () => void }) {
   const { currency } = useApp().settings();
   const t = useTexts();
   const colors = useColors();
   const { kind, description, amount } = stored;
   return (
-    <View
-      accessible
+    <Pressable
+      accessibilityRole="button"
       // The kind instead of the sign and colour
       accessibilityLabel={`${t[`kind_${kind}`]}, ${description}, ${formatAmount(t, amount, currency)}`}
-      style={[styles.row, { borderColor: colors.line }]}>
+      onPress={onPress}
+      style={[styles.row, styles.tappable, { borderColor: colors.line }]}>
       <Text style={[styles.description, { color: colors.text }]}>{description}</Text>
       <Text
         numberOfLines={1}
@@ -75,7 +76,7 @@ function Row({ stored }: { stored: ExpenseOrDeduction }) {
         style={[styles.amount, { color: kind === 'deduction' ? colors.error : colors.text }]}>
         {formatExpenseOrDeduction(t, stored, currency)}
       </Text>
-    </View>
+    </Pressable>
   );
 }
 
@@ -90,6 +91,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderBottomWidth: 1,
   },
+  tappable: { minHeight: 48 },
   description: { ...fonts.running, flex: 1, fontSize: 15 },
   amount: { ...fonts.condensed, maxWidth: '60%', fontSize: 22, fontWeight: '700' },
   forHours: { fontWeight: '600' },

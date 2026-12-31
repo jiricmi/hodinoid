@@ -139,6 +139,10 @@ export const en = {
   add_deduction: 'Add Deduction',
   new_expense: 'New Expense',
   new_deduction: 'New Deduction',
+  edit_expense: 'Edit Expense',
+  edit_deduction: 'Edit Deduction',
+  delete_expense: 'Delete this Expense?',
+  delete_deduction: 'Delete this Deduction?',
   amount: 'Amount',
 
   invoiced: 'Invoiced',
