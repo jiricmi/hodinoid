@@ -52,7 +52,7 @@ function DayCell({ day: { day, totalMinutes, future, overlapping }, selected, on
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[formatDay(t, day), formatDuration(totalMinutes), overlapping && t.overlapping]
+      accessibilityLabel={[today && t.today, formatDay(t, day), formatDuration(totalMinutes), overlapping && t.overlapping]
         .filter(Boolean)
         .join(', ')}
       accessibilityState={{ selected }}
