@@ -41,3 +41,10 @@ export const withExpenseOrDeduction = (months: Month[], month: MonthId, saved: E
       : [...list, saved];
     return { ...m, expensesAndDeductions };
   });
+
+export const withoutExpenseOrDeduction = (months: Month[], month: MonthId, id: string) =>
+  months.map((m) =>
+    m.month === month
+      ? { ...m, expensesAndDeductions: m.expensesAndDeductions.filter((old) => old.id !== id) }
+      : m,
+  );

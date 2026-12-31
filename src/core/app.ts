@@ -10,7 +10,7 @@ import {
   findExpenseOrDeductionProblems, isSameExpenseOrDeduction, normalizeExpenseOrDeduction,
   type ExpenseOrDeductionDraft, type ExpenseOrDeductionProblem,
 } from './expenseOrDeduction';
-import { withExpenseOrDeduction, withHourlyRate, withInvoiced, withMonthOpened } from './month';
+import { withExpenseOrDeduction, withHourlyRate, withInvoiced, withMonthOpened, withoutExpenseOrDeduction } from './month';
 import { defaultTimes, timesOf, type FormTimes } from './entryForm';
 import { readPhoneState, writePhoneState, type BackupRecord, type EntryMode, type PhoneState, type PickedFolder } from './phone';
 import { overlappingDays, overlapsOf } from './overlap';
@@ -82,18 +82,26 @@ export type ExpenseOrDeductionResult =
   | { ok: true }
   | { ok: false; reason: 'invalid' | 'expenseOrDeductionNotFound' | 'notStored' };
 
+export type DeleteExpenseOrDeductionResult =
+  | { ok: true }
+  | { ok: false; reason: 'expenseOrDeductionNotFound' | 'notStored' };
+
 export type RateProblem = 'amountInvalid';
 
 export type RateResult =
   | { ok: true }
   | { ok: false; reason: 'invalid' | 'monthNotOpened' | 'notStored' };
 
-/** A change about to be made: what goes to `saveEntry`, `deleteEntry`, `setHourlyRate` or `saveExpenseOrDeduction` */
+/**
+ * A change about to be made: what goes to `saveEntry`, `deleteEntry`, `setHourlyRate`, `saveExpenseOrDeduction`
+ * or `deleteExpenseOrDeduction`
+ */
 export type Change =
   | { save: EntryDraft; id?: string }
   | { delete: string }
   | { month: MonthId; hourlyRate: string }
-  | { month: MonthId; expenseOrDeduction: ExpenseOrDeductionDraft; id?: string };
+  | { month: MonthId; expenseOrDeduction: ExpenseOrDeductionDraft; id?: string }
+  | { month: MonthId; deleteExpenseOrDeduction: string };
 
 export type InvoicedResult = { ok: true } | { ok: false; reason: 'monthNotOpened' | 'notStored' };
 
@@ -180,6 +188,8 @@ export type App = {
    * With an `id` changes the Description and amount of a stored one, in its place; its kind can't be changed.
    */
   saveExpenseOrDeduction(month: MonthId, draft: ExpenseOrDeductionDraft, id?: string): Promise<ExpenseOrDeductionResult>;
+  /** The Month stays open even after its last one */
+  deleteExpenseOrDeduction(month: MonthId, id: string): Promise<DeleteExpenseOrDeductionResult>;
 
   /** What is wrong with the rate as typed; `null` when it can be saved */
   checkHourlyRate(rate: string): RateProblem | null;
@@ -421,6 +431,10 @@ export async function openApp({ files, folders, clock, newId, phoneLanguage }: E
       const old = id === undefined ? undefined : findExpenseOrDeduction(month, id);
       return old && isSameExpenseOrDeduction(old, expenseOrDeduction) ? [] : [month];
     }
+    if ('deleteExpenseOrDeduction' in change) {
+      const { month, deleteExpenseOrDeduction: id } = change;
+      return findExpenseOrDeduction(month, id) ? [month] : [];
+    }
     const id = 'delete' in change ? change.delete : change.id;
     const old = id === undefined ? undefined : findEntry(id);
     const entries: EntryDraft[] = old ? [old] : [];
@@ -586,6 +600,13 @@ export async function openApp({ files, folders, clock, newId, phoneLanguage }: E
         return { ...data, months };
       });
     },
+
+    deleteExpenseOrDeduction: (month, id) =>
+      store((data) =>
+        findExpenseOrDeduction(month, id)
+          ? { ...data, months: withoutExpenseOrDeduction(data.months, month, id) }
+          : 'expenseOrDeductionNotFound',
+      ),
 
     checkHourlyRate,
 

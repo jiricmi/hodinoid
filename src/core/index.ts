@@ -6,7 +6,7 @@ export { switchMode, type FormTimes } from './entryForm';
 export { minutesOfTime, timeOf } from './time';
 export { CURRENCIES, KINDS, LANGUAGES, languageFor, TIME_STEPS } from './data';
 export { TIME_PROBLEMS } from './entry';
-export type { App, BackupView, CalendarDay, Change, DayView, DeleteResult, Edges, EntryView, ExpenseOrDeductionResult, FolderBackupsResult, HeaderProblem, InvoicedResult, MonthSummary, MonthView, PickFolderResult, RateProblem, RateResult, ReplaceResult, SaveResult, SettingsResult, TimeRangeView, Timesheet } from './app';
+export type { App, BackupView, CalendarDay, Change, DayView, DeleteExpenseOrDeductionResult, DeleteResult, Edges, EntryView, ExpenseOrDeductionResult, FolderBackupsResult, HeaderProblem, InvoicedResult, MonthSummary, MonthView, PickFolderResult, RateProblem, RateResult, ReplaceResult, SaveResult, SettingsResult, TimeRangeView, Timesheet } from './app';
 export type { BackupFile, BackupFolders, Extent, FolderBackups } from './backup';
 export type { EntryMode, PickedFolder } from './phone';
 export type { AppFiles } from './store';

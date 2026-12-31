@@ -191,3 +191,39 @@ test('editing one in an Invoiced Month asks first, unless it changes nothing', a
   // The same once stored
   expect(affected({ description: ' fuel ', amount: '1240,0' })).toEqual([]);
 });
+
+test('a Month stays open after its last Expense or Deduction is deleted', async () => {
+  const { app, files } = await startWithThree();
+
+  expect(await app.deleteExpenseOrDeduction('2026-12', 'id-3')).toEqual({ ok: true });
+  expect(listed(app)).toEqual(['fuel', 'train ticket']);
+  await app.deleteExpenseOrDeduction('2026-12', 'id-2');
+  await app.deleteExpenseOrDeduction('2026-12', 'id-4');
+
+  const { app: restarted } = await startApp({ files });
+  for (const a of [app, restarted]) {
+    expect(a.month('2026-12')).toMatchObject({ opened: true, expensesAndDeductions: [] });
+    expect(a.monthList().map(({ month }) => month)).toEqual(['2026-12']);
+  }
+});
+
+test('a delete that could not be made changes nothing', async () => {
+  const { app, files } = await startWithThree();
+  const notFound = { ok: false, reason: 'expenseOrDeductionNotFound' };
+  expect(await app.deleteExpenseOrDeduction('2026-12', 'unknown')).toEqual(notFound);
+  expect(await app.deleteExpenseOrDeduction('2026-11', 'id-2')).toEqual(notFound);
+
+  files.failing = 'write';
+  expect(await app.deleteExpenseOrDeduction('2026-12', 'id-2')).toEqual({ ok: false, reason: 'notStored' });
+  expect(listed(app)).toEqual(['fuel', 'advance', 'train ticket']);
+});
+
+test('deleting one from an Invoiced Month asks first', async () => {
+  const { app } = await startWithThree();
+  const affected = (id: string) =>
+    app.invoicedAffected({ month: '2026-12', deleteExpenseOrDeduction: id });
+  expect(affected('id-2')).toEqual([]);
+  await app.setInvoiced('2026-12', true);
+  expect(affected('id-2')).toEqual(['2026-12']);
+  expect(affected('unknown')).toEqual([]);
+});
