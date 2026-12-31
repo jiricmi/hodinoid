@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import type { ExpenseOrDeductionDraft } from './index';
+import type { App, ExpenseOrDeductionDraft } from './index';
 import { startApp } from './testing';
 
 /** The Amount of a Month with one Entry per given Duration */
@@ -48,6 +48,13 @@ test('no Hourly Rate, no Amount', async () => {
 const expense = (amount: string): ExpenseOrDeductionDraft => ({ kind: 'expense', description: 'fuel', amount });
 const deduction = (amount: string): ExpenseOrDeductionDraft => ({ kind: 'deduction', description: 'advance', amount });
 
+/** The Amount to Invoice on the Czech Timesheet, back as a decimal string; `null` when it isn't there */
+function amountOnTimesheet(app: App) {
+  const { html } = app.timesheet('2026-12')!;
+  const [, text] = /<tr class="amount">.*<td class="number">(.*)\sKč<\/td>/.exec(html) ?? [];
+  return text?.replace(/\s/g, '').replace('−', '-').replace(',', '.') ?? null;
+}
+
 // The table of the spec (#59), then some more
 test.each([
   { minutes: 2840, expensesAndDeductions: [], forHours: '30764.50', amount: '30764.50' },
@@ -85,6 +92,7 @@ test.each([
 
   expect(app.month('2026-12')).toMatchObject({ amountForHours: forHours, amount });
   expect(app.monthList()).toMatchObject([{ month: '2026-12', totalMinutes: minutes, amount }]);
+  expect(amountOnTimesheet(app)).toBe(amount);
 });
 
 test('no Hourly Rate, no Amount, whatever the Expenses and Deductions', async () => {
@@ -95,4 +103,5 @@ test('no Hourly Rate, no Amount, whatever the Expenses and Deductions', async ()
 
   expect(app.month('2026-12')).toMatchObject({ amountForHours: null, amount: null });
   expect(app.monthList()).toMatchObject([{ amount: null }]);
+  expect(amountOnTimesheet(app)).toBe(null);
 });
