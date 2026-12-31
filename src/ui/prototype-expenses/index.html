@@ -53,7 +53,7 @@
   .times { font-size: 14px; color: var(--muted); }
   .dur { font: 700 22px 'Barlow Condensed'; }
   .money { font: 700 22px 'Barlow Condensed'; white-space: nowrap; }
-  .money.minus.coloured { color: var(--accent); }
+  .money.minus.coloured { color: var(--error); }
   .add { display: flex; align-items: center; gap: 6px; min-height: 48px; color: var(--accent); font: 700 19px 'Barlow Condensed'; cursor: pointer; }
   .adds { display: flex; gap: 20px; }
   .thin { height: 1px; background: var(--line); margin: 14px 14px 0; }
@@ -133,7 +133,7 @@ The calendar is a screenshot; everything else is mocked.</p>
   <button data-lang="cs"><span>Čeština</span></button><button data-lang="en"><span>English</span></button>
   <button data-theme="light"><span>Light</span></button><button data-theme="dark"><span>Dark</span></button>
   <button data-cur="CZK"><span>Kč</span></button><button data-cur="EUR"><span>€</span></button>
-  <button data-colour="off"><span>− sign only</span></button><button data-colour="on"><span>− sign + colour</span></button>
+  <button data-colour="off"><span>− sign only</span></button><button data-colour="on"><span>− sign + red</span></button>
 </div>
 <div class="main">
   <div class="phone" id="phone"></div>
@@ -196,7 +196,7 @@ const state = {
   lang: params.get('lang') ?? 'cs',
   theme: params.get('theme') ?? 'light',
   cur: params.get('cur') ?? 'CZK',
-  colour: params.get('colour') ?? 'off',
+  colour: params.get('colour') ?? 'on',
 };
 const RATE = { CZK: 105000, EUR: 4200 }; // cents per hour
 const MINUTES = 4470;
