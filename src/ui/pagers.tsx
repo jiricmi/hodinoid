@@ -3,6 +3,9 @@
  *
  * Every page has a fixed slot number and lies at (slot - position) pages, so a change of the selection moves
  * nothing on screen. Only the position animates, on the UI thread; React puts pages around it.
+ *
+ * A page that may be on screen is never replaced. After a jump from the 5th to the 20th the page before the 20th is
+ * the 5th's; when a swipe back comes before that one is gone, the 19th lies behind it.
  */
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
@@ -31,8 +34,8 @@ type Slots = Record<Kind, number>;
 /** `by`: where a swipe by Month and one by Day lead to different Days, a page is seen only during that one */
 type PageOf<Id> = { slot: number; id: Id; by?: Kind };
 
-/** One of the pagers, to be drawn by `Pages` or `Blends` */
-export type Row<Id> = {
+/** One of the two, to be drawn by `Pages` or `Blends` */
+export type Pager<Id> = {
   pages: PageOf<Id>[];
   /** The slot of the current page; the others are hidden from touches and the screen reader */
   slot: number;
@@ -42,17 +45,20 @@ export type Row<Id> = {
   stride: number;
 };
 
+/** Where one swipe [earlier, later] leads, `null` at the end of the range */
+type Ways = Record<Kind, [Slots | null, Slots | null]>;
+type Layout = { months: PageOf<MonthId>[]; days: PageOf<Day>[]; ways: Ways };
+/** What is on screen: the positions, and which of two pages in one slot is the visible one */
+type View = { at: Slots; swipedBy: Kind };
+
 type Selection = {
   day: Day;
   slots: Slots;
-  /** While animating, what was on screen when it began and the new page: adding or removing more drops frames */
-  moving: { months: PageOf<MonthId>[]; days: PageOf<Day>[] } | null;
-  /** Changes when the pagers have to be sent to `slots` from here, not by the finger */
-  push: number;
+  /** Until the pagers settle: what may be on screen and where they go. Adding or removing more drops frames. */
+  moving: Layout | null;
+  /** How many times the pagers had to be sent to `slots` from here, not by the finger */
+  sends: number;
 };
-
-/** What the UI thread knows about the neighbours; pairs are for [earlier, later] */
-type Around = { slots: Slots; reach: Record<Kind, [boolean, boolean]>; crosses: [boolean, boolean] };
 
 type Step = (from: Day, by: Kind, direction: Direction) => Day | null;
 
@@ -68,7 +74,7 @@ type Options = {
 export function usePagers({ start, width, step }: Options) {
   const stride = width + GAP;
   const [selection, setSelection] = useState<Selection>(() => ({
-    day: start, slots: { month: 0, day: 0 }, moving: null, push: 0,
+    day: start, slots: { month: 0, day: 0 }, moving: null, sends: 0,
   }));
   /** Ahead of the render, for taps and swipes that come quickly one after another */
   const latest = useRef(selection);
@@ -79,103 +85,114 @@ export function usePagers({ start, width, step }: Options) {
   /** Where the positions are or are on the way to */
   const target = useSharedValue<Slots>({ month: 0, day: 0 });
   const swipedBy = useSharedValue<Kind>('month');
-  const around = useSharedValue<Around>({
-    slots: { month: 0, day: 0 },
-    reach: { month: [false, false], day: [false, false] },
-    crosses: [false, false],
-  });
-  /** The running swipe: the offset where it began, and whether it moves the Months */
+  /** What React knows: the slots it has got to, and where a swipe leads from there */
+  const known = useSharedValue<{ slots: Slots; ways: Ways } | null>(null);
+  /** The running swipe: the Days' position where it began */
   const from = useSharedValue(0);
-  const movesMonths = useSharedValue(false);
+  /** While the Months go along with it: how far ahead of the Days they are */
+  const monthsAhead = useSharedValue<number | null>(null);
 
   const update = useCallback((next: Selection) => setSelection((latest.current = next)), []);
 
-  /** `sent`: the slots a swipe already sent the pagers to */
-  const select = useCallback((day: Day, sent?: Slots) => {
+  /** Selects the Day, whose pages get these slots. `sent`: the slots a swipe already sent the pagers to. */
+  const select = useCallback((day: Day, slots: Slots, view: View, sent?: Slots) => {
     const now = latest.current;
-    if (day === now.day) return false;
-    const direction = day > now.day ? 1 : -1;
-    const month = monthOf(day);
-    const slots = {
-      month: now.slots.month + (month === monthOf(now.day) ? 0 : direction),
-      day: now.slots.day + direction,
+    const { months, days } = layoutOf(now, latestStep.current);
+    const next = {
+      months: withPage(months, { slot: slots.month, id: monthOf(day) }, view.at.month),
+      days: withPage(days, { slot: slots.day, id: day }, view.at.day),
     };
-    const { months, days } = pagesOf(now, latestStep.current);
-    const inPlace = sent?.month === slots.month && sent.day === slots.day;
     update({
       day,
       slots,
-      moving: { months: withPage(months, slots.month, month), days: withPage(days, slots.day, day) },
-      push: inPlace ? now.push : now.push + 1,
+      moving: { ...next, ways: waysFrom({ day, slots }, next, view, latestStep.current) },
+      sends: sent && isSame(sent, slots) ? now.sends : now.sends + 1,
     });
-    return true;
   }, [update]);
 
   /** Selects the Day and animates there, by one page however far; false when it is selected already */
-  const go = useCallback((day: Day) => select(day), [select]);
+  const go = useCallback((day: Day) => {
+    const now = latest.current;
+    if (day === now.day) return false;
+    const view = { at: { month: monthPosition.value, day: dayPosition.value }, swipedBy: swipedBy.value };
+    select(day, slotsFor(day, now, layoutOf(now, latestStep.current), view), view);
+    return true;
+  }, [dayPosition, monthPosition, select, swipedBy]);
 
   /** Goes where a swipe would and returns that Day, `null` at the end of the range */
   const turn = useCallback((by: Kind, direction: Direction) => {
     const day = latestStep.current(latest.current.day, by, direction);
-    if (day) select(day);
+    if (day) go(day);
     return day;
-  }, [select]);
+  }, [go]);
 
-  const onSwipe = useCallback((by: Kind, direction: Direction, sent: Slots) => {
-    const day = latestStep.current(latest.current.day, by, direction);
+  /** A swipe begins: when the pages around are not the ones it leads to, they get their places */
+  const onGrab = useCallback((by: Kind, view: View) => {
+    const now = latest.current;
+    if (!now.moving && view.swipedBy === by) return;
+    let { months, days } = layoutOf(now, latestStep.current);
+    const ways = waysFrom(now, { months, days }, view, latestStep.current);
+    for (const direction of [-1, 1] as const) {
+      const slots = ways[by][side(direction)];
+      const day = latestStep.current(now.day, by, direction);
+      if (!slots || !day) continue;
+      if (slots.month !== now.slots.month) {
+        months = withPage(months, { slot: slots.month, id: monthOf(day) }, view.at.month);
+      }
+      days = withPage(days, { slot: slots.day, id: day }, view.at.day);
+    }
+    update({ ...now, moving: { months, days, ways } });
+  }, [update]);
+
+  const onSwipe = useCallback((by: Kind, direction: Direction, sent: Slots, view: View) => {
+    const now = latest.current;
+    const day = latestStep.current(now.day, by, direction);
+    const slots = layoutOf(now, latestStep.current).ways[by][side(direction)];
+    if (day && slots) select(day, slots, view, sent);
     // Nowhere to go: the UI thread guessed wrong, so send it back
-    if (!day || !select(day, sent)) update({ ...latest.current, push: latest.current.push + 1 });
+    else update({ ...now, sends: now.sends + 1 });
   }, [select, update]);
 
   /** The neighbours get their pages; the ones kept for the animation go */
-  const onStill = useCallback(() => {
-    if (latest.current.moving) update({ ...latest.current, moving: null });
-  }, [update]);
-  const onSettled = useCallback((daySlot: number) => {
+  const onSettled = useCallback((slots: Slots) => {
+    const now = latest.current;
     // Another tap may have come meanwhile
-    if (daySlot === latest.current.slots.day) onStill();
-  }, [onStill]);
+    if (now.moving && isSame(slots, now.slots)) update({ ...now, moving: null });
+  }, [update]);
 
   // Stable, so that a render during a swipe doesn't configure the gestures anew
   const { sendTo, byMonth, byDay } = useMemo(() => {
-    /** Both positions always end together, so the Days' one reports */
+    const positions = { month: monthPosition, day: dayPosition };
+
     const settle = (kind: Kind, velocity = 0) => {
       'worklet';
-      const slot = target.value[kind];
-      const position = kind === 'month' ? monthPosition : dayPosition;
       // Without a velocity it keeps the one of the running animation
-      position.value = withSpring(slot, velocity ? { ...SPRING, velocity } : SPRING, (finished) => {
-        if (finished && kind === 'day') scheduleOnRN(onSettled, slot);
+      const spring = velocity ? { ...SPRING, velocity } : SPRING;
+      positions[kind].value = withSpring(target.value[kind], spring, (finished) => {
+        const { month, day } = target.value;
+        // The later of the two reports
+        if (finished && monthPosition.value === month && dayPosition.value === day) {
+          scheduleOnRN(onSettled, target.value);
+        }
       });
     };
 
     const sendTo = (slots: Slots) => {
       'worklet';
       target.value = slots;
-      for (const kind of ['month', 'day'] as const) {
-        const position = kind === 'month' ? monthPosition : dayPosition;
-        // After many quick taps never more than a page and a half behind
-        const behind = slots[kind] - position.value;
-        if (Math.abs(behind) > 1.5) position.value = slots[kind] - Math.sign(behind) * 1.5;
-        settle(kind);
-      }
+      settle('month');
+      settle('day');
     };
 
     /** `null` until React catches up with the last swipe */
-    const known = () => {
+    const ways = () => {
       'worklet';
-      const { slots } = around.value;
-      return slots.month === target.value.month && slots.day === target.value.day ? around.value : null;
+      return known.value && isSame(known.value.slots, target.value) ? known.value.ways : null;
     };
-    /** A guess while not known; React corrects a wrong one */
-    const canGo = (by: Kind, offset: number) => {
+
+    const viewNow = (): View => {
       'worklet';
-      return known()?.reach[by][offset > 0 ? 1 : 0] ?? true;
-    };
-    const crosses = (offset: number) => {
-      'worklet';
-      // While not known: the Months still coming along go on doing so on the side they come from
-      return offset !== 0 && (known()?.crosses[offset > 0 ? 1 : 0] ?? (movesMonths.value && offset * from.value > 0));
+      return { at: { month: monthPosition.value, day: dayPosition.value }, swipedBy: swipedBy.value };
     };
 
     const swipe = (by: Kind) => ({
@@ -184,57 +201,61 @@ export function usePagers({ start, width, step }: Options) {
       maxPointers: 1,
       onActivate: () => {
         'worklet';
-        cancelAnimation(monthPosition);
         cancelAnimation(dayPosition);
-        // The other kind of swipe may show other pages, and may not move the Months: let it end first
-        if (swipedBy.value !== by) {
-          monthPosition.value = target.value.month;
-          dayPosition.value = target.value.day;
-          swipedBy.value = by;
-        }
-        from.value = clamp(dayPosition.value - target.value.day);
-        movesMonths.value = by === 'month' || monthPosition.value !== target.value.month;
-        scheduleOnRN(onStill);
+        // The other kind of swipe may lead to other pages: they change places only while neither is seen
+        if (ways() && dayPosition.value === target.value.day) swipedBy.value = by;
+        from.value = dayPosition.value;
+        monthsAhead.value = null;
+        scheduleOnRN(onGrab, by, viewNow());
       },
       onUpdate: (e: { translationX: number }) => {
         'worklet';
-        let offset = from.value - e.translationX / stride;
-        if (!canGo(by, offset)) {
+        const { month, day } = target.value;
+        const before = dayPosition.value - day;
+        let offset = from.value - day - e.translationX / stride;
+        const to = ways()?.[by][side(offset)];
+        if (to === null) {
           const most = (GIVE * width) / stride;
-          const pulled = Math.abs(offset);
-          offset = Math.sign(offset) * most * (1 - 1 / ((pulled * 0.6) / most + 1));
+          offset = Math.sign(offset) * most * (1 - 1 / ((Math.abs(offset) * 0.6) / most + 1));
+        } else if (to) {
+          // Not past the page it leads to, unless it began there
+          const farthest = Math.max(Math.abs(to.day - day), Math.abs(from.value - day));
+          offset = Math.sign(offset) * Math.min(Math.abs(offset), farthest);
         }
-        offset = clamp(offset);
-        dayPosition.value = target.value.day + offset;
-        if (by === 'month' || crosses(offset)) {
-          movesMonths.value = true;
-          monthPosition.value = target.value.month + offset;
-        } else if (movesMonths.value) {
-          movesMonths.value = false;
-          monthPosition.value = target.value.month;
+        dayPosition.value = day + offset;
+
+        // The Months go along from where they are; otherwise they are left to their own animation
+        if (by === 'month' || (to && to.month !== month)) {
+          monthsAhead.value ??= monthPosition.value - month - (before * offset > 0 ? before : 0);
+          monthPosition.value = month + monthsAhead.value + offset;
+        } else if (monthsAhead.value !== null) {
+          monthsAhead.value = null;
+          settle('month');
         }
       },
       onDeactivate: (e: { translationX: number; velocityX: number; canceled: boolean }) => {
         'worklet';
-        const direction = e.translationX < 0 ? 1 : -1;
+        // The translation counts from the activation, so after a very short flick there is none
+        const moved = e.translationX || e.velocityX;
+        const direction = moved < 0 ? 1 : -1;
         const counts =
           Math.abs(e.velocityX) >= FLICK
-            ? e.velocityX * e.translationX > 0
+            ? e.velocityX * moved > 0
             : Math.abs(e.translationX) >= DISTANCE * width;
-        const free = canGo(by, direction);
-        if (!e.canceled && counts && free) {
-          const crossed = by === 'month' || crosses(direction);
-          target.value = {
-            month: target.value.month + (crossed ? direction : 0),
-            day: target.value.day + direction,
-          };
-          movesMonths.value ||= crossed;
-          scheduleOnRN(onSwipe, by, direction, target.value);
+        const { month, day } = target.value;
+        const around = ways();
+        // A guess while not known; React corrects a wrong one
+        const to = around
+          ? around[by][side(direction)]
+          : { month: month + (by === 'month' ? direction : 0), day: day + direction };
+        if (!e.canceled && counts && to) {
+          target.value = to;
+          scheduleOnRN(onSwipe, by, direction, to, viewNow());
         }
         // At the end the content is slower than the finger, whose speed would pull it out further
-        const velocity = e.canceled || !free ? 0 : -e.velocityX / stride;
+        const velocity = e.canceled || !to ? 0 : -e.velocityX / stride;
+        if (monthsAhead.value !== null || target.value.month !== month) settle('month', velocity);
         settle('day', velocity);
-        if (movesMonths.value) settle('month', velocity);
       },
     });
 
@@ -244,34 +265,32 @@ export function usePagers({ start, width, step }: Options) {
   const swipeMonths = usePanGesture(byMonth);
   const swipeDays = usePanGesture(byDay);
 
-  const { day, slots, moving, push } = selection;
+  const { day, slots, moving, sends } = selection;
+  const layout = useMemo(() => layoutOf({ day, slots, moving }, step), [day, slots, moving, step]);
   useLayoutEffect(() => {
     latestStep.current = step;
-    const reach = (by: Kind): [boolean, boolean] => [step(day, by, -1) !== null, step(day, by, 1) !== null];
-    const crossing = (direction: Direction) => {
-      const next = step(day, 'day', direction);
-      return next !== null && monthOf(next) !== monthOf(day);
-    };
-    around.value = {
-      slots,
-      reach: { month: reach('month'), day: reach('day') },
-      crosses: [crossing(-1), crossing(1)],
-    };
-  }, [around, day, slots, step]);
+    known.value = { slots, ways: layout.ways };
+  }, [known, layout, slots, step]);
   useLayoutEffect(() => {
-    if (push > 0) scheduleOnUI(sendTo, latest.current.slots);
-    // Only a push sends them; a swipe is there already
-  }, [push]);
+    if (sends > 0) scheduleOnUI(sendTo, latest.current.slots);
+    // A swipe has sent them itself
+  }, [sends]);
 
-  const pages = pagesOf({ day, slots, moving }, step);
-  const row = { swipedBy, stride };
+  const months = useMemo<Pager<MonthId>>(
+    () => ({ pages: layout.months, slot: slots.month, position: monthPosition, swipedBy, stride }),
+    [layout, slots, monthPosition, swipedBy, stride],
+  );
+  const days = useMemo<Pager<Day>>(
+    () => ({ pages: layout.days, slot: slots.day, position: dayPosition, swipedBy, stride }),
+    [layout, slots, dayPosition, swipedBy, stride],
+  );
   return {
     /** The selected Day */
     day,
-    /** False while it animates to another Day */
+    /** False until it settles on another Day */
     still: moving === null,
-    months: { ...row, pages: pages.months, slot: slots.month, position: monthPosition } satisfies Row<MonthId>,
-    days: { ...row, pages: pages.days, slot: slots.day, position: dayPosition } satisfies Row<Day>,
+    months,
+    days,
     /** For the `GestureDetector`s around the areas */
     swipeMonths,
     swipeDays,
@@ -280,8 +299,22 @@ export function usePagers({ start, width, step }: Options) {
   };
 }
 
-/** Both rows' pages; when still, the current one and where one swipe leads */
-function pagesOf({ day, slots, moving }: Omit<Selection, 'push'>, step: Step) {
+/** Of a pair for [earlier, later] */
+function side(offset: number): 0 | 1 {
+  'worklet';
+  return offset > 0 ? 1 : 0;
+}
+
+function isSame(a: Slots, b: Slots): boolean {
+  'worklet';
+  return a.month === b.month && a.day === b.day;
+}
+
+type Current = Pick<Selection, 'day' | 'slots'>;
+type Rows = Pick<Layout, 'months' | 'days'>;
+
+/** When nothing moves: the current pages and where one swipe leads */
+function layoutOf({ day, slots, moving }: Omit<Selection, 'sends'>, step: Step): Layout {
   if (moving) return moving;
   const months: PageOf<MonthId>[] = [{ slot: slots.month, id: monthOf(day) }];
   const days: PageOf<Day>[] = [{ slot: slots.day, id: day }];
@@ -296,60 +329,88 @@ function pagesOf({ day, slots, moving }: Omit<Selection, 'push'>, step: Step) {
       if (byDay) days.push({ slot, id: byDay, by: 'day' });
     }
   }
-  return { months, days };
+  // At rest only the current pages are seen, so every swipe leads to the slots next to them
+  const ways = waysFrom({ day, slots }, { months: [], days: [] }, { at: slots, swipedBy: 'day' }, step);
+  return { months, days, ways };
 }
+
+function waysFrom(current: Current, rows: Rows, view: View, step: Step): Ways {
+  const way = (by: Kind, direction: Direction) => {
+    const day = step(current.day, by, direction);
+    return day === null ? null : slotsFor(day, current, rows, view);
+  };
+  return { month: [way('month', -1), way('month', 1)], day: [way('day', -1), way('day', 1)] };
+}
+
+/** The slots for another Day and its Month: the nearest ones in the direction of time where nothing seen is replaced */
+function slotsFor(day: Day, { day: from, slots }: Current, { months, days }: Rows, { at, swipedBy }: View): Slots {
+  const direction = day > from ? 1 : -1;
+  function free<Id>(pages: PageOf<Id>[], id: Id, current: number, position: number) {
+    let slot = current + direction;
+    const isTaken = (page: PageOf<Id>) =>
+      page.slot === slot && page.id !== id && (page.by ?? swipedBy) === swipedBy && isSeen(slot, current, position);
+    while (pages.some(isTaken)) slot += direction;
+    return slot;
+  }
+  const month = monthOf(day);
+  return {
+    month: month === monthOf(from) ? slots.month : free(months, month, slots.month, at.month),
+    day: free(days, day, slots.day, at.day),
+  };
+}
+
+/** Whether the slot is on screen now or on the way to the current one */
+const isSeen = (slot: number, current: number, position: number) =>
+  slot > Math.min(position, current) - 1 && slot < Math.max(position, current) + 1;
 
 /** Puts the page into its slot; ones too far to be seen go */
-const withPage = <Id,>(pages: PageOf<Id>[], slot: number, id: Id): PageOf<Id>[] => [
-  ...pages.filter((page) => page.slot !== slot && Math.abs(page.slot - slot) <= 2),
-  { slot, id },
+const withPage = <Id,>(pages: PageOf<Id>[], page: PageOf<Id>, position: number): PageOf<Id>[] => [
+  ...pages.filter(
+    ({ slot }) => slot !== page.slot && (Math.abs(slot - page.slot) <= 2 || isSeen(slot, page.slot, position)),
+  ),
+  page,
 ];
 
-function clamp(offset: number): number {
-  'worklet';
-  return Math.max(-1, Math.min(1, offset));
-}
+type PagerProps<Id> = { pager: Pager<Id>; style?: StyleProp<ViewStyle>; children: (id: Id, current: boolean) => ReactNode };
 
-type RowProps<Id> = { row: Row<Id>; style?: StyleProp<ViewStyle>; children: (id: Id, current: boolean) => ReactNode };
-
-/** The row's pages side by side. The current one gives the area its height, its neighbours lie over it. */
-export function Pages<Id extends string>({ row, style, children }: RowProps<Id>) {
-  return row.pages.map((page) => (
-    <Page key={`${page.slot}:${page.id}`} row={row} page={page} style={style}>
-      {children(page.id, page.slot === row.slot)}
+/** The pager's pages side by side. The current one gives the area its height, its neighbours lie over it. */
+export function Pages<Id extends string>({ pager, style, children }: PagerProps<Id>) {
+  return pager.pages.map((page) => (
+    <Page key={`${page.slot}:${page.id}`} pager={pager} page={page} style={style}>
+      {children(page.id, page.slot === pager.slot)}
     </Page>
   ));
 }
 
-/** The row's texts all in one place, filling it: the old one is gone by halfway, then the new one appears */
-export function Blends<Id extends string>({ row, style, children }: RowProps<Id>) {
-  return row.pages.map((page) => (
-    <Blend key={`${page.slot}:${page.id}`} row={row} page={page} style={style}>
-      {children(page.id, page.slot === row.slot)}
+/** The pager's texts all in one place, filling it: the old one is gone by halfway, then the new one appears */
+export function Blends<Id extends string>({ pager, style, children }: PagerProps<Id>) {
+  return pager.pages.map((page) => (
+    <Blend key={`${page.slot}:${page.id}`} pager={pager} page={page} style={style}>
+      {children(page.id, page.slot === pager.slot)}
     </Blend>
   ));
 }
 
-type PageProps<Id> = { row: Row<Id>; page: PageOf<Id>; style: StyleProp<ViewStyle>; children: ReactNode };
+type PageProps<Id> = { pager: Pager<Id>; page: PageOf<Id>; style: StyleProp<ViewStyle>; children: ReactNode };
 
-function Page<Id>({ row, page: { slot, by }, style, children }: PageProps<Id>) {
-  const { position, swipedBy, stride } = row;
+function Page<Id>({ pager, page: { slot, by }, style, children }: PageProps<Id>) {
+  const { position, swipedBy, stride } = pager;
   const moved = useAnimatedStyle(() => ({
     transform: [{ translateX: (slot - position.value) * stride }],
     opacity: by === undefined || by === swipedBy.value ? 1 : 0,
   }));
   return (
-    <Animated.View {...only(slot === row.slot)} style={[slot !== row.slot && styles.neighbour, style, moved]}>
+    <Animated.View {...only(slot === pager.slot)} style={[slot !== pager.slot && styles.neighbour, style, moved]}>
       {children}
     </Animated.View>
   );
 }
 
-function Blend<Id>({ row, page: { slot }, style, children }: PageProps<Id>) {
-  const { position } = row;
+function Blend<Id>({ pager, page: { slot }, style, children }: PageProps<Id>) {
+  const { position } = pager;
   const blended = useAnimatedStyle(() => ({ opacity: Math.max(0, 1 - 2 * Math.abs(slot - position.value)) }));
   return (
-    <Animated.View {...only(slot === row.slot)} style={[StyleSheet.absoluteFill, style, blended]}>
+    <Animated.View {...only(slot === pager.slot)} style={[StyleSheet.absoluteFill, style, blended]}>
       {children}
     </Animated.View>
   );
