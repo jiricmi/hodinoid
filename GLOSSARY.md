@@ -11,7 +11,7 @@ One stretch of work, done or still ahead: a Day, a Description, and either a Tim
 _Avoid_: Record, log, task, session, plan
 
 **Popis / Description**:
-A short free-text label of what the work was, usually two or three words (e.g. "server backend", "factory visit"). Not picked from a list.
+A short free-text label of what the work, Expense or Deduction was, usually two or three words (e.g. "server backend", "factory visit", "fuel"). Required. Not picked from a list.
 _Avoid_: Task, note, title
 
 **Den / Day**:
@@ -27,7 +27,7 @@ How long an Entry's work took, in whole minutes: more than zero, less than 24 ho
 _Avoid_: Hours, length, time spent
 
 **Měsíc / Month**:
-A calendar month opened for invoicing, holding its own Hourly Rate. It opens with the first Entry whose Day falls in it and stays open after its last Entry is deleted. Entries belong to the Month of their Day.
+A calendar month opened for invoicing, holding its own Hourly Rate. It opens with the first Entry whose Day falls in it, or with its first Expense or Deduction, and stays open after everything in it is deleted. Entries belong to the Month of their Day.
 _Avoid_: Period, billing cycle, sheet
 
 **Hodinová sazba / Hourly Rate**:
@@ -35,11 +35,19 @@ The amount charged per hour of Duration in one Month, in the Currency. A new Mon
 _Avoid_: Wage, price, tariff
 
 **Výkaz / Timesheet**:
-The PDF summary of one Month: its Entries, total Duration, Hourly Rate and Amount to Invoice. A basis for the invoice, not the invoice.
+The PDF summary of one Month: its Entries, total Duration, Hourly Rate, Expenses, Deductions and Amount to Invoice. A basis for the invoice, not the invoice.
 _Avoid_: Report, statement, invoice
 
+**Výdaj / Expense**:
+A fixed amount, more than zero, with a Description: what the work cost and the client pays back, e.g. fuel, added to one Month's Amount to Invoice. A Month can have any number of them. It belongs to the Month alone, not to a Day.
+_Avoid_: Cost, surcharge, item
+
+**Srážka / Deduction**:
+A fixed amount, more than zero, with a Description, taken off one Month's Amount to Invoice, which can then fall below zero. A Month can have any number of them. It belongs to the Month alone, not to a Day.
+_Avoid_: Discount, credit, refund
+
 **Částka k fakturaci / Amount to Invoice**:
-A Month's total Duration times its Hourly Rate. No VAT is added. None while the Month has no Hourly Rate.
+A Month's total Duration times its Hourly Rate, plus its Expenses, minus its Deductions. No VAT is added and nothing is converted. None while the Month has no Hourly Rate.
 _Avoid_: Total, price, earnings
 
 **Vyfakturováno / Invoiced**:
