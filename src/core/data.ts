@@ -12,6 +12,7 @@ export const TIME_STEPS = [1, 5, 15] as const;
 
 export const KINDS = ['expense', 'deduction'] as const;
 
+export type Kind = (typeof KINDS)[number];
 export type Language = (typeof LANGUAGES)[number];
 export type Currency = (typeof CURRENCIES)[number];
 export type TimeStep = (typeof TIME_STEPS)[number];
@@ -26,7 +27,7 @@ export type Settings = {
 /** The kind alone gives the sign */
 export type ExpenseOrDeduction = {
   id: string;
-  kind: (typeof KINDS)[number];
+  kind: Kind;
   description: string;
   /** Decimal string like the Hourly Rate, always more than zero */
   amount: string;

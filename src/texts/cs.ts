@@ -103,6 +103,7 @@ export const cs: Texts = {
 
   decimal: (whole, fraction) => `${whole.join('\u00a0')},${fraction}`,
   money: (amount, currency) => `${amount}\u00a0${CURRENCIES[currency]}`,
+  currencySymbol: (currency) => CURRENCIES[currency],
   perHour: (currency) => `${CURRENCIES[currency]}/h`,
 
   timesheetTitle: 'Výkaz práce',
@@ -116,7 +117,17 @@ export const cs: Texts = {
   timesheetOf: (month) => `Výkaz: ${month}`,
   hourlyRate: 'Hodinová sazba',
   enterRate: 'Zadat sazbu',
-  hourlyRateInvalid: 'Zadej číslo větší než 0, nejvýše na 2 desetinná místa.',
+  amountInvalid: 'Zadej číslo větší než 0, nejvýše na 2 desetinná místa.',
+
+  expensesAndDeductions: 'Výdaje a srážky',
+  forHours: 'Za hodiny',
+  kind_expense: 'Výdaj',
+  kind_deduction: 'Srážka',
+  add_expense: 'Přidat výdaj',
+  add_deduction: 'Přidat srážku',
+  new_expense: 'Nový výdaj',
+  new_deduction: 'Nová srážka',
+  amount: 'Částka',
 
   invoiced: 'Vyfakturováno',
   saveInvoiced: (count) =>

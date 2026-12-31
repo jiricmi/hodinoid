@@ -1,4 +1,6 @@
-/** Exact decimal arithmetic for the Hourly Rate and other amounts; all are strings like `650.00` */
+import type { ExpenseOrDeduction } from './data';
+
+/** Exact decimal arithmetic for the Hourly Rate and other amounts; all are strings like `650.00`, below zero `-371.00` */
 
 /** What the user typed, comma or point, as a decimal string; `null` when it can't be an Hourly Rate, Expense or Deduction */
 export function parseAmount(text: string): string | null {
@@ -9,17 +11,33 @@ export function parseAmount(text: string): string | null {
 }
 
 function fromHundredths(hundredths: bigint): string {
-  const digits = String(hundredths).padStart(3, '0');
-  return `${digits.slice(0, -2)}.${digits.slice(-2)}`;
+  // The sign is no digit to pad with
+  const sign = hundredths < 0n ? '-' : '';
+  const digits = String(hundredths < 0n ? -hundredths : hundredths).padStart(3, '0');
+  return `${sign}${digits.slice(0, -2)}.${digits.slice(-2)}`;
 }
+
+const toHundredths = (amount: string) => BigInt(amount.replace('.', ''));
 
 /** Rounds half up twice: to hundredths of an hour, then to hundredths of the Currency */
-export function amountToInvoice(minutes: number, hourlyRate: string): string {
-  const rate = BigInt(hourlyRate.replace('.', ''));
-  return fromHundredths(divideHalfUp(hundredthsOfHours(minutes) * rate, 100n));
+export function amountForHours(minutes: number, hourlyRate: string): string {
+  return fromHundredths(divideHalfUp(hundredthsOfHours(minutes) * toHundredths(hourlyRate), 100n));
 }
 
-/** The hours the Amount to Invoice is computed from: `2840` → `47.33` */
+/** Adds the Expenses to the amount for the hours and takes the Deductions off */
+export function amountToInvoice(
+  forHours: string,
+  expensesAndDeductions: Pick<ExpenseOrDeduction, 'kind' | 'amount'>[],
+): string {
+  return fromHundredths(
+    expensesAndDeductions.reduce(
+      (sum, { kind, amount }) => (kind === 'expense' ? sum + toHundredths(amount) : sum - toHundredths(amount)),
+      toHundredths(forHours),
+    ),
+  );
+}
+
+/** The hours the amount for them is computed from: `2840` → `47.33` */
 export const decimalHours = (minutes: number): string => fromHundredths(hundredthsOfHours(minutes));
 
 const hundredthsOfHours = (minutes: number) => divideHalfUp(BigInt(minutes) * 100n, 60n);
