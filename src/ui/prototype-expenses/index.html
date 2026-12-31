@@ -1,0 +1,471 @@
+<!doctype html>
+<!--
+  PROTOTYPE, throwaway. Not part of the app.
+  Question (map "Expenses and Deductions", ticket "Where are Expenses and Deductions listed, added,
+  edited and deleted?"): where in the app does a Month's list of Expenses and Deductions live, how is
+  one added, how is the kind picked, and how do editing and deleting work?
+  Four variants (switch with ← / → or the pill at the bottom), each a clickable phone over the real
+  Month screen: add, edit and delete for real, in memory only. A reload starts over.
+  An HTML mock instead of React Native, so it opens with a double-click and needs no APK.
+  Sizes in dp, colours and fonts from src/ui/theme.ts, layouts after MonthScreen, DayEntries,
+  TimesheetSheet, EntryForm, BottomSheet and Confirm. The calendar is a screenshot (always English).
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PROTOTYPE: Expenses and Deductions, where they live</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --page: #ddd6c8; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px 24px 96px; background: var(--page); font-family: Barlow, sans-serif; color: #1c1a16; }
+  body.dark { --page: #0e0e0d; color: #f4eee1; }
+  h1 { font: 700 22px 'Barlow Condensed'; margin: 0 0 4px; }
+  .lead { margin: 0 0 16px; max-width: 900px; font-size: 14px; opacity: .8; }
+  .toggles { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .toggles button { font: 600 14px Barlow; padding: 6px 12px; border: 1px solid currentColor; background: none; color: inherit; border-radius: 4px; cursor: pointer; }
+  .toggles button.on { background: currentColor; }
+  .toggles button.on span { color: var(--page); }
+  .main { display: flex; gap: 32px; align-items: flex-start; flex-wrap: wrap; }
+  .panel { width: 420px; font-size: 14px; line-height: 1.5; }
+  .panel h2 { font: 700 20px 'Barlow Condensed'; margin: 0 0 6px; }
+  .panel dl { margin: 0 0 14px; }
+  .panel dt { font-weight: 700; margin-top: 6px; }
+  .panel dd { margin: 0; }
+  .panel pre { font: 13px/1.45 ui-monospace, monospace; white-space: pre-wrap; background: #0001; padding: 10px; margin: 0; }
+  body.dark .panel pre { background: #fff1; }
+  .panel .reset { font: 600 13px Barlow; margin-top: 8px; padding: 4px 10px; cursor: pointer; }
+
+  /* The phone */
+  .phone { position: relative; width: 411px; height: 880px; overflow: hidden; border-radius: 18px; box-shadow: 0 4px 18px #0004;
+           background: var(--background); color: var(--text); font-family: Barlow; font-variant-numeric: tabular-nums; }
+  .scroll { position: absolute; inset: 0 0 104px 0; overflow-y: auto; scrollbar-width: none; }
+  .cal { height: 457px; overflow: hidden; }
+  .cal img { width: 411px; display: block; }
+  .thick { height: 4px; margin: 0 14px; background: var(--text); }
+  .section { margin: 0 14px; padding-top: 10px; }
+  .shead { display: flex; justify-content: space-between; gap: 12px; font: 700 20px 'Barlow Condensed'; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .row:hover { background: color-mix(in srgb, var(--raised) 50%, transparent); }
+  .what { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .desc { font-size: 15px; }
+  .times { font-size: 14px; color: var(--muted); }
+  .dur { font: 700 22px 'Barlow Condensed'; }
+  .money { font: 700 22px 'Barlow Condensed'; white-space: nowrap; }
+  .money.minus.coloured { color: var(--accent); }
+  .add { display: flex; align-items: center; gap: 6px; min-height: 48px; color: var(--accent); font: 700 19px 'Barlow Condensed'; cursor: pointer; }
+  .adds { display: flex; gap: 20px; }
+  .thin { height: 1px; background: var(--line); margin: 14px 14px 0; }
+
+  /* The bar, after BottomBar.tsx; the Amount to Invoice is the final one (ticket "What does the bottom bar show…") */
+  .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 104px; display: flex; align-items: center; gap: 6px;
+         padding: 10px 14px 34px 6px; background: var(--accent); color: var(--onAccent); }
+  .icon { width: 48px; height: 48px; display: grid; place-items: center; flex: none; }
+  .totals { flex: 1; height: 60px; min-width: 0; display: flex; flex-direction: column; justify-content: center; cursor: pointer; }
+  .bdur { font: 700 34px/36px 'Barlow Condensed'; }
+  .bamt { font: 600 18px/24px 'Barlow Condensed'; white-space: nowrap; }
+  .tsbutton { flex: none; min-height: 48px; padding: 0 16px; display: flex; align-items: center; background: var(--onAccent); color: var(--accent);
+              font: 700 19px 'Barlow Condensed'; cursor: pointer; }
+
+  /* Sheets and dialogs, after BottomSheet.tsx and Confirm.tsx */
+  .backdrop { position: absolute; inset: 0; background: #000a; }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; max-height: calc(100% - 40px); display: flex; flex-direction: column;
+           background: var(--background); border-top: 4px solid var(--accent); }
+  .sheader { display: flex; align-items: center; padding: 8px 4px 0 16px; }
+  .stitle { flex: 1; font: 700 30px 'Barlow Condensed'; }
+  .x { width: 48px; height: 48px; display: grid; place-items: center; cursor: pointer; font-size: 26px; }
+  .sbody { overflow-y: auto; padding: 0 16px 50px; }
+  .ttot { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+  .tdur { font: 700 34px 'Barlow Condensed'; }
+  .tamt { font: 600 22px 'Barlow Condensed'; }
+  .srow { display: flex; align-items: center; gap: 8px; min-height: 56px; }
+  .srow.top { border-top: 1px solid var(--line); margin-top: 8px; }
+  .srow.link { cursor: pointer; }
+  .slabel { flex: 1; font-size: 15px; }
+  .svalue { font: 700 22px 'Barlow Condensed'; }
+  .rateinput { font: 700 22px 'Barlow Condensed'; min-width: 96px; text-align: right; border-bottom: 2px solid var(--muted); padding: 6px 0; }
+  .unit { font: 600 18px 'Barlow Condensed'; }
+  .sub { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); color: var(--muted); }
+  .sub .money { font-weight: 600; }
+  .button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; margin-top: 12px; padding: 12px;
+            background: var(--accent); color: var(--onAccent); font: 700 19px 'Barlow Condensed'; cursor: pointer; border: 0; width: 100%; }
+  .button[disabled] { opacity: .4; cursor: default; }
+  .delete { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; margin-top: 4px; color: var(--error);
+            font: 700 19px 'Barlow Condensed'; cursor: pointer; }
+  .label { font-size: 14px; color: var(--muted); margin: 14px 0 4px; }
+  .input { width: 100%; font: 17px Barlow; color: var(--text); background: none; border: 0; border-bottom: 2px solid var(--line); padding: 8px 0; outline: none; }
+  .input:focus { border-color: var(--accent); }
+  .amountrow { display: flex; align-items: center; gap: 8px; }
+  .amountrow .input { font: 700 22px 'Barlow Condensed'; text-align: right; flex: 1; }
+  .error { font-size: 14px; color: var(--error); margin-top: 6px; }
+  .segments { display: flex; background: var(--raised); }
+  .segment { flex: 1; min-height: 44px; display: flex; align-items: center; justify-content: center; padding: 4px; font-size: 15px; cursor: pointer; }
+  .segment.on { background: var(--text); color: var(--background); font-weight: 700; }
+  .chips { display: flex; gap: 8px; margin-top: 4px; }
+  .chip { padding: 10px 16px; background: var(--raised); font-size: 15px; }
+  .chip.on { background: var(--accent); color: var(--onAccent); font-weight: 700; }
+  .monthline { font-size: 15px; color: var(--muted); margin-top: 4px; }
+  .stub { margin-top: 10px; height: 150px; display: grid; place-items: center; background: var(--raised); color: var(--muted); font-size: 14px; text-align: center; padding: 12px; }
+  .dialogwrap { position: absolute; inset: 0; display: flex; align-items: center; padding: 24px; }
+  .dialog { width: 100%; background: var(--background); border-top: 4px solid var(--error); padding: 16px; }
+  .dtitle { font: 700 26px 'Barlow Condensed'; }
+  .dtext { font-size: 15px; margin-top: 8px; white-space: pre-line; }
+  .dbuttons { display: flex; gap: 8px; margin-top: 20px; }
+  .dbutton { flex: 1; min-height: 48px; display: grid; place-items: center; font: 700 19px 'Barlow Condensed'; cursor: pointer; background: var(--raised); }
+  .dbutton.destructive { background: var(--error); color: var(--errorFill); }
+
+  /* The prototype's own switcher, not part of any design */
+  .switcher { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; align-items: center; gap: 4px;
+              background: #111; color: #fff; border-radius: 999px; padding: 6px; box-shadow: 0 6px 24px #0008; font: 600 15px system-ui, sans-serif; z-index: 10; }
+  .switcher button { background: #333; color: #fff; border: 0; width: 36px; height: 36px; border-radius: 50%; font-size: 18px; cursor: pointer; }
+  .switcher span { padding: 0 14px; min-width: 300px; text-align: center; }
+</style>
+</head>
+<body>
+<h1>PROTOTYPE: where Expenses and Deductions live</h1>
+<p class="lead">Throwaway. The phone is clickable: open the Timesheet from the bottom bar, add, edit and delete. ← / → switch variants (the data stays).
+The calendar is a screenshot; everything else is mocked.</p>
+<div class="toggles">
+  <button data-lang="cs"><span>Čeština</span></button><button data-lang="en"><span>English</span></button>
+  <button data-theme="light"><span>Light</span></button><button data-theme="dark"><span>Dark</span></button>
+  <button data-cur="CZK"><span>Kč</span></button><button data-cur="EUR"><span>€</span></button>
+  <button data-colour="off"><span>− sign only</span></button><button data-colour="on"><span>− sign + colour</span></button>
+</div>
+<div class="main">
+  <div class="phone" id="phone"></div>
+  <div class="panel" id="panel"></div>
+</div>
+<div class="switcher"><button id="prev" aria-label="Previous variant">‹</button><span id="label"></span><button id="next" aria-label="Next variant">›</button></div>
+
+<script>
+const COLORS = {
+  light: { background: '#f3ede0', raised: '#e6dece', line: '#c9bfab', text: '#1c1a16', muted: '#625c50', accent: '#b03c0c', onAccent: '#fff8ec', error: '#a30f35', errorFill: '#ffdde3' },
+  dark: { background: '#1b1b1a', raised: '#2d2d2b', line: '#474743', text: '#f4eee1', muted: '#aaa598', accent: '#ff7038', onAccent: '#1b0a02', error: '#ffb3c1', errorFill: '#54182a' },
+};
+const SYMBOL = { CZK: 'Kč', EUR: '€' };
+const TEXTS = {
+  cs: {
+    month: 'Prosinec 2026', today: 'Dnes, út 29. 12.', durationOnly: 'Jen doba', addEntry: 'Přidat záznam', newEntry: 'Nový záznam',
+    timesheet: 'Výkaz', timesheetOf: 'Výkaz: Prosinec 2026', hourlyRate: 'Hodinová sazba', invoiced: 'Vyfakturováno', no: 'Ne', sharePdf: 'Sdílet PDF',
+    expense: 'Výdaj', deduction: 'Srážka', items: 'Výdaje a srážky', itemsOf: 'Výdaje a srážky: Prosinec 2026', forHours: 'Za hodiny',
+    addExpense: 'Přidat výdaj', addDeduction: 'Přidat srážku', addEither: 'Přidat výdaj nebo srážku', add: 'Přidat',
+    new: { '+': 'Nový výdaj', '-': 'Nová srážka' }, edit: { '+': 'Upravit výdaj', '-': 'Upravit srážku' },
+    del: { '+': 'Smazat tento výdaj?', '-': 'Smazat tuto srážku?' }, work: 'Práce',
+    description: 'Popis', amount: 'Částka', time: 'Čas', save: 'Uložit', delete: 'Smazat', cancel: 'Zrušit',
+    descriptionMissing: 'Vyplň popis.', amountInvalid: 'Zadej číslo větší než 0, nejvýše na 2 desetinná místa.',
+    none: 'zatím žádné', yesterday: 'Včera', other: 'Jiný den', wheels: '(kolečka s časem jako dnes)',
+  },
+  en: {
+    month: 'December 2026', today: 'Today, Tue 29 Dec', durationOnly: 'Duration only', addEntry: 'Add Entry', newEntry: 'New Entry',
+    timesheet: 'Timesheet', timesheetOf: 'Timesheet: December 2026', hourlyRate: 'Hourly Rate', invoiced: 'Invoiced', no: 'No', sharePdf: 'Share PDF',
+    expense: 'Expense', deduction: 'Deduction', items: 'Expenses and Deductions', itemsOf: 'Expenses and Deductions: December 2026', forHours: 'For the hours',
+    addExpense: 'Add Expense', addDeduction: 'Add Deduction', addEither: 'Add Expense or Deduction', add: 'Add',
+    new: { '+': 'New Expense', '-': 'New Deduction' }, edit: { '+': 'Edit Expense', '-': 'Edit Deduction' },
+    del: { '+': 'Delete this Expense?', '-': 'Delete this Deduction?' }, work: 'Work',
+    description: 'Description', amount: 'Amount', time: 'Time', save: 'Save', delete: 'Delete', cancel: 'Cancel',
+    descriptionMissing: 'Enter a Description.', amountInvalid: 'Enter a number more than 0, at most 2 decimal places.',
+    none: 'none yet', yesterday: 'Yesterday', other: 'Other', wheels: '(time wheels as today)',
+  },
+};
+
+const VARIANTS = [
+  { key: 'A', name: 'In the Timesheet sheet', where: 'A section of the Timesheet sheet, under the Hourly Rate, with the subtotal for the hours above it.',
+    adding: 'Two links under the list: "+ Add Expense", "− Add Deduction". The link fixes the kind; the form has no kind switch.',
+    editing: 'Tap a row: the same form, with Delete. The kind can\'t be changed: delete and add again.' },
+  { key: 'B', name: 'Own sheet, from the Timesheet', where: 'Its own sheet. The Timesheet sheet gets one row, "Expenses and Deductions  +209,00 ›", that opens it.',
+    adding: 'One "+ Add" link at the end of the list. The form starts with Expense | Deduction.',
+    editing: 'Tap a row: the same form, the kind switchable, with Delete. Closing returns to the Timesheet.' },
+  { key: 'C', name: 'On the Month screen', where: 'Below the Day\'s Entries, a Month section that doesn\'t swipe with the Days. Always the selected Day\'s Month.',
+    adding: '"+ Add Expense or Deduction" under the list. The form starts with Expense | Deduction.',
+    editing: 'Tap a row: the same form, the kind switchable, with Delete. The Timesheet sheet stays as it is today.' },
+  { key: 'D', name: 'Through "Add Entry"', where: 'Listed in the Timesheet sheet as in A, but without add links there.',
+    adding: '"+ Add Entry" as today; the form starts with Work | Expense | Deduction. Expense or Deduction swaps the Day and the times for the Amount, and the Month of the selected Day.',
+    editing: 'Tap a row in the Timesheet: the form without "Work", with Delete.' },
+];
+
+const params = new URLSearchParams(location.search);
+const state = {
+  variant: params.get('variant') ?? 'A',
+  lang: params.get('lang') ?? 'cs',
+  theme: params.get('theme') ?? 'light',
+  cur: params.get('cur') ?? 'CZK',
+  colour: params.get('colour') ?? 'off',
+};
+const RATE = { CZK: 105000, EUR: 4200 }; // cents per hour
+const MINUTES = 4470;
+let items, stack, form, confirming, nextId;
+function reset() {
+  items = [
+    { id: 1, kind: '+', desc: state.lang === 'cs' ? 'Licence softwaru' : 'Software licence', cents: state.cur === 'CZK' ? 620000 : 25000 },
+    { id: 2, kind: '+', desc: state.lang === 'cs' ? 'Jízdenka na vlak' : 'Train ticket', cents: state.cur === 'CZK' ? 39800 : 7900 },
+    { id: 3, kind: '-', desc: state.lang === 'cs' ? 'Zaplacená záloha' : 'Advance paid', cents: state.cur === 'CZK' ? 300000 : 12000 },
+  ];
+  stack = ['month']; form = null; confirming = false; nextId = 4;
+}
+reset();
+
+const t = () => TEXTS[state.lang];
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+function money(cents, sign = false) {
+  const neg = cents < 0, abs = Math.abs(cents), cs = state.lang === 'cs';
+  const whole = String(Math.floor(abs / 100)).split(/(?=(?:\d{3})+$)/);
+  const frac = String(abs % 100).padStart(2, '0');
+  const num = cs ? `${whole.join(' ')},${frac}` : `${whole.join(',')}.${frac}`;
+  const s = cs ? `${num} ${SYMBOL[state.cur]}` : `${SYMBOL[state.cur]}${num}`;
+  return (neg ? '−' : sign ? '+' : '') + s;
+}
+const hoursCents = () => Math.round(MINUTES / 60 * RATE[state.cur]);
+const net = () => items.reduce((s, i) => s + (i.kind === '+' ? i.cents : -i.cents), 0);
+const final = () => hoursCents() + net();
+const typedRate = () => String(RATE[state.cur] / 100);
+function parseAmount(text) {
+  const s = text.replace(/\s/g, '');
+  if (!/^\d+([.,]\d{1,2})?$/.test(s)) return null;
+  const cents = Math.round(Number(s.replace(',', '.')) * 100);
+  return cents > 0 ? cents : null;
+}
+const typed = (cents) => { const s = (cents / 100).toFixed(2).replace(/\.00$/, ''); return state.lang === 'cs' ? s.replace('.', ',') : s; };
+
+/* ---------- pieces ---------- */
+const itemRow = (i) => `
+  <div class="row" data-edit="${i.id}">
+    <div class="what"><div class="desc">${esc(i.desc)}</div></div>
+    <div class="money ${i.kind === '-' ? 'minus' : ''} ${state.colour === 'on' ? 'coloured' : ''}">${money(i.kind === '+' ? i.cents : -i.cents, true)}</div>
+  </div>`;
+
+function monthScreen() {
+  const T = t(), v = state.variant;
+  const monthSection = v !== 'C' ? '' : `
+    <div class="thin"></div>
+    <div class="section">
+      <div class="shead"><span>${T.items}</span></div>
+      ${items.map(itemRow).join('')}
+      <div class="add" data-act="addEither">+ ${T.addEither}</div>
+    </div>`;
+  return `
+    <div class="scroll">
+      <div class="cal"><img src="../../../docs/screenshots/month-${state.theme}.png" alt=""></div>
+      <div class="thick"></div>
+      <div class="section">
+        <div class="shead"><span>${T.today}</span><span>2:15</span></div>
+        <div class="row"><div class="what"><div class="desc">Speed: images</div><div class="times">08:00–09:30</div></div><div class="dur">1:30</div></div>
+        <div class="row"><div class="what"><div class="desc">Team call</div><div class="times">${T.durationOnly}</div></div><div class="dur">0:45</div></div>
+        <div class="add" data-act="addEntry">+ ${T.addEntry}</div>
+      </div>
+      ${monthSection}
+      <div style="height:16px"></div>
+    </div>
+    <div class="bar">
+      <div class="icon">${settingsIcon()}</div>
+      <div class="totals" data-act="timesheet"><div class="bdur">74:30</div><div class="bamt">${money(final())}</div></div>
+      <div class="tsbutton" data-act="timesheet">${T.timesheet}</div>
+    </div>`;
+}
+
+function sheet(title, body) {
+  return `<div class="backdrop" data-act="close"></div>
+    <div class="sheet"><div class="sheader"><div class="stitle">${title}</div><div class="x" data-act="close">✕</div></div>
+    <div class="sbody">${body}</div></div>`;
+}
+
+function timesheetSheet() {
+  const T = t(), v = state.variant;
+  const rate = `<div class="srow"><div class="slabel">${T.hourlyRate}</div><div class="rateinput">${typedRate()}</div><div class="unit">${SYMBOL[state.cur]}/h</div></div>`;
+  let middle = '';
+  if (v === 'A' || v === 'D') {
+    middle = `
+      <div class="srow top" style="min-height:40px"><div class="slabel" style="color:var(--muted);font-size:14px">${T.items}</div></div>
+      ${items.length ? `<div class="sub"><span>${T.forHours}</span><span class="money">${money(hoursCents())}</span></div>` : ''}
+      ${items.map(itemRow).join('')}
+      ${v === 'A' ? `<div class="adds"><div class="add" data-act="addExpense">+ ${T.addExpense}</div><div class="add" data-act="addDeduction">− ${T.addDeduction}</div></div>` : ''}
+      ${v === 'D' && !items.length ? `<div class="sub"><span>${T.none}</span></div>` : ''}`;
+  } else if (v === 'B') {
+    middle = `
+      <div class="srow top link" data-act="items"><div class="slabel">${T.items}</div>
+        <div class="svalue">${items.length ? money(net(), true) : ''}</div><div class="x" style="width:24px">›</div></div>`;
+  }
+  return sheet(T.timesheetOf, `
+    <div class="ttot"><div class="tdur">74:30</div><div class="tamt">${money(final())}</div></div>
+    ${rate}
+    ${middle}
+    <div class="srow top"><div class="slabel">${T.invoiced}</div><div class="svalue" style="color:var(--muted)">${T.no}</div></div>
+    <div class="button">⇪ ${T.sharePdf}</div>`);
+}
+
+function itemsSheet() {
+  const T = t();
+  return sheet(T.items, `
+    ${items.length ? `<div class="sub"><span>${T.forHours}</span><span class="money">${money(hoursCents())}</span></div>` : ''}
+    ${items.map(itemRow).join('')}
+    <div class="add" data-act="addEither">+ ${T.add}</div>`);
+}
+
+function problems() {
+  const p = [];
+  if (form.mode === 'work') return p;
+  if (!form.desc.trim()) p.push('descriptionMissing');
+  if (parseAmount(form.amount) === null) p.push('amountInvalid');
+  return p;
+}
+
+function formSheet() {
+  const T = t(), v = state.variant, f = form;
+  const editing = f.id !== null;
+  let kindPick = '';
+  if (f.mode === 'work' && v !== 'D') {
+    // Today's Entry form, unchanged in this variant
+  } else if (v === 'D' && !editing) {
+    kindPick = segments([['work', T.work], ['+', T.expense], ['-', T.deduction]], f.mode);
+  } else if (v === 'B' || v === 'C' || (v === 'D' && editing)) {
+    kindPick = segments([['+', T.expense], ['-', T.deduction]], f.mode);
+  }
+  const title = f.mode === 'work' ? T.newEntry : (editing ? T.edit : T.new)[f.mode];
+  if (f.mode === 'work') {
+    return sheet(title, `${kindPick}
+      <div class="chips" style="margin-top:12px"><div class="chip on">${T.today.split(',')[0]}</div><div class="chip">${T.yesterday}</div><div class="chip">${T.other}</div></div>
+      <div class="label">${T.description}</div><input class="input" data-field="desc" value="${esc(f.desc)}">
+      <div class="label">${T.time}</div><div class="stub">${T.wheels}</div>
+      <button class="button" disabled>${T.save}</button>`);
+  }
+  return sheet(title, `${kindPick}
+    ${v === 'D' ? `<div class="monthline">${T.month}</div>` : ''}
+    <div class="label">${T.description}</div>
+    <input class="input" data-field="desc" value="${esc(f.desc)}">
+    <div class="label">${T.amount}</div>
+    <div class="amountrow"><input class="input" data-field="amount" inputmode="decimal" value="${esc(f.amount)}"><div class="unit">${SYMBOL[state.cur]}</div></div>
+    <div id="errors"></div>
+    <button class="button" id="save" data-act="save">${T.save}</button>
+    ${editing ? `<div class="delete" data-act="delete">🗑 ${T.delete}</div>` : ''}`);
+}
+
+const segments = (opts, on) => `<div class="segments" style="margin-top:4px">${opts.map(([val, text]) =>
+  `<div class="segment ${val === on ? 'on' : ''}" data-mode="${val}">${text}</div>`).join('')}</div>`;
+
+function confirmDialog() {
+  const T = t(), i = items.find((i) => i.id === form.id);
+  return `<div class="backdrop" data-act="cancelDelete"></div><div class="dialogwrap" style="pointer-events:none"><div class="dialog" style="pointer-events:auto">
+    <div class="dtitle">${T.del[i.kind]}</div>
+    <div class="dtext">${esc(i.desc)}\n${money(i.kind === '+' ? i.cents : -i.cents, true)}</div>
+    <div class="dbuttons"><div class="dbutton" data-act="cancelDelete">${T.cancel}</div><div class="dbutton destructive" data-act="confirmDelete">${T.delete}</div></div>
+  </div></div>`;
+}
+
+const settingsIcon = () => `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+  <line x1="21" y1="4" x2="14" y2="4"/><line x1="10" y1="4" x2="3" y2="4"/><line x1="21" y1="12" x2="12" y2="12"/><line x1="8" y1="12" x2="3" y2="12"/>
+  <line x1="21" y1="20" x2="16" y2="20"/><line x1="12" y1="20" x2="3" y2="20"/><line x1="14" y1="2" x2="14" y2="6"/><line x1="8" y1="10" x2="8" y2="14"/><line x1="16" y1="18" x2="16" y2="22"/></svg>`;
+
+/* ---------- render ---------- */
+function render() {
+  const c = COLORS[state.theme];
+  document.body.classList.toggle('dark', state.theme === 'dark');
+  const phone = document.getElementById('phone');
+  for (const [k, val] of Object.entries(c)) phone.style.setProperty('--' + k, val);
+  const top = stack[stack.length - 1];
+  let html = monthScreen();
+  if (top === 'timesheet') html += timesheetSheet();
+  if (top === 'items') html += itemsSheet();
+  if (top === 'form') html += formSheet();
+  if (confirming) html += confirmDialog();
+  phone.innerHTML = html;
+  if (top === 'form') updateForm();
+  renderPanel();
+  const v = VARIANTS.find((v) => v.key === state.variant) ?? VARIANTS[0];
+  document.getElementById('label').textContent = `${v.key} (${v.name})`;
+  for (const b of document.querySelectorAll('.toggles button')) {
+    const [k, val] = Object.entries(b.dataset)[0];
+    b.classList.toggle('on', state[k] === val);
+  }
+  history.replaceState(null, '', '?' + new URLSearchParams(state));
+}
+
+function updateForm() {
+  const p = problems(), save = document.getElementById('save');
+  if (!save) return;
+  save.disabled = p.length > 0;
+  document.getElementById('errors').innerHTML = p.filter((x) => form.touched || x !== 'descriptionMissing')
+    .filter((x) => x !== 'amountInvalid' || form.amount !== '')
+    .map((x) => `<div class="error">${t()[x]}</div>`).join('');
+  renderPanel();
+}
+
+function renderPanel() {
+  const v = VARIANTS.find((v) => v.key === state.variant) ?? VARIANTS[0];
+  const lines = [
+    `Screen: ${stack.join(' › ')}${confirming ? ' › confirm delete' : ''}`,
+    `For the hours: 74:30 × ${typedRate()} = ${money(hoursCents())}`,
+    ...items.map((i) => `${i.kind === '+' ? '+ Expense  ' : '− Deduction'}  ${i.desc}: ${money(i.cents)}`),
+    `Amount to Invoice: ${money(final())}`,
+  ];
+  if (form) lines.push('', `Form: ${JSON.stringify({ id: form.id, mode: form.mode, desc: form.desc, amount: form.amount, problems: problems() })}`);
+  document.getElementById('panel').innerHTML = `
+    <h2>${v.key}: ${v.name}</h2>
+    <dl><dt>Where the list is</dt><dd>${v.where}</dd><dt>Adding, picking the kind</dt><dd>${v.adding}</dd><dt>Editing, deleting</dt><dd>${esc(v.editing)}</dd></dl>
+    <pre>${esc(lines.join('\n'))}</pre>
+    <button class="reset" id="reset">Reset data</button>`;
+  document.getElementById('reset').onclick = () => { reset(); render(); };
+}
+
+/* ---------- actions ---------- */
+function openForm(mode, id = null) {
+  const i = items.find((i) => i.id === id);
+  form = i ? { id, mode: i.kind, desc: i.desc, amount: typed(i.cents), touched: true } : { id: null, mode, desc: '', amount: '', touched: false };
+  stack.push('form');
+}
+document.getElementById('phone').addEventListener('click', (e) => {
+  const el = e.target.closest('[data-act], [data-edit], [data-mode]');
+  if (!el) return;
+  if (el.dataset.edit) { openForm(null, Number(el.dataset.edit)); return render(); }
+  if (el.dataset.mode) { form.mode = el.dataset.mode; return render(); }
+  switch (el.dataset.act) {
+    case 'timesheet': stack.push('timesheet'); break;
+    case 'items': stack.push('items'); break;
+    case 'close': stack.pop(); form = stack.includes('form') ? form : null; break;
+    case 'addEntry': openForm('work'); break;
+    case 'addEither': case 'addExpense': openForm('+'); break;
+    case 'addDeduction': openForm('-'); break;
+    case 'save': {
+      if (problems().length) break;
+      const data = { kind: form.mode, desc: form.desc.trim(), cents: parseAmount(form.amount) };
+      if (form.id === null) items.push({ id: nextId++, ...data }); else Object.assign(items.find((i) => i.id === form.id), data);
+      stack.pop(); form = null; break;
+    }
+    case 'delete': confirming = true; break;
+    case 'cancelDelete': confirming = false; break;
+    case 'confirmDelete': items = items.filter((i) => i.id !== form.id); confirming = false; stack.pop(); form = null; break;
+  }
+  render();
+});
+document.getElementById('phone').addEventListener('input', (e) => {
+  const f = e.target.dataset.field;
+  if (!f || !form) return;
+  form[f] = e.target.value; form.touched = true;
+  updateForm();
+});
+
+function step(d) {
+  const i = VARIANTS.findIndex((v) => v.key === state.variant);
+  state.variant = VARIANTS[(i + d + VARIANTS.length) % VARIANTS.length].key;
+  stack = ['month']; form = null; confirming = false;
+  render();
+}
+document.getElementById('prev').onclick = () => step(-1);
+document.getElementById('next').onclick = () => step(1);
+addEventListener('keydown', (e) => {
+  if (e.target.closest('input, textarea, [contenteditable]')) return;
+  if (e.key === 'ArrowLeft') step(-1);
+  if (e.key === 'ArrowRight') step(1);
+});
+for (const b of document.querySelectorAll('.toggles button')) {
+  b.onclick = () => {
+    const [k, val] = Object.entries(b.dataset)[0];
+    state[k] = val;
+    if (k === 'lang' || k === 'cur') reset();
+    render();
+  };
+}
+document.fonts?.ready.then(render);
+render();
+</script>
+</body>
+</html>
