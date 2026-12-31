@@ -13,11 +13,11 @@ type Json = { [key: string]: any };
 /** A Backup left by another install, with one Entry; `change` spoils or alters it */
 function backupOf(description: string, change: (backup: Json) => void = () => {}) {
   const backup: Json = {
-    formatVersion: 1,
+    formatVersion: 2,
     installId: 'other',
     writtenAt: '2026-11-03T10:00:00Z',
     settings: { language: 'en', currency: 'EUR', timeStep: 15, timesheetHeader: 'Jane Doe\nLondon' },
-    months: [{ month: '2026-11', hourlyRate: '650.00', invoiced: true }],
+    months: [{ month: '2026-11', hourlyRate: '650.00', invoiced: true, expensesAndDeductions: [] }],
     entries: [{ id: `other-${description}`, day: '2026-11-02', description, start: '23:00', end: '01:00' }],
   };
   change(backup);
@@ -194,8 +194,8 @@ describe('picking a folder that holds a Backup', () => {
   test.each([
     ['both unreadable', { current: '{"form', previous: '' }, 'unreadable'],
     ['the only one unreadable', { previous: 'x' }, 'unreadable'],
-    ['the current one from a newer app', { current: '{"formatVersion":2}', previous: backupOf('theirs') }, 'newer'],
-    ['the previous one from a newer app', { current: backupOf('theirs'), previous: '{"formatVersion":2}' }, 'newer'],
+    ['the current one from a newer app', { current: '{"formatVersion":3}', previous: backupOf('theirs') }, 'newer'],
+    ['the previous one from a newer app', { current: backupOf('theirs'), previous: '{"formatVersion":3}' }, 'newer'],
   ])('with %s only another folder is left and nothing is overwritten', async (_, contents, blocked) => {
     for (const empty of [true, false]) {
       const { app, folders, found } = await pickB(contents, { empty });
@@ -270,7 +270,7 @@ describe('Restore from the folder in use', () => {
 
   test('a damaged current file is reported, the previous one still works', async () => {
     const { app, files, folders } = await twoDays();
-    folders.folders.get('uri:a')!.set(CURRENT, '{"formatVersion":1,"entr');
+    folders.folders.get('uri:a')!.set(CURRENT, '{"formatVersion":2,"entr');
     const found = await lookUp(app);
     expect(found.files.map(({ state }) => state)).toEqual(['unreadable', 'readable']);
     expect(await app.restore(found, 'previous')).toEqual({ ok: true });
@@ -374,7 +374,7 @@ describe('a file that is not a valid Backup is never Restored', () => {
     ['no install ID', (b) => delete b.installId],
     ['a time of writing that is none', (b) => (b.writtenAt = '2026-13-41T10:00:00Z')],
     ['no Entries', (b) => delete b.entries],
-    ['a format version that is text', (b) => (b.formatVersion = '1')],
+    ['a format version that is text', (b) => (b.formatVersion = '2')],
     ['an unknown older format', (b) => (b.formatVersion = 0)],
   ];
   test.each(spoilt)('%s', async (_, spoil) => {
@@ -387,7 +387,7 @@ describe('a file that is not a valid Backup is never Restored', () => {
   test('an Entry on a Day still to come is no damage: the clocks may differ', async () => {
     const { found } = await pickB({
       current: backupOf('ahead', (b) => {
-        b.months.push({ month: '2027-01', hourlyRate: null, invoiced: false });
+        b.months.push({ month: '2027-01', hourlyRate: null, invoiced: false, expensesAndDeductions: [] });
         b.entries.push({ id: 'x', day: '2027-01-01', description: 'ahead', minutes: 60 });
       }),
     });
@@ -403,7 +403,7 @@ describe('when the folder changes between the question and the answer', () => {
     for (const changed of [
       { current: backupOf('newer theirs') },
       { current: '{"form' },
-      { current: backupOf('theirs'), previous: '{"formatVersion":2}' },
+      { current: backupOf('theirs'), previous: '{"formatVersion":3}' },
       {},
     ]) {
       const { app, files, folders, found } = await pickB({ current: backupOf('theirs') });
@@ -603,44 +603,62 @@ test('a Backup that fails after the Restore is reported and made up for', async 
   expect(inFolder(folders, 'uri:b')).toEqual({ current: ['theirs'], previous: ['mine'] });
 });
 
-describe('a file in an older format', () => {
-  // There is none yet, so the test brings its own: version 0 kept Entries under `items`
-  const converters = {
-    0: ({ items, ...rest }: Json) => ({ ...rest, entries: items }),
-  };
+describe('a file in format version 1, without Expenses and Deductions', () => {
   const old = (description: string, spoil = (_: Json) => {}) =>
     backupOf(description, (b) => {
-      Object.assign(b, { formatVersion: 0, items: b.entries });
-      delete b.entries;
+      b.formatVersion = 1;
+      b.months.forEach((month: Json) => delete month.expensesAndDeductions);
       spoil(b);
     });
+  const converted = { month: '2026-11', hourlyRate: '650.00', invoiced: true, expensesAndDeductions: [] };
 
   test('is converted on Restore, then validated like any other', async () => {
-    const folders = folderWith('uri:a', { current: old('old'), previous: old('bad', (b) => (b.items[0].end = '')) });
-    const { app, files } = await startApp({ folders, converters });
-    const picked = await app.pickBackupFolder(FOLDER_A);
-    if (picked.ok || picked.reason !== 'holdsBackup') throw new Error('no question asked');
-    expect(picked.found.files.map(({ state }) => state)).toEqual(['readable', 'unreadable']);
-    expect(await app.restore(picked.found, 'current')).toEqual({ ok: true });
-    expect(files.json('hodinoid.json')).toMatchObject({ formatVersion: 1, entries: [{ description: 'old' }] });
+    const spoilt = old('bad', (b) => (b.entries[0].end = ''));
+    const { app, files, found } = await pickB({ current: old('old'), previous: spoilt }, { empty: true });
+    expect(found.files.map(({ state }) => state)).toEqual(['readable', 'unreadable']);
+    expect(await app.restore(found, 'current')).toEqual({ ok: true });
+    expect(files.json('hodinoid.json')).toMatchObject({
+      formatVersion: 2, months: [converted], entries: [{ description: 'old' }],
+    });
   });
 
   test('of the app itself is copied aside before it is converted', async () => {
     const files = new MemoryFiles();
     files.contents.set('hodinoid.json', old('old'));
-    const { app } = await startApp({ files, converters });
+    const { app } = await startApp({ files });
     expect(app.month('2026-11').totalMinutes).toBe(120);
     await app.saveEntry(entry('new'));
-    expect(files.json('hodinoid.json').formatVersion).toBe(1);
-    await startApp({ files, converters });
-    expect(files.contents.get('hodinoid-format-0.json')).toBe(old('old'));
+    expect(files.json('hodinoid.json')).toMatchObject({
+      formatVersion: 2, months: [converted, { month: '2026-12', expensesAndDeductions: [] }],
+    });
+    await startApp({ files });
+    expect(files.contents.get('hodinoid-format-1.json')).toBe(old('old'));
   });
 
   test('stops the start when it can’t be copied aside, and is left alone', async () => {
     const files = new MemoryFiles();
     files.contents.set('hodinoid.json', old('old'));
     files.failing = 'write';
-    await expect(startApp({ files, converters })).rejects.toThrow();
+    await expect(startApp({ files })).rejects.toThrow();
     expect(files.contents.get('hodinoid.json')).toBe(old('old'));
+  });
+
+  test('that is the start of the day from before the update becomes the previous Backup and can be Restored', async () => {
+    const { files, folders } = await twoDays();
+    // As the older app left them: it set the day's start aside but could not back anything up
+    files.contents.set('hodinoid.json', old('today'));
+    files.contents.set('day-start.json', JSON.stringify({ day: '2026-12-29', data: JSON.parse(old('morning')) }));
+    const phone = files.json('phone.json');
+    files.contents.set('phone.json', JSON.stringify({ ...phone, backup: { ...phone.backup, previousFrom: null } }));
+
+    const { app } = await startApp({ files, folders, now: NEXT_DAY });
+    await settle();
+    expect(folders.json('uri:a', PREVIOUS)).toEqual(JSON.parse(old('morning')));
+    expect(await app.restore(await lookUp(app), 'previous')).toEqual({ ok: true });
+    await settle();
+    expect(files.json('hodinoid.json')).toMatchObject({
+      formatVersion: 2, months: [converted], entries: [{ description: 'morning' }],
+    });
+    expect(inFolder(folders, 'uri:a')).toEqual({ current: ['morning'], previous: ['today'] });
   });
 });

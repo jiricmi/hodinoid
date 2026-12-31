@@ -4,7 +4,8 @@ import type { Month, MonthId } from './data';
 export function withMonthOpened(months: Month[], month: MonthId): Month[] {
   if (months.some((m) => m.month === month)) return months;
   const earlier = months.filter((m) => m.month < month).sort(byMonth).at(-1);
-  const opened = { month, hourlyRate: earlier?.hourlyRate ?? null, invoiced: false };
+  const hourlyRate = earlier?.hourlyRate ?? null;
+  const opened: Month = { month, hourlyRate, invoiced: false, expensesAndDeductions: [] };
   return [...months, opened].sort(byMonth);
 }
 

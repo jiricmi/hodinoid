@@ -8,11 +8,11 @@ test('the data file has the documented format', async () => {
   await app.saveEntry(meeting);
 
   expect(files.json('hodinoid.json')).toEqual({
-    formatVersion: 1,
+    formatVersion: 2,
     installId: 'id-1',
     writtenAt: '2026-12-28T17:20:00Z',
     settings: { language: 'cs', currency: 'CZK', timeStep: 5, timesheetHeader: '' },
-    months: [{ month: '2026-12', hourlyRate: null, invoiced: false }],
+    months: [{ month: '2026-12', hourlyRate: null, invoiced: false, expensesAndDeductions: [] }],
     entries: [{ id: 'id-2', ...meeting }],
   });
 });
@@ -57,8 +57,8 @@ test('Entries saved at the same time are all kept', async () => {
 });
 
 test.each([
-  ['damaged', '{"formatVersion": 1, "ent'],
-  ['from a newer app', '{"formatVersion": 2}'],
+  ['damaged', '{"formatVersion": 2, "ent'],
+  ['from a newer app', '{"formatVersion": 3}'],
 ])('a data file that is %s stops the start and is left alone', async (_, text) => {
   const files = new MemoryFiles();
   files.contents.set('hodinoid.json', text);

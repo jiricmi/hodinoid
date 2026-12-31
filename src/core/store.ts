@@ -1,6 +1,6 @@
 import type { DayStart } from './backup';
 import { FORMAT_VERSION, type Data } from './data';
-import { convert, type Converters } from './format';
+import { convert } from './format';
 
 /** The app's private storage. */
 export type AppFiles = {
@@ -17,13 +17,10 @@ const DATA_FILE = 'hodinoid.json';
  * `null` when nothing was stored yet. Throws rather than let an unreadable file be overwritten.
  * A file in an older format is first copied aside, as the next change replaces it.
  */
-export async function readData(
-  files: AppFiles,
-  converters: Converters,
-): Promise<{ data: Data; text: string } | null> {
+export async function readData(files: AppFiles): Promise<{ data: Data; text: string } | null> {
   const text = await files.read(DATA_FILE);
   if (text === null) return null;
-  const converted = convert(text, converters);
+  const converted = convert(text);
   if (converted === 'newer') throw new Error('The data is from a newer app');
   const { from, content } = converted;
   if (from !== FORMAT_VERSION) await replaceFile(files, `hodinoid-format-${from}.json`, text);

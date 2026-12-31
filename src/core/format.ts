@@ -7,19 +7,24 @@ import { parseHourlyRate } from './money';
 import { headerLines, MAX_HEADER_LINES } from './timesheet';
 
 /** By format version: turns the content of a file in it into the next version's. The version itself is seen to. */
-export type Converters = Record<number, (old: any) => object>;
+type Converters = Record<number, (old: any) => object>;
 
 /** Raising `FORMAT_VERSION` takes a converter from the last one here */
-export const CONVERTERS: Converters = {};
+const CONVERTERS: Converters = {
+  1: ({ months, ...rest }) => ({
+    ...rest,
+    months: months.map((month: object) => ({ ...month, expensesAndDeductions: [] })),
+  }),
+};
 
 /** What a file holds, in the current format but not validated. Throws when it can't be read. */
-export function convert(text: string, converters: Converters): { from: number; content: any } | 'newer' {
+export function convert(text: string): { from: number; content: any } | 'newer' {
   let content = JSON.parse(text);
   const from = content?.formatVersion;
   if (!Number.isInteger(from)) throw new Error('No format version');
   if (from > FORMAT_VERSION) return 'newer';
   for (let version = from; version < FORMAT_VERSION; version++) {
-    const next = converters[version];
+    const next = CONVERTERS[version];
     if (!next) throw new Error(`Unknown format version: ${from}`);
     content = { ...next(content), formatVersion: version + 1 };
   }
@@ -27,9 +32,9 @@ export function convert(text: string, converters: Converters): { from: number; c
 }
 
 /** The Backup in a file, fully validated */
-export function parseBackup(text: string, converters: Converters): Data | 'unreadable' | 'newer' {
+export function parseBackup(text: string): Data | 'unreadable' | 'newer' {
   try {
-    const converted = convert(text, converters);
+    const converted = convert(text);
     return converted === 'newer' ? converted : validated(converted.content);
   } catch {
     return 'unreadable';
@@ -69,10 +74,10 @@ function validSettings({ language, currency, timeStep, timesheetHeader }: any): 
   return { language, currency, timeStep, timesheetHeader };
 }
 
-function validMonth({ month, hourlyRate, invoiced }: any): Month {
+function validMonth({ month, hourlyRate, invoiced, expensesAndDeductions }: any): Month {
   check(typeof month === 'string' && isMonth(month) && typeof invoiced === 'boolean');
   check(hourlyRate === null || (typeof hourlyRate === 'string' && parseHourlyRate(hourlyRate) === hourlyRate));
-  return { month, hourlyRate, invoiced };
+  return { month, hourlyRate, invoiced, expensesAndDeductions };
 }
 
 function validEntry({ id, day, description, start, end, minutes }: any): Entry {

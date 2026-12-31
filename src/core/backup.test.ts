@@ -25,11 +25,11 @@ async function startWithFolder(options: Parameters<typeof startApp>[0] = {}) {
 /** What another install, or this one, left in a folder */
 const backupOf = (installId: string, days: string[] = ['2026-11-02']) =>
   JSON.stringify({
-    formatVersion: 1,
+    formatVersion: 2,
     installId,
     writtenAt: '2026-11-02T10:00:00Z',
     settings: { language: 'cs', currency: 'CZK', timeStep: 5, timesheetHeader: '' },
-    months: days.map((day) => ({ month: day.slice(0, 7), hourlyRate: null, invoiced: false })),
+    months: days.map((day) => ({ month: day.slice(0, 7), hourlyRate: null, invoiced: false, expensesAndDeductions: [] })),
     entries: days.map((day) => ({ id: `${installId}-${day}`, day, description: 'old', minutes: 60 })),
   });
 
@@ -337,12 +337,12 @@ describe('picking a folder that holds a Backup', () => {
     ['another install’s Backup', { [CURRENT]: backupOf('other') }],
     ['only another install’s previous Backup', { [PREVIOUS]: backupOf('other') }],
     ['an empty Backup of another install', { [CURRENT]: backupOf('other', []) }],
-    ['a damaged Backup', { [CURRENT]: '{"formatVersion":1,"ent' }],
+    ['a damaged Backup', { [CURRENT]: '{"formatVersion":2,"ent' }],
     ['a zero-length Backup', { [CURRENT]: '' }],
     ['JSON that is no Backup', { [CURRENT]: '[]' }],
     ['a damaged Backup next to a good previous one', { [CURRENT]: '{', [PREVIOUS]: backupOf('id-1') }],
-    ['a Backup from a newer app', { [CURRENT]: backupOf('id-1').replace('"formatVersion":1', '"formatVersion":2') }],
-    ['a previous Backup from a newer app', { [CURRENT]: backupOf('id-1'), [PREVIOUS]: '{"formatVersion":2}' }],
+    ['a Backup from a newer app', { [CURRENT]: backupOf('id-1').replace('"formatVersion":2', '"formatVersion":3') }],
+    ['a previous Backup from a newer app', { [CURRENT]: backupOf('id-1'), [PREVIOUS]: '{"formatVersion":3}' }],
   ])('%s is refused and left unchanged', async (_, contents) => {
     expect((await pickB(contents)).result).toMatchObject(REFUSED);
   });

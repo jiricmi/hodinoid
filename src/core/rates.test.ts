@@ -22,6 +22,7 @@ test('a Month holds its own Hourly Rate; changing it leaves the others that have
     month: '2026-11',
     hourlyRate: '650.00',
     invoiced: false,
+    expensesAndDeductions: [],
   });
   const { app: restarted } = await startApp({ files });
   expect(restarted.month('2026-11').hourlyRate).toBe('650.00');
