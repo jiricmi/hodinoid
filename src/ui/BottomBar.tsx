@@ -1,28 +1,36 @@
-import { memo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { memo, type RefObject } from 'react';
+import { type HostInstance, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { MonthId, MonthView } from '../core';
 import { formatAmount, formatDuration } from '../texts/format';
 import { useApp, useTexts } from './AppContext';
 import { IconButton } from './IconButton';
 import { Blends, type Pager } from './pagers';
-import { fonts, useColors } from './theme';
+import type { SplashParts } from './splashClock';
+import { DURATION_TEXT, fonts, useColors } from './theme';
 
-type Props = { months: Pager<MonthId>; view: (id: MonthId) => MonthView; onSettings: () => void; onTimesheet: () => void };
+type Props = {
+  months: Pager<MonthId>;
+  view: (id: MonthId) => MonthView;
+  splash: SplashParts | null;
+  onSettings: () => void;
+  onTimesheet: () => void;
+};
 
 /** Settings, the Month's total Duration and Amount to Invoice, always visible, and Timesheet */
-export function BottomBar({ months, view, onSettings, onTimesheet }: Props) {
+export function BottomBar({ months, view, splash, onSettings, onTimesheet }: Props) {
   const t = useTexts();
   const colors = useColors();
   const insets = useSafeAreaInsets();
 
   return (
     <View
+      ref={splash?.bar}
       style={[styles.bar, { backgroundColor: colors.accent, paddingBottom: insets.bottom + 10 }]}>
       <IconButton icon="settings" color={colors.onAccent} label={t.settings} onPress={onSettings} />
       <Pressable accessibilityRole="button" onPress={onTimesheet} style={styles.totals}>
         <Blends pager={months} style={styles.total}>
-          {(id) => <Totals month={view(id)} />}
+          {(id, current) => <Totals month={view(id)} durationRef={current ? splash?.total : undefined} />}
         </Blends>
       </Pressable>
       <Pressable
@@ -35,14 +43,16 @@ export function BottomBar({ months, view, onSettings, onTimesheet }: Props) {
   );
 }
 
+type TotalsProps = { month: MonthView; durationRef?: RefObject<HostInstance | null> };
+
 /** Memoized for swipes */
-const Totals = memo(function Totals({ month }: { month: MonthView }) {
+const Totals = memo(function Totals({ month, durationRef }: TotalsProps) {
   const { currency } = useApp().settings();
   const t = useTexts();
   const colors = useColors();
   return (
     <>
-      <Text style={[styles.duration, { color: colors.onAccent }]}>{formatDuration(month.totalMinutes)}</Text>
+      <Text ref={durationRef} style={[DURATION_TEXT, { color: colors.onAccent }]}>{formatDuration(month.totalMinutes)}</Text>
       {month.opened && (
         <Text
           numberOfLines={1}
@@ -60,7 +70,6 @@ const styles = StyleSheet.create({
   // As high with the Amount as without it
   totals: { flex: 1, height: 60 },
   total: { justifyContent: 'center' },
-  duration: { ...fonts.condensed, fontSize: 34, lineHeight: 36, fontWeight: '700' },
   amount: { ...fonts.condensed, fontSize: 18, lineHeight: 24, fontWeight: '600' },
   enterRate: { textDecorationLine: 'underline' },
   button: { justifyContent: 'center', minHeight: 48, paddingHorizontal: 16 },

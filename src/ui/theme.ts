@@ -44,3 +44,6 @@ export const fonts = {
   condensed: { fontFamily: 'Barlow Condensed', fontVariant: ['tabular-nums'] },
   running: { fontFamily: 'Barlow', fontVariant: ['tabular-nums'] },
 } as const;
+
+/** The Month's total in the bottom bar; the splash ends in it */
+export const DURATION_TEXT = { ...fonts.condensed, fontSize: 34, lineHeight: 36, fontWeight: '700' } as const;

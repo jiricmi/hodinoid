@@ -28,12 +28,13 @@ import { IconButton } from './IconButton';
 import { MonthList } from './MonthList';
 import { Blends, Pages, usePagers, type Direction, type Kind } from './pagers';
 import { SettingsSheet } from './SettingsSheet';
+import { SplashClock, type SplashParts } from './splashClock';
 import { TimesheetSheet } from './TimesheetSheet';
 import { fonts, useColors } from './theme';
 import { stepByMonth, useMonths, useMonthTurn } from './useMonths';
 
 /** The one screen; everything else is a bottom sheet over it */
-export function MonthScreen() {
+export function MonthScreen({ splash }: { splash: SplashParts | null }) {
   const app = useApp();
   const t = useTexts();
   const colors = useColors();
@@ -141,10 +142,10 @@ export function MonthScreen() {
             <Calendar>
               <Pages pager={pagers.months}>
                 {(id, current) => (
-                  <>
+                  <SplashClock value={current && splash ? splash.clock : null}>
                     <MonthDays month={months(id)} selected={current ? selected : null} onSelect={select} gliding />
                     <GlidingSquare month={months(id)} days={pagers.days} width={width} />
-                  </>
+                  </SplashClock>
                 )}
               </Pages>
             </Calendar>
@@ -176,6 +177,7 @@ export function MonthScreen() {
       <BottomBar
         months={pagers.months}
         view={months}
+        splash={splash}
         onSettings={() => setSettingsOpen(true)}
         onTimesheet={() => setTimesheetOpen(true)}
       />

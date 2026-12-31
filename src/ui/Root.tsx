@@ -1,17 +1,31 @@
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type HostInstance, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { useReducedMotion, useSharedValue } from 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { phoneEdges } from '../adapters/edges';
-import { languageFor, openApp, type App } from '../core';
+import { languageFor, monthOf, openApp, type App } from '../core';
 import { texts } from '../texts';
+import { formatDuration } from '../texts/format';
 import { AppContext, useApp } from './AppContext';
 import { FirstRun } from './FirstRun';
 import { MonthScreen } from './MonthScreen';
+import { Splash } from './Splash';
 import { fonts, useColors } from './theme';
 
 const edges = phoneEdges();
+
+// The native splash stays until there is something to show, and then goes at once: `Splash` begins with the same picture
+SplashScreen.preventAutoHideAsync();
+SplashScreen.setOptions({ duration: 0 });
+
+/** Two frames later: in the next one what was just rendered may not be on screen yet */
+const hideNativeSplash = () => requestAnimationFrame(() => requestAnimationFrame(SplashScreen.hide));
+
+/** The splash moves only when the app starts, not when Android makes its window again */
+let started = false;
 
 export function Root() {
   const colors = useColors();
@@ -21,6 +35,9 @@ export function Root() {
   useEffect(() => {
     openApp(edges).then(setApp, () => setApp('unreadable'));
   }, []);
+  useEffect(() => {
+    if (app === 'unreadable') hideNativeSplash();
+  }, [app]);
 
   return (
     <GestureHandlerRootView>
@@ -45,9 +62,33 @@ export function Root() {
 
 function Screen() {
   const app = useApp();
+  const reducedMotion = useReducedMotion();
+  const [moving, setMoving] = useState(() => !started && !reducedMotion && !app.backup().ask);
+  const clock = useSharedValue(0);
+  const bar = useRef<HostInstance>(null);
+  const total = useRef<HostInstance>(null);
+  const parts = useMemo(() => ({ clock, bar, total }), [clock]);
+  const stop = useCallback(() => setMoving(false), []);
+  useEffect(() => {
+    started = true;
+    if (!moving) hideNativeSplash();
+  }, [moving]);
+
   if (app.backup().ask) return <FirstRun />;
-  // After a Restore nothing on screen holds any more: start over, on today
-  return <MonthScreen key={app.restores()} />;
+  return (
+    <>
+      {/* After a Restore nothing on screen holds any more: start over, on today */}
+      <MonthScreen key={app.restores()} splash={moving ? parts : null} />
+      {moving && (
+        <Splash
+          total={formatDuration(app.month(monthOf(app.today())).totalMinutes)}
+          parts={parts}
+          onReady={SplashScreen.hide}
+          onDone={stop}
+        />
+      )}
+    </>
+  );
 }
 
 const styles = StyleSheet.create({
