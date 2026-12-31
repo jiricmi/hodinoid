@@ -1,14 +1,21 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import type { Ref } from 'react';
+import { Pressable, StyleSheet, Text, View, type HostInstance } from 'react-native';
 import type { DayView, EntryView } from '../core';
 import { formatDay, formatDuration } from '../texts/format';
 import { useApp, useTexts } from './AppContext';
 import { Icon } from './Icon';
 import { fonts, useColors } from './theme';
 
-type Props = { day: DayView; onAdd: () => void; onEdit: (id: string) => void };
+type Props = {
+  day: DayView;
+  /** The Day's heading, for moving the screen reader's focus to it */
+  headingRef: Ref<HostInstance>;
+  onAdd: () => void;
+  onEdit: (id: string) => void;
+};
 
 /** The selected Day: its Entries and "+ Add Entry" */
-export function DayEntries({ day: { day, totalMinutes, entries }, onAdd, onEdit }: Props) {
+export function DayEntries({ day: { day, totalMinutes, entries }, headingRef, onAdd, onEdit }: Props) {
   const t = useTexts();
   const colors = useColors();
   const today = useApp().today() === day;
@@ -16,7 +23,11 @@ export function DayEntries({ day: { day, totalMinutes, entries }, onAdd, onEdit 
   return (
     <View style={[styles.section, { borderColor: colors.text }]}>
       <View style={styles.header}>
-        <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
+        <Text
+          ref={headingRef}
+          accessible
+          accessibilityRole="header"
+          style={[styles.title, { color: colors.text }]}>
           {today && `${t.today}, `}
           {formatDay(t, day)}
         </Text>
