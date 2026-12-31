@@ -43,12 +43,6 @@
   .scroll { position: absolute; inset: 0 0 104px 0; overflow-y: auto; scrollbar-width: none; }
   .cal { height: 457px; overflow: hidden; }
   .cal img { width: 411px; display: block; }
-  /* E: two pages of the Month; the screenshot is cut under the title */
-  .caltop { height: 112px; overflow: hidden; }
-  .calrest { height: 345px; overflow: hidden; }
-  .calrest img { margin-top: -112px; }
-  .caltop img, .calrest img { width: 411px; display: block; }
-  .tabs { margin: 0 14px 10px; }
   .thick { height: 4px; margin: 0 14px; background: var(--text); }
   .section { margin: 0 14px; padding-top: 10px; }
   .shead { display: flex; justify-content: space-between; gap: 12px; font: 700 20px 'Barlow Condensed'; }
@@ -73,6 +67,9 @@
   .bamt { font: 600 18px/24px 'Barlow Condensed'; white-space: nowrap; }
   .tsbutton { flex: none; min-height: 48px; padding: 0 16px; display: flex; align-items: center; background: var(--onAccent); color: var(--accent);
               font: 700 19px 'Barlow Condensed'; cursor: pointer; }
+
+  /* E: quieter than Timesheet */
+  .tsbutton.quiet { background: none; color: var(--onAccent); border: 2px solid var(--onAccent); padding: 0 12px; }
 
   /* Sheets and dialogs, after BottomSheet.tsx and Confirm.tsx */
   .backdrop { position: absolute; inset: 0; background: #000a; }
@@ -152,7 +149,7 @@ const COLORS = {
 const SYMBOL = { CZK: 'Kč', EUR: '€' };
 const TEXTS = {
   cs: {
-    days: 'Dny', month: 'Prosinec 2026', today: 'Dnes, út 29. 12.', durationOnly: 'Jen doba', addEntry: 'Přidat záznam', newEntry: 'Nový záznam',
+    itemsShort: 'Výdaje', month: 'Prosinec 2026', today: 'Dnes, út 29. 12.', durationOnly: 'Jen doba', addEntry: 'Přidat záznam', newEntry: 'Nový záznam',
     timesheet: 'Výkaz', timesheetOf: 'Výkaz: Prosinec 2026', hourlyRate: 'Hodinová sazba', invoiced: 'Vyfakturováno', no: 'Ne', sharePdf: 'Sdílet PDF',
     expense: 'Výdaj', deduction: 'Srážka', items: 'Výdaje a srážky', itemsOf: 'Výdaje a srážky: Prosinec 2026', forHours: 'Za hodiny',
     addExpense: 'Přidat výdaj', addDeduction: 'Přidat srážku', addEither: 'Přidat výdaj nebo srážku', add: 'Přidat',
@@ -163,7 +160,7 @@ const TEXTS = {
     none: 'zatím žádné', yesterday: 'Včera', other: 'Jiný den', wheels: '(kolečka s časem jako dnes)',
   },
   en: {
-    days: 'Days', month: 'December 2026', today: 'Today, Tue 29 Dec', durationOnly: 'Duration only', addEntry: 'Add Entry', newEntry: 'New Entry',
+    itemsShort: 'Expenses', month: 'December 2026', today: 'Today, Tue 29 Dec', durationOnly: 'Duration only', addEntry: 'Add Entry', newEntry: 'New Entry',
     timesheet: 'Timesheet', timesheetOf: 'Timesheet: December 2026', hourlyRate: 'Hourly Rate', invoiced: 'Invoiced', no: 'No', sharePdf: 'Share PDF',
     expense: 'Expense', deduction: 'Deduction', items: 'Expenses and Deductions', itemsOf: 'Expenses and Deductions: December 2026', forHours: 'For the hours',
     addExpense: 'Add Expense', addDeduction: 'Add Deduction', addEither: 'Add Expense or Deduction', add: 'Add',
@@ -188,9 +185,9 @@ const VARIANTS = [
   { key: 'D', name: 'Through "Add Entry"', where: 'Listed in the Timesheet sheet as in A, but without add links there.',
     adding: '"+ Add Entry" as today; the form starts with Work | Expense | Deduction. Expense or Deduction swaps the Day and the times for the Amount, and the Month of the selected Day.',
     editing: 'Tap a row in the Timesheet: the form without "Work", with Delete.' },
-  { key: 'E', name: 'Second page of the Month', where: 'The Month screen has two pages, "Days | Expenses and Deductions", switched under the Month\'s name. The name, the arrows and the bottom bar stay on both, so the arrows go through the Months on either page.',
+  { key: 'E', name: 'Button next to Timesheet', where: 'Its own sheet, opened by an "Expenses" button in the bottom bar, next to Timesheet. One tap from the Month screen.',
     adding: 'Two links under the list, as in A: "+ Add Expense", "− Add Deduction". The link fixes the kind.',
-    editing: 'Tap a row: the same form, with Delete. The Timesheet sheet stays as it is today.' },
+    editing: 'Tap a row: the same form, with Delete. Closing returns to the list. The Timesheet sheet stays as it is today.' },
 ];
 
 const params = new URLSearchParams(location.search);
@@ -203,7 +200,6 @@ const state = {
 };
 const RATE = { CZK: 105000, EUR: 4200 }; // cents per hour
 const MINUTES = 4470;
-let page = 'days'; // E only
 let items, stack, form, confirming, nextId;
 function reset() {
   items = [
@@ -253,28 +249,9 @@ function monthScreen() {
       ${items.map(itemRow).join('')}
       <div class="add" data-act="addEither">+ ${T.addEither}</div>
     </div>`;
-  const img = `<img src="../../../docs/screenshots/month-${state.theme}.png" alt="">`;
-  const tabs = `<div class="caltop">${img}</div>
-    <div class="tabs"><div class="segments">${[['days', T.days], ['items', T.items]].map(([val, text]) =>
-      `<div class="segment ${val === page ? 'on' : ''}" data-page="${val}">${text}</div>`).join('')}</div></div>`;
-  const bar = `
-    <div class="bar">
-      <div class="icon">${settingsIcon()}</div>
-      <div class="totals" data-act="timesheet"><div class="bdur">74:30</div><div class="bamt">${money(final())}</div></div>
-      <div class="tsbutton" data-act="timesheet">${T.timesheet}</div>
-    </div>`;
-  if (v === 'E' && page === 'items') return `
-    <div class="scroll">
-      ${tabs}
-      <div class="section" style="padding-top:0">
-        ${items.length ? `<div class="sub"><span>${T.forHours}</span><span class="money">${money(hoursCents())}</span></div>` : ''}
-        ${items.map(itemRow).join('')}
-        <div class="adds"><div class="add" data-act="addExpense">+ ${T.addExpense}</div><div class="add" data-act="addDeduction">− ${T.addDeduction}</div></div>
-      </div>
-    </div>${bar}`;
   return `
     <div class="scroll">
-      ${v === 'E' ? `${tabs}<div class="calrest">${img}</div>` : `<div class="cal">${img}</div>`}
+      <div class="cal"><img src="../../../docs/screenshots/month-${state.theme}.png" alt=""></div>
       <div class="thick"></div>
       <div class="section">
         <div class="shead"><span>${T.today}</span><span>2:15</span></div>
@@ -284,7 +261,13 @@ function monthScreen() {
       </div>
       ${monthSection}
       <div style="height:16px"></div>
-    </div>${bar}`;
+    </div>
+    <div class="bar">
+      <div class="icon">${settingsIcon()}</div>
+      <div class="totals" data-act="timesheet"><div class="bdur">74:30</div><div class="bamt">${money(final())}</div></div>
+      ${v === 'E' ? `<div class="tsbutton quiet" data-act="items">${T.itemsShort}</div>` : ''}
+      <div class="tsbutton" data-act="timesheet">${T.timesheet}</div>
+    </div>`;
 }
 
 function sheet(title, body) {
@@ -322,7 +305,9 @@ function itemsSheet() {
   return sheet(T.items, `
     ${items.length ? `<div class="sub"><span>${T.forHours}</span><span class="money">${money(hoursCents())}</span></div>` : ''}
     ${items.map(itemRow).join('')}
-    <div class="add" data-act="addEither">+ ${T.add}</div>`);
+    ${state.variant === 'E'
+      ? `<div class="adds"><div class="add" data-act="addExpense">+ ${T.addExpense}</div><div class="add" data-act="addDeduction">− ${T.addDeduction}</div></div>`
+      : `<div class="add" data-act="addEither">+ ${T.add}</div>`}`);
 }
 
 function problems() {
@@ -416,7 +401,7 @@ function updateForm() {
 function renderPanel() {
   const v = VARIANTS.find((v) => v.key === state.variant) ?? VARIANTS[0];
   const lines = [
-    `Screen: ${stack.join(' › ')}${state.variant === 'E' ? ` (page: ${page})` : ''}${confirming ? ' › confirm delete' : ''}`,
+    `Screen: ${stack.join(' › ')}${confirming ? ' › confirm delete' : ''}`,
     `For the hours: 74:30 × ${typedRate()} = ${money(hoursCents())}`,
     ...items.map((i) => `${i.kind === '+' ? '+ Expense  ' : '− Deduction'}  ${i.desc}: ${money(i.cents)}`),
     `Amount to Invoice: ${money(final())}`,
@@ -437,10 +422,9 @@ function openForm(mode, id = null) {
   stack.push('form');
 }
 document.getElementById('phone').addEventListener('click', (e) => {
-  const el = e.target.closest('[data-act], [data-edit], [data-mode], [data-page]');
+  const el = e.target.closest('[data-act], [data-edit], [data-mode]');
   if (!el) return;
   if (el.dataset.edit) { openForm(null, Number(el.dataset.edit)); return render(); }
-  if (el.dataset.page) { page = el.dataset.page; return render(); }
   if (el.dataset.mode) { form.mode = el.dataset.mode; return render(); }
   switch (el.dataset.act) {
     case 'timesheet': stack.push('timesheet'); break;
@@ -471,7 +455,7 @@ document.getElementById('phone').addEventListener('input', (e) => {
 function step(d) {
   const i = VARIANTS.findIndex((v) => v.key === state.variant);
   state.variant = VARIANTS[(i + d + VARIANTS.length) % VARIANTS.length].key;
-  stack = ['month']; form = null; confirming = false; page = 'days';
+  stack = ['month']; form = null; confirming = false;
   render();
 }
 document.getElementById('prev').onclick = () => step(-1);
