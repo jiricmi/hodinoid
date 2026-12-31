@@ -3,7 +3,7 @@ import {
   type BackupFile, type BackupFolders, type DayStart, type FolderBackups, type FoundFiles,
 } from './backup';
 import { dayOf, isDay, lastDayOf, monthAfter, monthOf, weeksOf } from './calendar';
-import { emptyData, isEmpty, type Data, type Day, type Entry, type EntryTime, type MonthId, type Settings, type Time } from './data';
+import { emptyData, isEmpty, type Data, type Day, type Entry, type EntryTime, type Month, type MonthId, type Settings, type Time } from './data';
 import { findProblems, findTimeProblem, normalize, type EntryDraft, type EntryProblem } from './entry';
 import { CONVERTERS, type Converters } from './format';
 import { amountToInvoice, parseHourlyRate } from './money';
@@ -161,7 +161,10 @@ export type App = {
 
   /** What is wrong with the rate as typed; `null` when it can be saved */
   checkHourlyRate(rate: string): RateProblem | null;
-  /** Takes the rate as typed, with a comma or a point; an empty one clears it */
+  /**
+   * Takes the rate as typed, with a comma or a point; an empty one clears it. Carries over to the next
+   * Month if that has not begun yet and still has the rate taken over.
+   */
   setHourlyRate(month: MonthId, rate: string): Promise<RateResult>;
 
   setInvoiced(month: MonthId, invoiced: boolean): Promise<InvoicedResult>;
@@ -376,6 +379,9 @@ export async function openApp(
   const checkHourlyRate = (text: string) =>
     text.trim() === '' || parseHourlyRate(text) ? null : 'hourlyRateInvalid';
 
+  const withRateTyped = (months: Month[], month: MonthId, text: string) =>
+    withHourlyRate(months, month, parseHourlyRate(text), monthOf(today()));
+
   const checkTimesheetHeader = (text: string) =>
     headerLines(text).length > MAX_HEADER_LINES ? 'timesheetHeaderTooLong' : null;
 
@@ -383,7 +389,9 @@ export async function openApp(
   function affectedMonths(change: Change): MonthId[] {
     if ('hourlyRate' in change) {
       const { month, hourlyRate } = change;
-      return parseHourlyRate(hourlyRate) === (findMonth(month)?.hourlyRate ?? null) ? [] : [month];
+      return withRateTyped(data.months, month, hourlyRate)
+        .filter((m) => m.hourlyRate !== findMonth(m.month)?.hourlyRate)
+        .map((m) => m.month);
     }
     const id = 'delete' in change ? change.delete : change.id;
     const old = id === undefined ? undefined : findEntry(id);
@@ -538,7 +546,7 @@ export async function openApp(
       if (checkHourlyRate(text)) return { ok: false, reason: 'invalid' };
       return store((data) =>
         findMonth(month)
-          ? { ...data, months: withHourlyRate(data.months, month, parseHourlyRate(text)) }
+          ? { ...data, months: withRateTyped(data.months, month, text) }
           : 'monthNotOpened',
       );
     },
