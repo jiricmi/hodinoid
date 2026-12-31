@@ -50,27 +50,37 @@ const deduction = (amount: string): ExpenseOrDeductionDraft => ({ kind: 'deducti
 
 // The table of the spec (#59), then some more
 test.each([
-  { minutes: 2840, items: [], forHours: '30764.50', amount: '30764.50' },
-  { minutes: 2840, items: [expense('1240'), deduction('3000')], forHours: '30764.50', amount: '29004.50' },
-  { minutes: 0, items: [expense('1240')], forHours: '0.00', amount: '1240.00' },
-  { minutes: 60, items: [deduction('1021')], forHours: '650.00', amount: '-371.00' },
+  { minutes: 2840, expensesAndDeductions: [], forHours: '30764.50', amount: '30764.50' },
+  {
+    minutes: 2840,
+    expensesAndDeductions: [expense('1240'), deduction('3000')],
+    forHours: '30764.50',
+    amount: '29004.50',
+  },
+  { minutes: 0, expensesAndDeductions: [expense('1240')], forHours: '0.00', amount: '1240.00' },
+  { minutes: 60, expensesAndDeductions: [deduction('1021')], forHours: '650.00', amount: '-371.00' },
   // Several of each kind
   {
     minutes: 60,
-    items: [expense('0.10'), deduction('100'), expense('0.20'), deduction('50.05')],
+    expensesAndDeductions: [expense('0.10'), deduction('100'), expense('0.20'), deduction('50.05')],
     forHours: '650.00',
     amount: '500.25',
   },
-  { minutes: 60, items: [deduction('650')], forHours: '650.00', amount: '0.00' },
-  { minutes: 0, items: [deduction('0.05')], forHours: '0.00', amount: '-0.05' },
+  { minutes: 60, expensesAndDeductions: [deduction('650')], forHours: '650.00', amount: '0.00' },
+  { minutes: 0, expensesAndDeductions: [deduction('0.05')], forHours: '0.00', amount: '-0.05' },
   // Past what a floating-point number holds
-  { minutes: 0, items: [deduction('90071992547409931.99')], forHours: '0.00', amount: '-90071992547409931.99' },
-])('$forHours for the hours makes $amount', async ({ minutes, items, forHours, amount }) => {
+  {
+    minutes: 0,
+    expensesAndDeductions: [deduction('90071992547409931.99')],
+    forHours: '0.00',
+    amount: '-90071992547409931.99',
+  },
+])('$forHours for the hours makes $amount', async ({ minutes, expensesAndDeductions, forHours, amount }) => {
   const { app } = await startApp();
   for (let left = minutes; left > 0; left -= 1200) {
     await app.saveEntry({ day: '2026-12-07', description: 'meeting', minutes: Math.min(left, 1200) });
   }
-  for (const item of items) await app.saveExpenseOrDeduction('2026-12', item);
+  for (const draft of expensesAndDeductions) await app.saveExpenseOrDeduction('2026-12', draft);
   await app.setHourlyRate('2026-12', '650');
 
   expect(app.month('2026-12')).toMatchObject({ amountForHours: forHours, amount });

@@ -26,20 +26,20 @@ export const timesheetFileName = (month: MonthId, { language }: Settings) =>
 export function timesheetHtml(view: MonthView, settings: Settings): string {
   const t = texts[settings.language];
   const month = formatMonth(t, view.month);
-  const hasItems = view.expensesAndDeductions.length > 0;
+  const hasExpensesOrDeductions = view.expensesAndDeductions.length > 0;
   return `<!doctype html>
 <html lang="${settings.language}">
 <head>
 <meta charset="utf-8">
 <title>${t.timesheetTitle}, ${month}</title>
-<style>${STYLE}${hasItems ? ITEMS_STYLE : ''}</style>
+<style>${STYLE}${hasExpensesOrDeductions ? EXPENSES_AND_DEDUCTIONS_STYLE : ''}</style>
 </head>
 <body>
 <header>
 <div><h1>${t.timesheetTitle}</h1><div>${month}</div></div>
 ${ownHeaderOf(settings)}
 </header>
-${view.days.length > 0 ? entriesTable(t, view) : ''}${hasItems ? itemsTable(t, view, settings) : ''}<table class="totals">
+${view.days.length > 0 ? entriesTable(t, view) : ''}${hasExpensesOrDeductions ? expensesAndDeductionsTable(t, view, settings) : ''}<table class="totals">
 ${totalsOf(t, view, settings).join('\n')}
 </table>
 </body>
@@ -78,17 +78,17 @@ function rangeOf(entry: EntryView): string {
   return `${entry.start}–${entry.end}${overnight ? '<sup>+1</sup>' : ''}`;
 }
 
-function sectionName(t: Texts, items: ExpenseOrDeduction[]): string {
-  const [kind, other] = new Set(items.map((item) => item.kind));
+function sectionName(t: Texts, expensesAndDeductions: ExpenseOrDeduction[]): string {
+  const [kind, other] = new Set(expensesAndDeductions.map(({ kind }) => kind));
   return !kind || other ? t.expensesAndDeductions : t[`only_${kind}`];
 }
 
-function itemsTable(t: Texts, { expensesAndDeductions }: MonthView, { currency }: Settings): string {
+function expensesAndDeductionsTable(t: Texts, { expensesAndDeductions }: MonthView, { currency }: Settings): string {
   const rows = expensesAndDeductions.map(
-    (item) =>
-      `<tr><td>${escape(item.description)}</td><td class="number">${formatExpenseOrDeduction(t, item, currency)}</td></tr>`,
+    (expenseOrDeduction) =>
+      `<tr><td>${escape(expenseOrDeduction.description)}</td><td class="number">${formatExpenseOrDeduction(t, expenseOrDeduction, currency)}</td></tr>`,
   );
-  return `<table class="entries items">
+  return `<table class="entries expenses-and-deductions">
 <thead><tr><th>${sectionName(t, expensesAndDeductions)}</th><th class="money number">${t.amount}</th></tr></thead>
 <tbody>
 ${rows.join('\n')}
@@ -167,6 +167,6 @@ sup { font-size: 7pt; line-height: 0; color: #555 }
 `;
 
 /** The table of Expenses and Deductions; its amounts make their column wider rather than overflow it */
-const ITEMS_STYLE = `.items { table-layout: auto; margin-top: 6mm }
+const EXPENSES_AND_DEDUCTIONS_STYLE = `.expenses-and-deductions { table-layout: auto; margin-top: 6mm }
 .money { width: 36mm }
 `;
