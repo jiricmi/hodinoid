@@ -6,7 +6,7 @@ export type EntryDraft = { day: Day; description: string } & EntryTime;
 
 export type EntryProblem =
   | 'dayInvalid'
-  | 'dayInFuture'
+  | 'dayTooLate'
   | 'descriptionMissing'
   | 'descriptionTooLong'
   | TimeProblem;
@@ -24,12 +24,12 @@ export function normalize(draft: EntryDraft): EntryDraft {
   return { day, description: description.trim(), ...time };
 }
 
-/** Expects a normalized draft */
-export function findProblems(draft: EntryDraft, today: Day): EntryProblem[] {
+/** Expects a normalized draft; `lastDay` is the last Day it may have */
+export function findProblems(draft: EntryDraft, lastDay: Day): EntryProblem[] {
   const { day, description } = draft;
   const problems: EntryProblem[] = [];
   if (!isDay(day)) problems.push('dayInvalid');
-  else if (day > today) problems.push('dayInFuture');
+  else if (day > lastDay) problems.push('dayTooLate');
   if (!description) problems.push('descriptionMissing');
   else if ([...description].length > MAX_DESCRIPTION) problems.push('descriptionTooLong');
   const timeProblem = findTimeProblem(draft);
