@@ -1,0 +1,209 @@
+<!doctype html>
+<!--
+PROTOTYPE, throwaway. Question (#54): how does the Timesheet show a Month's Expenses and Deductions?
+Three variants of the PDF page, switchable via `?variant=`, over the real Timesheet's CSS (src/core/timesheet.ts).
+Open this file in a browser; the query string holds the whole state. Example data only.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PROTOTYPE: Expenses and Deductions on the Timesheet</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  /* The prototype's own frame */
+  body { margin: 0; background: #8a8a86; }
+  .toggles { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 6px 18px; justify-content: center; padding: 10px; background: #222; color: #ccc; font: 14px system-ui, sans-serif; }
+  .toggles div { display: flex; align-items: center; gap: 4px; }
+  .toggles button { border: 0; padding: 6px 10px; background: #444; color: #fff; font: inherit; cursor: pointer; }
+  .toggles button.on { background: #fff; color: #111; font-weight: 700; }
+  .switcher { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; background: #111; color: #fff; border-radius: 999px; padding: 6px; box-shadow: 0 6px 24px #0008; font: 600 15px system-ui, sans-serif; z-index: 10; }
+  .switcher button { background: #333; color: #fff; border: 0; width: 36px; height: 36px; border-radius: 50%; font-size: 18px; cursor: pointer; }
+  .switcher span { padding: 0 14px; min-width: 330px; text-align: center; }
+  .page { width: 210mm; min-height: 297mm; margin: 20px auto 90px; padding: 15mm 15mm 18mm; background: #fff; box-shadow: 0 4px 24px #0006; }
+
+  /* The real Timesheet's */
+  * { box-sizing: border-box }
+  .page { font: 10pt/1.35 Barlow, sans-serif; color: #111; overflow-wrap: anywhere }
+  header { display: flex; justify-content: space-between; align-items: flex-end; gap: 10mm; border-bottom: 2px solid #111; padding-bottom: 3mm; margin-bottom: 4mm }
+  header > div { min-width: 0 }
+  .own { text-align: right }
+  h1 { margin: 0; font-size: 18pt }
+  table { border-collapse: collapse }
+  tr { break-inside: avoid }
+  th { text-align: left; font-weight: 700 }
+  .number { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap }
+  .muted { color: #666 }
+  .entries { width: 100%; table-layout: fixed }
+  .entries th { border-bottom: 1px solid #111; padding: 1.5mm 2mm; font-size: 9pt }
+  .entries td { border-bottom: 1px solid #e4e4e4; padding: .9mm 2mm; vertical-align: top }
+  .entries .day td { border-top: 1px solid #bbb }
+  .entries .weekend td { background: #fde3e3 }
+  .date { width: 24mm }
+  .range { width: 28mm }
+  .duration { width: 22mm }
+  .totals { min-width: 85mm; margin: 5mm 0 0 auto; break-inside: avoid }
+  .totals td { padding: 1.2mm 2mm }
+  .totals .amount td { border-top: 2px solid #111; font-size: 12pt; font-weight: 700 }
+
+  /* New */
+  .red { color: #a30f35 }
+  .totals.wide { max-width: 120mm }
+  .totals td:first-child, .ledger td:first-child { padding-right: 8mm }
+  .totals .subtotal td { border-top: 1px solid #111 }
+  .items { margin-top: 6mm }
+  .money { width: 36mm }
+  .ledger { width: 100%; margin-top: 6mm; break-inside: avoid }
+  .ledger td { padding: 1.2mm 2mm; border-bottom: 1px solid #e4e4e4; vertical-align: top }
+  .ledger tr:first-child td { border-top: 1px solid #111 }
+  .ledger .amount td { border-top: 2px solid #111; border-bottom: 0; font-size: 12pt; font-weight: 700 }
+
+  @media print { .toggles, .switcher { display: none } body { background: none } .page { margin: 0; box-shadow: none } }
+</style>
+</head>
+<body>
+<div class="toggles" id="toggles"></div>
+<div class="page" id="page"></div>
+<div class="switcher"><button id="prev" aria-label="Previous variant">‹</button><span id="label"></span><button id="next" aria-label="Next variant">›</button></div>
+
+<script>
+const T = {
+  cs: {
+    title: 'Výkaz práce', month: 'Listopad 2026', date: 'Datum', range: 'Od–do', description: 'Popis', duration: 'Doba',
+    total: 'Doba celkem', rate: 'Hodinová sazba', hours: 'Za hodiny', amount: 'Částka k fakturaci',
+    section: 'Výdaje a srážky', onlyExpenses: 'Výdaje', onlyDeductions: 'Srážky', sum: 'Částka',
+    days: ['po', 'út', 'st', 'čt', 'pá', 'so', 'ne'], day: (w, d) => `${w} ${d}. 11.`,
+    fuel: 'nafta', hotel: 'ubytování, 2 noci', part: 'náhradní čidlo', advance: 'záloha z října', tools: 'zapůjčené nářadí',
+    work: ['server backend', 'návštěva továrny', 'schůzka', 'oprava čidel', 'nasazení'],
+  },
+  en: {
+    title: 'Timesheet', month: 'November 2026', date: 'Date', range: 'From–to', description: 'Description', duration: 'Duration',
+    total: 'Total duration', rate: 'Hourly Rate', hours: 'For the hours', amount: 'Amount to Invoice',
+    section: 'Expenses and Deductions', onlyExpenses: 'Expenses', onlyDeductions: 'Deductions', sum: 'Amount',
+    days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], day: (w, d) => `${w} ${d} Nov`,
+    fuel: 'fuel', hotel: 'accommodation, 2 nights', part: 'spare sensor', advance: 'advance from October', tools: 'borrowed tools',
+    work: ['server backend', 'factory visit', 'meeting', 'sensor repair', 'deploy'],
+  },
+};
+const VARIANTS = { A: 'Inside the totals', B: 'Own table, then the totals', C: 'Full-width calculation' };
+const OPTIONS = {
+  data: { both: 'Both', expenses: 'Expenses only', none: 'None', negative: 'Below zero', norate: 'No Hourly Rate', noentries: 'No Entries' },
+  mark: { sign: '− only', red: '− and red' },
+  lang: { cs: 'Čeština', en: 'English' },
+  cur: { CZK: 'Kč', EUR: '€' },
+};
+const query = new URLSearchParams(location.search);
+const state = { variant: VARIANTS[query.get('variant')] ? query.get('variant') : 'A' };
+for (const [key, options] of Object.entries(OPTIONS)) {
+  state[key] = options[query.get(key)] ? query.get(key) : Object.keys(options)[0];
+}
+
+const RATE = 650;
+const grouped = (n) => {
+  const [whole, fraction] = Math.abs(n).toFixed(2).split('.');
+  const parts = whole.split(/(?=(?:\d{3})+$)/);
+  return state.lang === 'cs' ? `${parts.join(' ')},${fraction}` : `${parts.join(',')}.${fraction}`;
+};
+function money(n, plus = false) {
+  const sign = n < 0 ? '−' : plus ? '+' : '';
+  if (state.lang === 'cs') return `${sign}${grouped(n)} ${state.cur === 'CZK' ? 'Kč' : '€'}`;
+  return `${sign}${state.cur === 'CZK' ? 'CZK ' : '€'}${grouped(n)}`;
+}
+const clock = (m) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+
+function monthOf(t) {
+  const short = state.data === 'negative';
+  const entries = state.data === 'noentries' ? [] : (short ? [2] : [2, 3, 4, 5, 7, 10, 11, 12, 13, 18, 19]).flatMap((d, i) => {
+    const first = { d, range: '08:00–12:30', text: t.work[i % 5], m: 270, first: true };
+    return i % 3 ? [first] : [first, { d, range: '—', text: t.work[(i + 2) % 5], m: 90 }];
+  });
+  const items = {
+    none: [],
+    expenses: [[t.fuel, 1240], [t.hotel, 3180.5]],
+    negative: [[t.fuel, 1240], [t.advance, -8000]],
+    noentries: [[t.fuel, 1240], [t.part, 890]],
+  }[state.data] ?? [[t.fuel, 1240], [t.advance, -3000], [t.hotel, 3180.5], [t.part, 890], [t.tools, -450]];
+  const minutes = entries.reduce((sum, e) => sum + e.m, 0);
+  const hours = Math.round((minutes / 60) * 100) / 100;
+  const forHours = hours * RATE;
+  return { entries, items, minutes, hours, forHours, rate: state.data !== 'norate', amount: items.reduce((s, [, n]) => s + n, forHours) };
+}
+
+const row = (label, value, name = '') => `<tr class="${name}"><td>${label}</td><td class="number">${value}</td></tr>`;
+const itemRow = ([text, n]) =>
+  `<tr><td>${text}</td><td class="number ${n < 0 && state.mark === 'red' ? 'red' : ''}">${money(n, true)}</td></tr>`;
+const worked = (m) => `${clock(m.minutes)} (${grouped(m.hours)} h)`;
+const perHour = () => `${money(RATE)}/h`;
+const sectionName = (t, items) =>
+  items.every(([, n]) => n > 0) ? t.onlyExpenses : items.every(([, n]) => n < 0) ? t.onlyDeductions : t.section;
+
+/** As today: what a Month with no Expense or Deduction keeps in every variant */
+const today = (t, m) => `<table class="totals">${row(t.total, worked(m))}${
+  m.rate ? row(t.rate, perHour()) + row(t.amount, money(m.amount), 'amount') : ''}</table>`;
+
+/** One box: the sum reads top to bottom like on paper */
+function VariantA(t, m) {
+  if (!m.items.length) return today(t, m);
+  return `<table class="totals wide">${row(t.total, worked(m))}${
+    m.rate ? row(t.rate, perHour()) + row(t.hours, money(m.forHours), 'subtotal') : ''}${
+    m.items.map(itemRow).join('')}${m.rate ? row(t.amount, money(m.amount), 'amount') : ''}</table>`;
+}
+
+/** The items get a table like the Entries have; the totals box only sums up */
+function VariantB(t, m) {
+  if (!m.items.length) return today(t, m);
+  const sum = m.items.reduce((s, [, n]) => s + n, 0);
+  const name = sectionName(t, m.items);
+  return `<table class="entries items"><thead><tr><th>${name}</th><th class="money number">${t.sum}</th></tr></thead><tbody>${
+    m.items.map(itemRow).join('')}</tbody></table>
+  <table class="totals">${row(t.total, worked(m))}${
+    m.rate ? row(t.rate, perHour()) + row(t.hours, money(m.forHours)) + row(name, money(sum, true)) + row(t.amount, money(m.amount), 'amount') : ''}</table>`;
+}
+
+/** The hours are the first line of one calculation, the items the next ones */
+function VariantC(t, m) {
+  if (!m.items.length) return today(t, m);
+  const hours = `${t.hours}: ${worked(m)}${m.rate ? ` × ${perHour()}` : ''}`;
+  return `<table class="ledger">${row(hours, m.rate ? money(m.forHours) : '')}${m.items.map(itemRow).join('')}${
+    m.rate ? row(t.amount, money(m.amount), 'amount') : ''}</table>`;
+}
+
+function render() {
+  const t = T[state.lang];
+  const m = monthOf(t);
+  const rows = m.entries.map((e) => {
+    const weekday = (e.d + 5) % 7; // 1 November 2026 is a Sunday
+    return `<tr class="${e.first ? 'day' : ''} ${weekday >= 5 ? 'weekend' : ''}"><td>${e.first ? t.day(t.days[weekday], e.d) : ''}</td><td class="number">${e.range}</td><td>${e.text}</td><td class="number">${clock(e.m)}</td></tr>`;
+  });
+  const entries = rows.length
+    ? `<table class="entries"><thead><tr><th class="date">${t.date}</th><th class="range number">${t.range}</th><th>${t.description}</th><th class="duration number">${t.duration}</th></tr></thead><tbody>${rows.join('')}</tbody></table>`
+    : '';
+  document.getElementById('page').innerHTML =
+    `<header><div><h1>${t.title}</h1><div>${t.month}</div></div><div class="own"><b>Jana Nováková</b><div class="muted">IČO 12345678</div></div></header>${entries}${
+      { A: VariantA, B: VariantB, C: VariantC }[state.variant](t, m)}`;
+  document.getElementById('label').textContent = `${state.variant} (${VARIANTS[state.variant]})`;
+  document.getElementById('toggles').innerHTML = Object.entries(OPTIONS).map(([key, options]) =>
+    `<div>${key}: ${Object.entries(options).map(([value, name]) =>
+      `<button data-key="${key}" data-value="${value}" class="${state[key] === value ? 'on' : ''}">${name}</button>`).join('')}</div>`).join('');
+  try { history.replaceState(null, '', `?${new URLSearchParams(state)}`); } catch { /* some browsers refuse on file:// */ }
+}
+
+function cycle(step) {
+  const keys = Object.keys(VARIANTS);
+  state.variant = keys[(keys.indexOf(state.variant) + step + keys.length) % keys.length];
+  render();
+}
+document.getElementById('prev').onclick = () => cycle(-1);
+document.getElementById('next').onclick = () => cycle(1);
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowLeft') cycle(-1);
+  if (e.key === 'ArrowRight') cycle(1);
+});
+document.getElementById('toggles').onclick = (e) => {
+  const { key, value } = e.target.dataset;
+  if (key) { state[key] = value; render(); }
+};
+render();
+</script>
+</body>
+</html>
