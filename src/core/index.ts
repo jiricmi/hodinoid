@@ -4,7 +4,7 @@ export { dayAfter, monthOf } from './calendar';
 export { returnsToToday } from './comingBack';
 export { switchMode, type FormTimes } from './entryForm';
 export { minutesOfTime, timeOf } from './time';
-export { CURRENCIES, LANGUAGES, languageFor, TIME_STEPS } from './data';
+export { CURRENCIES, KINDS, LANGUAGES, languageFor, TIME_STEPS } from './data';
 export { TIME_PROBLEMS } from './entry';
 export type { App, BackupView, CalendarDay, Change, DayView, DeleteResult, Edges, EntryView, ExpenseOrDeductionResult, FolderBackupsResult, HeaderProblem, InvoicedResult, MonthSummary, MonthView, PickFolderResult, RateProblem, RateResult, ReplaceResult, SaveResult, SettingsResult, TimeRangeView, Timesheet } from './app';
 export type { BackupFile, BackupFolders, Extent, FolderBackups } from './backup';

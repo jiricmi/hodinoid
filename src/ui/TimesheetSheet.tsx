@@ -7,13 +7,14 @@ import { useApp, useTexts } from './AppContext';
 import { BottomSheet } from './BottomSheet';
 import { Button } from './Button';
 import { ErrorText } from './ErrorText';
+import { ExpensesAndDeductions } from './ExpensesAndDeductions';
 import { InvoicedConfirm } from './InvoicedConfirm';
 import { InvoicedRow } from './InvoicedRow';
 import { fonts, useColors } from './theme';
 
 type Props = { month: MonthView; onClose: () => void };
 
-/** The Month's totals, Hourly Rate, Invoiced mark and the PDF */
+/** The Month's totals, Hourly Rate, Expenses and Deductions, Invoiced mark and the PDF */
 export function TimesheetSheet({ month, onClose }: Props) {
   const { currency } = useApp().settings();
   const t = useTexts();
@@ -40,6 +41,7 @@ export function TimesheetSheet({ month, onClose }: Props) {
         )}
       </View>
       <HourlyRate month={month} text={text} unsaved={unsaved} onType={setTyped} />
+      <ExpensesAndDeductions month={month} />
       <InvoicedRow month={month} />
       {/* The PDF has the stored rate, not the one typed */}
       <SharePdf month={month} disabled={unsaved} />
