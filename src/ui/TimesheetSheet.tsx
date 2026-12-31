@@ -124,18 +124,11 @@ function HourlyRate({ month: { month, opened }, text, unsaved, onType }: HourlyR
   );
 }
 
-function SharePdf({
-  month: { month, days, expensesAndDeductions },
-  disabled,
-}: {
-  month: MonthView;
-  disabled: boolean;
-}) {
+function SharePdf({ month: { month, hasTimesheet }, disabled }: { month: MonthView; disabled: boolean }) {
   const app = useApp();
   const t = useTexts();
   const [sharing, setSharing] = useState(false);
   const [notShared, setNotShared] = useState(false);
-  const hasTimesheet = days.length > 0 || expensesAndDeductions.length > 0;
   const canShare = hasTimesheet && !disabled && !sharing;
 
   async function share() {

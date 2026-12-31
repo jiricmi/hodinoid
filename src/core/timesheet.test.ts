@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import type { DayView, EntryDraft, ExpenseOrDeductionDraft, Settings } from './index';
+import type { App, DayView, EntryDraft, ExpenseOrDeductionDraft, Settings } from './index';
 import { startApp } from './testing';
 
 const MONTH = '2026-11';
@@ -133,13 +133,27 @@ test.each([
 
 test('no Timesheet of a Month with nothing in it, opened or not', async () => {
   const { app } = await startApp();
+  expect(app.month(MONTH).hasTimesheet).toBe(false);
   expect(app.timesheet(MONTH)).toBe(null);
 
   await app.saveEntry(meeting);
   const [{ entries }] = app.month(MONTH).days as [DayView];
   await app.deleteEntry(entries[0]!.id);
-  expect(app.month(MONTH).opened).toBe(true);
+  expect(app.month(MONTH)).toMatchObject({ opened: true, hasTimesheet: false });
   expect(app.timesheet(MONTH)).toBe(null);
+});
+
+test('an Entry, an Expense or a Deduction alone is enough for a Timesheet', async () => {
+  for (const add of [
+    (app: App) => app.saveEntry(meeting),
+    (app: App) => app.saveExpenseOrDeduction(MONTH, fuel),
+    (app: App) => app.saveExpenseOrDeduction(MONTH, advance),
+  ]) {
+    const { app } = await startApp();
+    await add(app);
+    expect(app.month(MONTH).hasTimesheet).toBe(true);
+    expect(app.timesheet(MONTH)).not.toBe(null);
+  }
 });
 
 test('the page is A4, numbered, and repeats the table header', async () => {
