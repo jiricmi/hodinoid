@@ -10,8 +10,22 @@ export function withMonthOpened(months: Month[], month: MonthId): Month[] {
 
 const byMonth = (a: Month, b: Month) => (a.month < b.month ? -1 : 1);
 
-export const withHourlyRate = (months: Month[], month: MonthId, hourlyRate: string | null) =>
-  months.map((m) => (m.month === month ? { ...m, hourlyRate } : m));
+/**
+ * Also changes the next opened Month if it has not begun yet and still has the rate taken over; no rate
+ * counts as one too. A Month that has begun never changes by itself.
+ */
+export function withHourlyRate(
+  months: Month[],
+  month: MonthId,
+  hourlyRate: string | null,
+  current: MonthId,
+): Month[] {
+  const changed = months.find((m) => m.month === month);
+  if (!changed) return months;
+  const next = months.filter((m) => m.month > month).sort(byMonth).at(0);
+  const carriesOver = next && next.month > current && next.hourlyRate === changed.hourlyRate;
+  return months.map((m) => (m === changed || (carriesOver && m === next) ? { ...m, hourlyRate } : m));
+}
 
 export const withInvoiced = (months: Month[], month: MonthId, invoiced: boolean) =>
   months.map((m) => (m.month === month ? { ...m, invoiced } : m));

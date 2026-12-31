@@ -62,17 +62,16 @@ function DayCell({ day: { day, totalMinutes, future, overlapping }, selected, on
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[formatDay(t, day), formatDuration(totalMinutes), overlapping && t.overlapping]
+      accessibilityLabel={[today && t.today, formatDay(t, day), formatDuration(totalMinutes), overlapping && t.overlapping]
         .filter(Boolean)
         .join(', ')}
-      accessibilityState={{ selected, disabled: future }}
-      disabled={future}
+      accessibilityState={{ selected }}
       onPress={() => onSelect(day)}
       style={[
         styles.day,
         { borderColor: selected ? colors.accent : colors.line },
         selected && { backgroundColor: colors.accent },
-        future && styles.future,
+        future && !selected && styles.future,
       ]}>
       <Text
         maxFontSizeMultiplier={1.2}
@@ -124,7 +123,7 @@ const styles = StyleSheet.create({
   },
   outside: { flex: 1 },
   day: { flex: 1, height: ROW, justifyContent: 'space-between', borderBottomWidth: 1 },
-  future: { opacity: 0.38 },
+  future: { opacity: 0.5 },
   date: { ...fonts.condensed, fontSize: 13, lineHeight: 17, paddingLeft: 3, paddingTop: 1 },
   badge: {
     ...fonts.running,

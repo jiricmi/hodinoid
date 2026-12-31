@@ -94,7 +94,7 @@ export const cs: Texts = {
   overlaps: 'Překrývá se s (uložit jde i tak):',
 
   dayInvalid: 'Takový den neexistuje.',
-  dayInFuture: 'Tento den ještě nenastal.',
+  dayTooLate: 'Záznam může být nejpozději na konci příštího měsíce.',
   descriptionMissing: 'Vyplň popis.',
   descriptionTooLong: 'Popis může mít nejvýše 100 znaků.',
   timeInvalid: 'Takový čas neexistuje.',

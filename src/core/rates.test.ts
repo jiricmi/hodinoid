@@ -10,7 +10,7 @@ async function startWith(...months: string[]) {
   return started;
 }
 
-test('a Month holds its own Hourly Rate; changing it affects only that Month', async () => {
+test('a Month holds its own Hourly Rate; changing it leaves the others that have begun', async () => {
   const { app, files } = await startWith('2026-10', '2026-11', '2026-12');
   expect(app.month('2026-11').hourlyRate).toBe(null);
 
@@ -105,4 +105,84 @@ test('a rate that could not be stored is not shown', async () => {
 
   expect(await app.setHourlyRate('2026-12', '700')).toEqual({ ok: false, reason: 'notStored' });
   expect(app.month('2026-12').hourlyRate).toBe('650.00');
+});
+
+/** Opens the Months in order and gives them these rates; an empty one is none. Today is in December 2026. */
+async function startWithRates(rates: Record<string, string>) {
+  const started = await startWith(...Object.keys(rates));
+  // The latest first, so that nothing set here carries over
+  for (const [month, rate] of Object.entries(rates).reverse()) {
+    await started.app.setHourlyRate(month, rate);
+  }
+  const { app } = started;
+  const shown = () => Object.keys(rates).map((month) => app.month(month).hourlyRate);
+  return { ...started, shown };
+}
+
+test('a changed rate carries over to the next Month that has not begun yet', async () => {
+  const { app, files, shown } = await startWithRates({ '2026-12': '500', '2027-01': '500' });
+  const writes = () => files.log.filter((line) => line === 'write hodinoid.json.tmp').length;
+  const before = writes();
+
+  expect(await app.setHourlyRate('2026-12', '600')).toEqual({ ok: true });
+
+  expect(shown()).toEqual(['600.00', '600.00']);
+  expect(writes()).toBe(before + 1);
+});
+
+test('setting a first rate and clearing one carry over too', async () => {
+  const { app, shown } = await startWithRates({ '2026-12': '', '2027-01': '' });
+
+  await app.setHourlyRate('2026-12', '600');
+  expect(shown()).toEqual(['600.00', '600.00']);
+
+  await app.setHourlyRate('2026-12', '');
+  expect(shown()).toEqual([null, null]);
+});
+
+test.each(['501', ''])('a next Month set to %j keeps its rate', async (set) => {
+  const { app, shown } = await startWithRates({ '2026-12': '500', '2027-01': '500' });
+  await app.setHourlyRate('2027-01', set);
+  const kept = shown()[1];
+
+  await app.setHourlyRate('2026-12', '600');
+
+  expect(shown()).toEqual(['600.00', kept]);
+});
+
+test('a rate changed in an older Month does not reach over the one after it', async () => {
+  const rates = { '2026-09': '500', '2026-12': '500', '2027-01': '500' };
+  const { app, shown } = await startWithRates(rates);
+
+  await app.setHourlyRate('2026-09', '600');
+
+  expect(shown()).toEqual(['600.00', '500.00', '500.00']);
+});
+
+test('the rate carries over from the closest earlier opened Month, however old', async () => {
+  const { app, shown } = await startWithRates({ '2026-09': '500', '2027-01': '500' });
+
+  await app.setHourlyRate('2026-09', '600');
+
+  expect(shown()).toEqual(['600.00', '600.00']);
+});
+
+test('a Month that has begun never changes by itself', async () => {
+  const { app, clock, shown } = await startWithRates({ '2026-12': '500', '2027-01': '500' });
+  clock.now = new Date(2027, 0, 1, 0, 0);
+
+  await app.setHourlyRate('2026-12', '600');
+
+  expect(shown()).toEqual(['600.00', '500.00']);
+});
+
+test('a rate that could not be stored changes neither Month', async () => {
+  const { app, files, shown } = await startWithRates({ '2026-12': '500', '2027-01': '500' });
+  files.failing = 'write';
+
+  expect(await app.setHourlyRate('2026-12', '600')).toEqual({ ok: false, reason: 'notStored' });
+
+  expect(shown()).toEqual(['500.00', '500.00']);
+  const { app: restarted } = await startApp({ files });
+  expect(restarted.monthList().map((m) => restarted.month(m.month).hourlyRate)).toEqual(['500.00', '500.00']);
 });

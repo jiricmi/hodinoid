@@ -103,7 +103,7 @@ export const en = {
   overlaps: 'Overlaps (you can still save):',
 
   dayInvalid: 'This Day does not exist.',
-  dayInFuture: 'This Day has not come yet.',
+  dayTooLate: 'An Entry can be at the latest at the end of the next Month.',
   descriptionMissing: 'Enter a Description.',
   descriptionTooLong: 'The Description can have at most 100 characters.',
   timeInvalid: 'This time does not exist.',
