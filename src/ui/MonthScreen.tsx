@@ -1,7 +1,17 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { AppState, type AppStateStatus, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  AccessibilityInfo,
+  AppState,
+  type AppStateStatus,
+  type HostInstance,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { monthOf, type Day, type MonthId } from '../core';
+import { monthOf, returnsToToday, type MonthId } from '../core';
 import { formatMonth } from '../texts/format';
 import { useApp, useTexts } from './AppContext';
 import { BackupBanner } from './BackupBanner';
@@ -29,13 +39,22 @@ export function MonthScreen() {
   const [listOpen, setListOpen] = useState(false);
   const [timesheetOpen, setTimesheetOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const heading = useRef<HostInstance>(null);
   useReturn((left) => {
-    if (selected === left && !form && !timesheetOpen) setSelected(app.today());
+    if (!form && !timesheetOpen && returnsToToday(left, new Date())) setSelected(app.today());
   });
 
   const month = app.month(monthOf(selected));
   const day = month.weeks.flat().find((d) => d?.day === selected);
   const enter = (id: MonthId) => setSelected(app.month(id).initialDay);
+
+  function goToToday() {
+    setSelected(app.today());
+    // The button disappears, so the screen reader goes on from the Day, once it shows today
+    requestAnimationFrame(() => {
+      if (heading.current) AccessibilityInfo.sendAccessibilityEvent(heading.current, 'focus');
+    });
+  }
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background, paddingTop: insets.top }]}>
@@ -53,6 +72,11 @@ export function MonthScreen() {
           </Text>
           <Icon name="down" color={colors.text} />
         </Pressable>
+        {selected !== app.today() && (
+          <Pressable accessibilityRole="button" onPress={goToToday} style={styles.today}>
+            <Text style={[styles.todayText, { color: colors.accent }]}>{t.today}</Text>
+          </Pressable>
+        )}
         <IconButton
           icon="left"
           color={colors.text}
@@ -78,7 +102,14 @@ export function MonthScreen() {
             else setSelected(day);
           }}
         />
-        {day && <DayEntries day={day} onAdd={() => setForm({})} onEdit={(id) => setForm({ id })} />}
+        {day && (
+          <DayEntries
+            day={day}
+            headingRef={heading}
+            onAdd={() => setForm({})}
+            onEdit={(id) => setForm({ id })}
+          />
+        )}
       </ScrollView>
       <BottomBar
         month={month}
@@ -113,18 +144,17 @@ export function MonthScreen() {
 
 /**
  * Renders again when the app comes back, as the date may have changed meanwhile.
- * If it has, `onNewDay` gets what was today when the app was left.
+ * `onReturn` gets when the app was left.
  */
-function useReturn(onNewDay: (left: Day) => void) {
-  const app = useApp();
+function useReturn(onReturn: (left: Date) => void) {
   const [, setReturns] = useState(0);
-  const left = useRef<Day | null>(null);
+  const left = useRef<Date | null>(null);
   const onChange = useEffectEvent((state: AppStateStatus) => {
     if (state !== 'active') {
-      left.current ??= app.today();
+      left.current ??= new Date();
       return;
     }
-    if (left.current && left.current !== app.today()) onNewDay(left.current);
+    if (left.current) onReturn(left.current);
     left.current = null;
     setReturns((n) => n + 1);
   });
@@ -139,5 +169,7 @@ const styles = StyleSheet.create({
   body: { flex: 1 },
   top: { flexDirection: 'row', alignItems: 'center', paddingLeft: 16, paddingRight: 6, paddingVertical: 8 },
   titleButton: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 48 },
+  today: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 8 },
+  todayText: { ...fonts.condensed, fontSize: 19, fontWeight: '700' },
   title: { ...fonts.condensed, flexShrink: 1, fontSize: 34, fontWeight: '700' },
 });

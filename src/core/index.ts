@@ -1,6 +1,7 @@
 /** The app core's public interface. The UI and the tests use only this. */
 export { openApp } from './app';
 export { dayAfter, monthOf } from './calendar';
+export { returnsToToday } from './comingBack';
 export { switchMode, type FormTimes } from './entryForm';
 export { minutesOfTime, timeOf } from './time';
 export { CURRENCIES, LANGUAGES, languageFor, TIME_STEPS } from './data';
