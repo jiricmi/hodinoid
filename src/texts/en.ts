@@ -123,6 +123,9 @@ export const en = {
   range: 'From–to',
   totalDuration: 'Total duration',
   amountToInvoice: 'Amount to Invoice',
+  /** The section's name when the Month has only this kind */
+  only_expense: 'Expenses',
+  only_deduction: 'Deductions',
 
   timesheet: 'Timesheet',
   timesheetOf: (month: string) => `Timesheet: ${month}`,
