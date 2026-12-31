@@ -45,4 +45,5 @@ The debug APK holds its JS bundle, so it runs without a dev server; `npm start` 
 - `selectTextOnFocus` on a controlled `TextInput` selects everything again while typing. Don't use it.
 - The Hourly Rate and the Amount to Invoice are decimal strings. Never turn them into a `number`; compute in `src/core/money.ts`, show with `formatAmount`.
 - Gestures in a `Modal` need a `GestureHandlerRootView` of their own inside it; the one in `Root.tsx` doesn't reach there and nothing warns.
-- Reanimated and Worklets must match each other: upgrade them only together, with the SDK. Reanimated reads reduced motion when the app starts.
+- Reanimated and Worklets must match each other: upgrade them only together, with the SDK. Reanimated reads reduced motion when the app starts. On Android it goes by `transition_animation_scale`; "Remove animations" sets that, `animator_duration_scale` and `window_animation_scale` to 0, so do the same over ADB.
+- A shared value read in a function that an animated style calls doesn't update the style. Read it in the style itself, or in a `useDerivedValue`.

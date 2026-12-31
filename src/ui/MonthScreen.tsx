@@ -66,8 +66,8 @@ export function MonthScreen() {
   const scroll = useRef<ScrollViewInstance>(null);
   const reducedMotion = useReducedMotion();
   useEffect(() => scroll.current?.scrollTo({ y: 0, animated: !reducedMotion }), [selected, reducedMotion]);
-  /** Of the area with the Days at rest, kept while they move: a shorter Day would cut the way to the top short */
-  const [daysHeight, setDaysHeight] = useState(0);
+  /** Of the area with the Days, which doesn't shrink while they move: that would cut the way to the top short */
+  const daysHeight = useRef(0);
 
   const announce = (day: Day) => AccessibilityInfo.announceForAccessibility(formatMonth(t, monthOf(day)));
   function turnMonth(direction: Direction) {
@@ -154,8 +154,10 @@ export function MonthScreen() {
         <GestureDetector gesture={pagers.swipeDays}>
           <View
             collapsable={false}
-            onLayout={(e) => still && setDaysHeight(e.nativeEvent.layout.height)}
-            style={[styles.days, !still && { minHeight: daysHeight }]}>
+            onLayout={(e) => {
+              daysHeight.current = e.nativeEvent.layout.height;
+            }}
+            style={[styles.days, !still && { minHeight: daysHeight.current }]}>
             <View style={[styles.line, { backgroundColor: colors.text }]} />
             <View>
               <Pages row={pagers.days}>
