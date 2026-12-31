@@ -112,6 +112,8 @@ export const cs: Texts = {
   range: 'Od–do',
   totalDuration: 'Doba celkem',
   amountToInvoice: 'Částka k fakturaci',
+  only_expense: 'Výdaje',
+  only_deduction: 'Srážky',
 
   timesheet: 'Výkaz',
   timesheetOf: (month) => `Výkaz: ${month}`,

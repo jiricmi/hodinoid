@@ -1,9 +1,17 @@
 import { texts, type Texts } from '../texts';
-import { formatAmount, formatDay, formatDecimal, formatDuration, formatMonth } from '../texts/format';
+import {
+  formatAmount,
+  formatDay,
+  formatDecimal,
+  formatDuration,
+  formatExpenseOrDeduction,
+  formatMonth,
+  formatSignedAmount,
+} from '../texts/format';
 import type { DayView, EntryView, MonthView } from './app';
 import { weekdayOf } from './calendar';
-import type { MonthId, Settings } from './data';
-import { decimalHours } from './money';
+import type { ExpenseOrDeduction, MonthId, Settings } from './data';
+import { amountToInvoice, decimalHours } from './money';
 
 export const MAX_HEADER_LINES = 2;
 
@@ -18,25 +26,20 @@ export const timesheetFileName = (month: MonthId, { language }: Settings) =>
 export function timesheetHtml(view: MonthView, settings: Settings): string {
   const t = texts[settings.language];
   const month = formatMonth(t, view.month);
+  const hasItems = view.expensesAndDeductions.length > 0;
   return `<!doctype html>
 <html lang="${settings.language}">
 <head>
 <meta charset="utf-8">
 <title>${t.timesheetTitle}, ${month}</title>
-<style>${STYLE}</style>
+<style>${STYLE}${hasItems ? ITEMS_STYLE : ''}</style>
 </head>
 <body>
 <header>
 <div><h1>${t.timesheetTitle}</h1><div>${month}</div></div>
 ${ownHeaderOf(settings)}
 </header>
-<table class="entries">
-<thead><tr><th class="date">${t.date}</th><th class="range number">${t.range}</th><th>${t.description}</th><th class="duration number">${t.duration}</th></tr></thead>
-<tbody>
-${view.days.flatMap((day) => rowsOf(t, day)).join('\n')}
-</tbody>
-</table>
-<table class="totals">
+${view.days.length > 0 ? entriesTable(t, view) : ''}${hasItems ? itemsTable(t, view, settings) : ''}<table class="totals">
 ${totalsOf(t, view, settings).join('\n')}
 </table>
 </body>
@@ -47,6 +50,16 @@ function ownHeaderOf({ timesheetHeader }: Settings): string {
   const [first, second] = headerLines(timesheetHeader).map(escape);
   if (!first) return '';
   return `<div class="own"><b>${first}</b>${second ? `<div class="muted">${second}</div>` : ''}</div>`;
+}
+
+function entriesTable(t: Texts, { days }: MonthView): string {
+  return `<table class="entries">
+<thead><tr><th class="date">${t.date}</th><th class="range number">${t.range}</th><th>${t.description}</th><th class="duration number">${t.duration}</th></tr></thead>
+<tbody>
+${days.flatMap((day) => rowsOf(t, day)).join('\n')}
+</tbody>
+</table>
+`;
 }
 
 function rowsOf(t: Texts, { day, entries }: DayView): string[] {
@@ -65,16 +78,44 @@ function rangeOf(entry: EntryView): string {
   return `${entry.start}–${entry.end}${overnight ? '<sup>+1</sup>' : ''}`;
 }
 
-function totalsOf(t: Texts, { totalMinutes, hourlyRate, amount }: MonthView, { currency }: Settings) {
+function sectionName(t: Texts, items: ExpenseOrDeduction[]): string {
+  const [kind, other] = new Set(items.map((item) => item.kind));
+  return !kind || other ? t.expensesAndDeductions : t[`only_${kind}`];
+}
+
+function itemsTable(t: Texts, { expensesAndDeductions }: MonthView, { currency }: Settings): string {
+  const rows = expensesAndDeductions.map(
+    (item) =>
+      `<tr><td>${escape(item.description)}</td><td class="number">${formatExpenseOrDeduction(t, item, currency)}</td></tr>`,
+  );
+  return `<table class="entries items">
+<thead><tr><th>${sectionName(t, expensesAndDeductions)}</th><th class="money number">${t.amount}</th></tr></thead>
+<tbody>
+${rows.join('\n')}
+</tbody>
+</table>
+`;
+}
+
+function totalsOf(
+  t: Texts,
+  { totalMinutes, hourlyRate, amountForHours, expensesAndDeductions, amount }: MonthView,
+  { currency }: Settings,
+) {
   const row = (label: string, value: string, name = '') =>
     `<tr class="${name}"><td>${label}</td><td class="number">${value}</td></tr>`;
   const hours = formatDecimal(t, decimalHours(totalMinutes));
   const rows = [row(t.totalDuration, `${formatDuration(totalMinutes)} (${hours} h)`)];
-  if (hourlyRate && amount) {
-    rows.push(
-      row(t.hourlyRate, `${formatAmount(t, hourlyRate, currency)}/h`),
-      row(t.amountToInvoice, formatAmount(t, amount, currency), 'amount'),
-    );
+  if (hourlyRate && amountForHours && amount) {
+    rows.push(row(t.hourlyRate, `${formatAmount(t, hourlyRate, currency)}/h`));
+    if (expensesAndDeductions.length > 0) {
+      const sum = amountToInvoice('0.00', expensesAndDeductions);
+      rows.push(
+        row(t.forHours, formatAmount(t, amountForHours, currency)),
+        row(sectionName(t, expensesAndDeductions), formatSignedAmount(t, sum, currency)),
+      );
+    }
+    rows.push(row(t.amountToInvoice, formatAmount(t, amount, currency), 'amount'));
   }
   return rows;
 }
@@ -123,4 +164,9 @@ sup { font-size: 7pt; line-height: 0; color: #555 }
 .totals { min-width: 85mm; margin: 5mm 0 0 auto; break-inside: avoid; break-before: avoid }
 .totals td { padding: 1.2mm 2mm }
 .totals .amount td { border-top: 2px solid #111; font-size: 12pt; font-weight: 700 }
+`;
+
+/** The table of Expenses and Deductions; its amounts make their column wider rather than overflow it */
+const ITEMS_STYLE = `.items { table-layout: auto; margin-top: 6mm }
+.money { width: 36mm }
 `;

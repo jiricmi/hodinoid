@@ -150,7 +150,7 @@ export type App = {
   /** What is wrong with the Timesheet header as typed; `null` when it can be saved */
   checkTimesheetHeader(header: string): HeaderProblem | null;
   month(month: MonthId): MonthView;
-  /** In the UI language; `null` when the Month has no Entries */
+  /** In the UI language; `null` when the Month has no Entry, Expense or Deduction */
   timesheet(month: MonthId): Timesheet | null;
   /** Opened Months only, newest first */
   monthList(): MonthSummary[];
@@ -485,7 +485,7 @@ export async function openApp({ files, folders, clock, newId, phoneLanguage }: E
 
     timesheet(month) {
       const view = app.month(month);
-      if (view.days.length === 0) return null;
+      if (view.days.length === 0 && view.expensesAndDeductions.length === 0) return null;
       return {
         fileName: timesheetFileName(month, data.settings),
         html: timesheetHtml(view, data.settings),
