@@ -5,7 +5,7 @@ import {
 import { dayOf, isDay, isMonth, lastDayOf, monthAfter, monthOf, weeksOf } from './calendar';
 import { emptyData, isEmpty, type Data, type Day, type Entry, type EntryTime, type ExpenseOrDeduction, type Month, type MonthId, type Settings, type Time } from './data';
 import { findProblems, findTimeProblem, normalize, type EntryDraft, type EntryProblem } from './entry';
-import { amountToInvoice, parseAmount } from './money';
+import { amountForHours, amountToInvoice, parseAmount } from './money';
 import {
   findExpenseOrDeductionProblems, normalizeExpenseOrDeduction,
   type ExpenseOrDeductionDraft, type ExpenseOrDeductionProblem,
@@ -55,7 +55,9 @@ export type MonthView = {
   totalMinutes: number;
   /** Decimal string, e.g. `650.00`; `null` when there is none */
   hourlyRate: string | null;
-  /** The Amount to Invoice, a decimal string; `null` without an Hourly Rate */
+  /** What the total Duration alone makes, a decimal string; `null` without an Hourly Rate */
+  amountForHours: string | null;
+  /** The Amount to Invoice, a decimal string, below zero e.g. `-371.00`; `null` without an Hourly Rate */
   amount: string | null;
   invoiced: boolean;
   /** In the order they were added, across both kinds */
@@ -462,6 +464,7 @@ export async function openApp({ files, folders, clock, newId, phoneLanguage }: E
       const currentMonth = monthOf(today());
       const stored = findMonth(month);
       const hourlyRate = stored?.hourlyRate ?? null;
+      const expensesAndDeductions = stored?.expensesAndDeductions ?? [];
       return {
         month,
         opened: stored !== undefined,
@@ -472,9 +475,9 @@ export async function openApp({ files, folders, clock, newId, phoneLanguage }: E
             ? today()
             : (days.at(month > currentMonth ? 0 : -1)?.day ?? `${month}-01`),
         hourlyRate,
-        ...totalsOf(entries, hourlyRate),
+        ...totalsOf(entries, hourlyRate, expensesAndDeductions),
         invoiced: stored?.invoiced ?? false,
-        expensesAndDeductions: stored?.expensesAndDeductions ?? [],
+        expensesAndDeductions,
         days,
         weeks,
       };
@@ -491,11 +494,10 @@ export async function openApp({ files, folders, clock, newId, phoneLanguage }: E
 
     monthList: () =>
       data.months
-        .map(({ month, hourlyRate, invoiced }) => ({
-          month,
-          ...totalsOf(entriesOf(month), hourlyRate),
-          invoiced,
-        }))
+        .map(({ month, hourlyRate, invoiced, expensesAndDeductions }) => {
+          const { totalMinutes, amount } = totalsOf(entriesOf(month), hourlyRate, expensesAndDeductions);
+          return { month, totalMinutes, amount, invoiced };
+        })
         .sort((a, b) => (a.month > b.month ? -1 : 1)),
 
     newEntry: (day) => ({
@@ -716,8 +718,17 @@ const viewOf = (entry: Entry): EntryView =>
 
 const totalMinutes = (entries: EntryView[]) => entries.reduce((sum, entry) => sum + entry.minutes, 0);
 
-/** A Month's total Duration and Amount to Invoice */
-function totalsOf(entries: EntryView[], hourlyRate: string | null) {
+/** A Month's total Duration, the amount for it and the Amount to Invoice */
+function totalsOf(
+  entries: EntryView[],
+  hourlyRate: string | null,
+  expensesAndDeductions: ExpenseOrDeduction[],
+) {
   const minutes = totalMinutes(entries);
-  return { totalMinutes: minutes, amount: hourlyRate && amountToInvoice(minutes, hourlyRate) };
+  const forHours = hourlyRate && amountForHours(minutes, hourlyRate);
+  return {
+    totalMinutes: minutes,
+    amountForHours: forHours,
+    amount: forHours && amountToInvoice(forHours, expensesAndDeductions),
+  };
 }
