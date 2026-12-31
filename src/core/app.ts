@@ -38,13 +38,13 @@ export type TimeRangeView = Extract<EntryView, { start: Time }>;
 
 export type DayView = { day: Day; totalMinutes: number; entries: EntryView[] };
 
-/** A Day in the calendar; no Entry can be added to a future one. `overlapping`: one of its Entries overlaps another. */
+/** A Day in the calendar. `future`: after today, whatever the time. `overlapping`: one of its Entries overlaps another. */
 export type CalendarDay = DayView & { future: boolean; overlapping: boolean };
 
 export type MonthView = {
   month: MonthId;
   opened: boolean;
-  /** The calendar months around, opened or not; `next` is `null` in the current one */
+  /** The calendar months around, opened or not; `next` is `null` in the last reachable one */
   previous: MonthId;
   next: MonthId | null;
   /** The Day to select on entering the Month */
@@ -435,15 +435,18 @@ export async function openApp(
           return { ...view, future: day > today(), overlapping: overlapping.has(day) };
         }),
       );
+      const currentMonth = monthOf(today());
       const stored = findMonth(month);
       const hourlyRate = stored?.hourlyRate ?? null;
       return {
         month,
         opened: stored !== undefined,
         previous: monthAfter(month, -1),
-        next: month < monthOf(today()) ? monthAfter(month, 1) : null,
+        next: month < lastReachable().month ? monthAfter(month, 1) : null,
         initialDay:
-          month === monthOf(today()) ? today() : (days.at(-1)?.day ?? `${month}-01`),
+          month === currentMonth
+            ? today()
+            : (days.at(month > currentMonth ? 0 : -1)?.day ?? `${month}-01`),
         hourlyRate,
         ...totalsOf(entries, hourlyRate),
         invoiced: stored?.invoiced ?? false,
