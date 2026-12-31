@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { DayView, EntryView } from '../core';
 import { formatDay, formatDuration } from '../texts/format';
@@ -5,16 +6,16 @@ import { useApp, useTexts } from './AppContext';
 import { Icon } from './Icon';
 import { fonts, useColors } from './theme';
 
-type Props = { day: DayView; onAdd: () => void; onEdit: (id: string) => void };
+type Props = { day: DayView; onAdd: () => void; onEdit: (id: string) => void; /** Has the line above it, moving along */ line: boolean };
 
 /** The selected Day: its Entries and "+ Add Entry" */
-export function DayEntries({ day: { day, totalMinutes, entries }, onAdd, onEdit }: Props) {
+export const DayEntries = memo(function DayEntries({ day: { day, totalMinutes, entries }, onAdd, onEdit, line }: Props) {
   const t = useTexts();
   const colors = useColors();
   const today = useApp().today() === day;
 
   return (
-    <View style={[styles.section, { borderColor: colors.text }]}>
+    <View style={[styles.section, { borderColor: line ? colors.text : 'transparent' }]}>
       <View style={styles.header}>
         <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
           {today && `${t.today}, `}
@@ -45,7 +46,7 @@ export function DayEntries({ day: { day, totalMinutes, entries }, onAdd, onEdit 
       </Pressable>
     </View>
   );
-}
+});
 
 /** From–to, with a superscript `+1` when it ends on the next Day */
 function EntryTimes({ entry }: { entry: EntryView }) {

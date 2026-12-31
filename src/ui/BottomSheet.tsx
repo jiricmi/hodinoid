@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTexts } from './AppContext';
 import { IconButton } from './IconButton';
@@ -20,6 +21,7 @@ export function BottomSheet({ title, onClose, children }: Props) {
       navigationBarTranslucent
       animationType="fade"
       onRequestClose={onClose}>
+      <GestureHandlerRootView style={{ flex: 1 }}>
       <KeyboardAvoidingView behavior="padding" style={[styles.screen, { paddingTop: insets.top }]}>
         <Pressable
           accessible={false}
@@ -43,6 +45,7 @@ export function BottomSheet({ title, onClose, children }: Props) {
           </ScrollView>
         </View>
       </KeyboardAvoidingView>
+      </GestureHandlerRootView>
     </Modal>
   );
 }

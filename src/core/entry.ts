@@ -1,4 +1,4 @@
-import { isDay } from './calendar';
+import { isDay, lastDay } from './calendar';
 import type { Day, EntryTime } from './data';
 import { DAY_MINUTES, isTime } from './time';
 
@@ -29,7 +29,7 @@ export function findProblems(draft: EntryDraft, today: Day): EntryProblem[] {
   const { day, description } = draft;
   const problems: EntryProblem[] = [];
   if (!isDay(day)) problems.push('dayInvalid');
-  else if (day > today) problems.push('dayInFuture');
+  else if (day > lastDay(today)) problems.push('dayInFuture');
   if (!description) problems.push('descriptionMissing');
   else if ([...description].length > MAX_DESCRIPTION) problems.push('descriptionTooLong');
   const timeProblem = findTimeProblem(draft);

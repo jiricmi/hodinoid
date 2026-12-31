@@ -2,7 +2,8 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { phoneEdges } from '../adapters/edges';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { prototypeEdges } from '../prototype/edges';
 import { languageFor, openApp, type App } from '../core';
 import { texts } from '../texts';
 import { AppContext, useApp } from './AppContext';
@@ -10,7 +11,7 @@ import { FirstRun } from './FirstRun';
 import { MonthScreen } from './MonthScreen';
 import { fonts, useColors } from './theme';
 
-const edges = phoneEdges();
+const edges = prototypeEdges();
 
 export function Root() {
   const colors = useColors();
@@ -22,6 +23,7 @@ export function Root() {
   }, []);
 
   return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
     <SafeAreaProvider style={{ backgroundColor: colors.background }}>
       <StatusBar style="auto" />
       {app === 'unreadable' ? (
@@ -37,6 +39,7 @@ export function Root() {
         )
       )}
     </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }
 

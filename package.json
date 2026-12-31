@@ -10,6 +10,8 @@
     "prebuild:dev": "expo prebuild --platform android --no-install",
     "build:dev": "npm run prebuild:dev && cd android && ./gradlew assembleDebug -PreactNativeArchitectures=arm64-v8a",
     "install:dev": "adb install -r android/app/build/outputs/apk/debug/app-debug.apk && adb shell am start -n io.github.jiricmi.hodinoid.dev/.MainActivity",
+    "build:swipes": "npm run prebuild:dev && cd android && ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a",
+    "install:swipes": "adb install -r android/app/build/outputs/apk/release/app-release.apk && adb shell am start -n io.github.jiricmi.hodinoid.swipes/.MainActivity",
     "release:android": "node scripts/release-android.mjs",
     "release:publish": "node scripts/release-publish.mjs",
     "start": "expo start"
@@ -31,14 +33,22 @@
     "expo-system-ui": "~58.0.7",
     "react": "19.3.0",
     "react-native": "0.88.2",
+    "react-native-gesture-handler": "~3.3.0",
+    "react-native-reanimated": "4.7.1",
     "react-native-safe-area-context": "~5.11.1",
-    "react-native-svg": "15.16.0"
+    "react-native-svg": "15.16.0",
+    "react-native-worklets": "0.13.3"
   },
   "devDependencies": {
     "@types/react": "~19.3.0",
     "patch-package": "^8.0.1",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2"
+  },
+  "reanimated": {
+    "staticFeatureFlags": {
+      "ANDROID_SYNCHRONOUSLY_UPDATE_UI_PROPS": true
+    }
   },
   "expo": {
     "autolinking": {

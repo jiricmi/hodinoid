@@ -26,7 +26,7 @@ const font = (fontFamily: string, name: string, file: string) => ({
 });
 
 const config: ExpoConfig = {
-  name: release ? 'Hodinoid' : 'Hodinoid dev',
+  name: release ? 'Hodinoid' : 'Hodinoid swipes',
   slug: 'hodinoid',
   version,
   orientation: 'portrait',
@@ -35,7 +35,7 @@ const config: ExpoConfig = {
   extra: { commit },
   android: {
     versionCode: Number(git('rev-list', '--count', 'HEAD')), // ADR 0003
-    package: release ? 'io.github.jiricmi.hodinoid' : 'io.github.jiricmi.hodinoid.dev',
+    package: release ? 'io.github.jiricmi.hodinoid' : 'io.github.jiricmi.hodinoid.swipes',
     allowBackup: false, // ADR 0002
     // The development app keeps it for the dev server
     blockedPermissions: release ? ['android.permission.INTERNET'] : [],

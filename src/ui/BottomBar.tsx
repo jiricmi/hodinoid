@@ -1,15 +1,17 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { MonthView } from '../core';
+import type { SharedValue } from 'react-native-reanimated';
+import type { MonthPage } from './Calendar';
+import { Blend } from './pagers';
 import { formatAmount, formatDuration } from '../texts/format';
 import { useApp, useTexts } from './AppContext';
 import { IconButton } from './IconButton';
 import { fonts, useColors } from './theme';
 
-type Props = { month: MonthView; onSettings: () => void; onTimesheet: () => void };
+type Props = { months: MonthPage[]; pos: SharedValue<number>; onSettings: () => void; onTimesheet: () => void };
 
 /** Settings, the Month's total Duration and Amount to Invoice, always visible, and Timesheet */
-export function BottomBar({ month, onSettings, onTimesheet }: Props) {
+export function BottomBar({ months, pos, onSettings, onTimesheet }: Props) {
   const { currency } = useApp().settings();
   const t = useTexts();
   const colors = useColors();
@@ -20,6 +22,8 @@ export function BottomBar({ month, onSettings, onTimesheet }: Props) {
       style={[styles.bar, { backgroundColor: colors.accent, paddingBottom: insets.bottom + 10 }]}>
       <IconButton icon="settings" color={colors.onAccent} label={t.settings} onPress={onSettings} />
       <Pressable accessibilityRole="button" onPress={onTimesheet} style={styles.totals}>
+        {months.map(({ slot, month }) => (
+        <Blend key={`${slot}:${month.month}`} slot={slot} pos={pos}>
         <Text style={[styles.duration, { color: colors.onAccent }]}>
           {formatDuration(month.totalMinutes)}
         </Text>
@@ -31,6 +35,8 @@ export function BottomBar({ month, onSettings, onTimesheet }: Props) {
             {month.amount ? formatAmount(t, month.amount, currency) : t.enterRate}
           </Text>
         )}
+        </Blend>
+        ))}
       </Pressable>
       <Pressable
         accessibilityRole="button"

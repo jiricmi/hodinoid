@@ -431,9 +431,11 @@ export async function openApp(
         month,
         opened: stored !== undefined,
         previous: monthAfter(month, -1),
-        next: month < monthOf(today()) ? monthAfter(month, 1) : null,
+        next: month <= monthOf(today()) ? monthAfter(month, 1) : null,
         initialDay:
-          month === monthOf(today()) ? today() : (days.at(-1)?.day ?? `${month}-01`),
+          month === monthOf(today())
+            ? today()
+            : ((month > monthOf(today()) ? days[0] : days.at(-1))?.day ?? `${month}-01`),
         hourlyRate,
         ...totalsOf(entries, hourlyRate),
         invoiced: stored?.invoiced ?? false,
