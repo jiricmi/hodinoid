@@ -1,19 +1,16 @@
 import { useCallback, useState } from 'react';
-import { AccessibilityInfo, Keyboard, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Keyboard, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import { dayAfter, monthOf, type Day } from '../core';
 import { formatDay, formatMonth } from '../texts/format';
 import { useApp, useTexts } from './AppContext';
 import { SHEET_PADDING } from './BottomSheet';
-import { Calendar, MonthDays } from './Calendar';
+import { Calendar, CALENDAR_PADDING, MonthDays } from './Calendar';
 import { Chip } from './Chip';
 import { IconButton } from './IconButton';
 import { Blends, Pages, usePagers, type Direction, type Kind } from './pagers';
 import { fonts, useColors } from './theme';
-import { useMonths } from './useMonths';
-
-/** The calendar has its own side padding, so it takes that much of the sheet's back */
-const CALENDAR_PADDING = 12;
+import { stepByMonth, useMonths, useMonthTurn } from './useMonths';
 
 type Props = { day: Day; disabled: boolean; onChange: (day: Day) => void };
 
@@ -61,25 +58,19 @@ function DayPicker({ day, onPick }: { day: Day; onPick: (day: Day) => void }) {
   const colors = useColors();
   const months = useMonths();
   const { width } = useWindowDimensions();
-  const step = useCallback((from: Day, by: Kind, direction: Direction) => {
-    if (by === 'day') return null;
-    const { previous, next } = months(monthOf(from));
-    const id = direction > 0 ? next : previous;
-    return id && months(id).initialDay;
-  }, [months]);
+  const step = useCallback(
+    (from: Day, by: Kind, direction: Direction) => (by === 'day' ? null : stepByMonth(months, from, direction)),
+    [months],
+  );
   // The pagers' own Day only stands for the Month shown
   const pagers = usePagers({ start: day, width: width - 2 * (SHEET_PADDING - CALENDAR_PADDING), step });
-
-  function turnMonth(direction: Direction) {
-    const shown = pagers.turn('month', direction);
-    if (shown) AccessibilityInfo.announceForAccessibility(formatMonth(t, monthOf(shown)));
-  }
+  const { turnMonth } = useMonthTurn(pagers.turn);
 
   return (
     <View style={styles.picker}>
       <View style={styles.month}>
         <View style={styles.titles}>
-          <Blends row={pagers.months} style={styles.titleRow}>
+          <Blends pager={pagers.months} style={styles.titleRow}>
             {(id) => (
               <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.title, { color: colors.text }]}>
                 {formatMonth(t, id)}
@@ -99,7 +90,7 @@ function DayPicker({ day, onPick }: { day: Day; onPick: (day: Day) => void }) {
       <GestureDetector gesture={pagers.swipeMonths}>
         <View collapsable={false}>
           <Calendar>
-            <Pages row={pagers.months}>
+            <Pages pager={pagers.months}>
               {(id) => <MonthDays month={months(id)} selected={day} onSelect={onPick} />}
             </Pages>
           </Calendar>
@@ -111,6 +102,7 @@ function DayPicker({ day, onPick }: { day: Day; onPick: (day: Day) => void }) {
 
 const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 },
+  // The calendar has its own padding, so it takes that much of the sheet's back
   picker: { marginHorizontal: -CALENDAR_PADDING, marginTop: 6 },
   month: { flexDirection: 'row', alignItems: 'center', paddingLeft: CALENDAR_PADDING },
   titles: { flex: 1, height: 48 },

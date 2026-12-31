@@ -4,12 +4,13 @@ import Animated, { useAnimatedStyle, useDerivedValue } from 'react-native-reanim
 import type { CalendarDay, Day, MonthView } from '../core';
 import { formatDay, formatDuration } from '../texts/format';
 import { useApp, useTexts } from './AppContext';
-import type { Row } from './pagers';
+import type { Kind, Pager } from './pagers';
 import { fonts, useColors } from './theme';
 
 const ROW = 53;
 const GAP = 4;
-const SIDE = 12;
+/** On each side of the weeks */
+export const CALENDAR_PADDING = 12;
 /** 6 weeks, the most a Month takes, and the space below them */
 const HEIGHT = 6 * ROW + 12;
 
@@ -44,8 +45,8 @@ type MonthDaysProps = {
 export const MonthDays = memo(function MonthDays({
   month, selected, onSelect, gliding = false,
 }: MonthDaysProps) {
-  return month.weeks.map((week, row) => (
-    <View key={row} style={styles.week}>
+  return month.weeks.map((week, index) => (
+    <View key={index} style={styles.week}>
       {week.map((day, column) =>
         day ? (
           <DayCell
@@ -66,7 +67,7 @@ export const MonthDays = memo(function MonthDays({
 type GlidingSquareProps = {
   month: MonthView;
   /** The pager whose selected Day it marks */
-  days: Row<Day>;
+  days: Pager<Day>;
   /** The calendar's width */
   width: number;
 };
@@ -74,59 +75,63 @@ type GlidingSquareProps = {
 /**
  * The selected Day's square, over a page of `MonthDays`. It moves with the Days: within a week it glides, into
  * another week it fades out here and in there, and while the other Day is in another Month it stays.
+ * Memoized for swipes.
  */
-export function GlidingSquare({ month, days, width }: GlidingSquareProps) {
+export const GlidingSquare = memo(function GlidingSquare({ month, days, width }: GlidingSquareProps) {
   const stops = days.pages.flatMap(({ slot, id, by }) => {
-    const row = month.weeks.findIndex((week) => week.some((day) => day?.day === id));
-    return row < 0 ? [] : [{ slot, by, row, column: month.weeks[row]!.findIndex((day) => day?.day === id) }];
+    const week = month.weeks.findIndex((days) => days.some((day) => day?.day === id));
+    return week < 0 ? [] : [{ slot, by, week, column: month.weeks[week]!.findIndex((day) => day?.day === id) }];
   });
-  return [...new Set(stops.map((stop) => stop.row))].map((row) => (
-    <WeekSquare key={row} week={month.weeks[row]!} row={row} stops={stops} days={days} width={width} />
+  return [...new Set(stops.map((stop) => stop.week))].map((index) => (
+    <WeekSquare key={index} week={month.weeks[index]!} index={index} stops={stops} days={days} width={width} />
   ));
-}
+});
 
-type Stop = { slot: number; by?: 'month' | 'day'; row: number; column: number };
-type WeekSquareProps = { week: Week; row: number; stops: Stop[]; days: Row<Day>; width: number };
+/** A Day's place in the Month, `week` counted from the first one, and its page's slot */
+type Stop = { slot: number; by?: Kind; week: number; column: number };
+type WeekSquareProps = { week: Week; index: number; stops: Stop[]; days: Pager<Day>; width: number };
 
 /**
  * One week's part of the square: a window into a copy of the week in the accent's colours, so that a number
  * covered halfway stays readable
  */
-function WeekSquare({ week, row, stops, days: { position, swipedBy }, width }: WeekSquareProps) {
+function WeekSquare({ week, index, stops, days: { position, swipedBy }, width }: WeekSquareProps) {
   const colors = useColors();
-  const side = (width - 2 * SIDE - 6 * GAP) / 7;
+  const side = (width - 2 * CALENDAR_PADDING - 6 * GAP) / 7;
 
   // Not a worklet called from the styles: they would not see that it reads the position
   const place = useDerivedValue(() => {
     const seen = stops.filter(({ by }) => by === undefined || by === swipedBy.value);
-    const left = Math.floor(position.value + 0.001);
-    const part = Math.max(0, position.value - left);
-    const a = seen.find(({ slot }) => slot === left);
-    const b = part > 0 ? seen.find(({ slot }) => slot === left + 1) : undefined;
-    const at = (column: number, opacity: number) => ({ x: SIDE + column * (side + GAP), opacity });
-    if (a && b) {
-      if (a.row === b.row) return at(a.column + (b.column - a.column) * part, a.row === row ? 1 : 0);
-      if (a.row === row) return at(a.column, 1 - part);
-      return at(b.column, b.row === row ? part : 0);
+    const slotBefore = Math.floor(position.value + 0.001);
+    const part = Math.max(0, position.value - slotBefore);
+    const earlier = seen.find(({ slot }) => slot === slotBefore);
+    const later = part > 0 ? seen.find(({ slot }) => slot === slotBefore + 1) : undefined;
+    const at = (column: number, opacity: number) => ({ x: CALENDAR_PADDING + column * (side + GAP), opacity });
+    if (earlier && later) {
+      if (earlier.week === later.week) {
+        return at(earlier.column + (later.column - earlier.column) * part, earlier.week === index ? 1 : 0);
+      }
+      if (earlier.week === index) return at(earlier.column, 1 - part);
+      return at(later.column, later.week === index ? part : 0);
     }
     const [first, ...rest] = seen;
     if (!first) return at(0, 0);
     const distance = (stop: Stop) => Math.abs(stop.slot - position.value);
-    const only = a ?? b ?? rest.reduce((best, stop) => (distance(stop) < distance(best) ? stop : best), first);
-    return at(only.column, only.row === row ? 1 : 0);
+    const only = earlier ?? later ?? rest.reduce((best, stop) => (distance(stop) < distance(best) ? stop : best), first);
+    return at(only.column, only.week === index ? 1 : 0);
   });
-  const window = useAnimatedStyle(() => {
+  const frame = useAnimatedStyle(() => {
     const { x, opacity } = place.value;
     return { opacity, transform: [{ translateX: x }] };
   });
-  const copy = useAnimatedStyle(() => ({ transform: [{ translateX: -place.value.x }] }));
+  const content = useAnimatedStyle(() => ({ transform: [{ translateX: -place.value.x }] }));
 
   return (
     <Animated.View
       pointerEvents="none"
       importantForAccessibility="no-hide-descendants"
-      style={[styles.square, { top: row * ROW, width: side, backgroundColor: colors.accent }, window]}>
-      <Animated.View style={[{ width }, copy]}>
+      style={[styles.square, { top: index * ROW, width: side, backgroundColor: colors.accent }, frame]}>
+      <Animated.View style={[{ width }, content]}>
         <FilledWeek week={week} />
       </Animated.View>
     </Animated.View>
@@ -241,7 +246,7 @@ const styles = StyleSheet.create({
   // Months beside the shown one don't stick out of it
   calendar: { overflow: 'hidden' },
   room: { height: HEIGHT },
-  week: { flexDirection: 'row', gap: GAP, paddingHorizontal: SIDE },
+  week: { flexDirection: 'row', gap: GAP, paddingHorizontal: CALENDAR_PADDING },
   weekday: {
     ...fonts.running,
     flex: 1,

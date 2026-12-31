@@ -30,7 +30,7 @@ import { Blends, Pages, usePagers, type Direction, type Kind } from './pagers';
 import { SettingsSheet } from './SettingsSheet';
 import { TimesheetSheet } from './TimesheetSheet';
 import { fonts, useColors } from './theme';
-import { useMonths } from './useMonths';
+import { stepByMonth, useMonths, useMonthTurn } from './useMonths';
 
 /** The one screen; everything else is a bottom sheet over it */
 export function MonthScreen() {
@@ -45,9 +45,7 @@ export function MonthScreen() {
       const day = dayAfter(from, direction);
       return day <= app.lastReachable().day ? day : null;
     }
-    const { previous, next } = months(monthOf(from));
-    const id = direction > 0 ? next : previous;
-    return id && months(id).initialDay;
+    return stepByMonth(months, from, direction);
   }, [app, months]);
   const pagers = usePagers({ start: app.today(), width, step });
   const { day: selected, still, go, turn } = pagers;
@@ -58,7 +56,7 @@ export function MonthScreen() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const heading = useRef<HostInstance>(null);
   useReturn((left) => {
-    if (!form && !timesheetOpen && returnsToToday(left, new Date())) go(app.today());
+    if (!form && !timesheetOpen && returnsToToday(left, app.now())) go(app.today());
   });
 
   const month = months(monthOf(selected));
@@ -69,11 +67,7 @@ export function MonthScreen() {
   /** Of the area with the Days, which doesn't shrink while they move: that would cut the way to the top short */
   const daysHeight = useRef(0);
 
-  const announce = (day: Day) => AccessibilityInfo.announceForAccessibility(formatMonth(t, monthOf(day)));
-  function turnMonth(direction: Direction) {
-    const day = turn('month', direction);
-    if (day) announce(day);
-  }
+  const { turnMonth, announce } = useMonthTurn(turn);
 
   // Stable, so that the pages don't render again
   const select = useCallback((day: Day) => {
@@ -83,18 +77,19 @@ export function MonthScreen() {
   const add = useCallback(() => setForm({}), []);
   const edit = useCallback((id: string) => setForm({ id }), []);
 
-  const focusDay = useRef(false);
+  const isToday = selected === app.today();
+  /** "Today" was pressed: it can't be seen any more, but keeps the screen reader's focus until the heading takes it */
+  const [pressedToday, setPressedToday] = useState(false);
   function goToToday() {
-    // The button disappears, so the screen reader goes on from the Day
-    focusDay.current = true;
+    setPressedToday(true);
     go(app.today());
   }
   useEffect(() => {
     // Not sooner: the heading can't be focused until it is on screen
-    if (!still || !focusDay.current) return;
-    focusDay.current = false;
+    if (!still || !pressedToday) return;
     if (heading.current) AccessibilityInfo.sendAccessibilityEvent(heading.current, 'focus');
-  }, [still]);
+    setPressedToday(false);
+  }, [still, pressedToday]);
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background, paddingTop: insets.top }]}>
@@ -105,7 +100,7 @@ export function MonthScreen() {
           accessibilityHint={t.months}
           onPress={() => setListOpen(true)}
           style={styles.titleButton}>
-          <Blends row={pagers.months} style={styles.titleRow}>
+          <Blends pager={pagers.months} style={styles.titleRow}>
             {(id) => (
               <>
                 <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.title, { color: colors.text }]}>
@@ -116,9 +111,13 @@ export function MonthScreen() {
             )}
           </Blends>
         </Pressable>
-        {selected !== app.today() && (
-          <Pressable accessibilityRole="button" onPress={goToToday} style={styles.today}>
-            <Text style={[styles.todayText, { color: colors.accent }]}>{t.today}</Text>
+        {(!isToday || pressedToday) && (
+          <Pressable
+            accessibilityRole="button"
+            pointerEvents={isToday ? 'none' : 'auto'}
+            onPress={goToToday}
+            style={styles.today}>
+            <Text style={[styles.todayText, { color: isToday ? 'transparent' : colors.accent }]}>{t.today}</Text>
           </Pressable>
         )}
         <IconButton
@@ -140,7 +139,7 @@ export function MonthScreen() {
         <GestureDetector gesture={pagers.swipeMonths}>
           <View collapsable={false}>
             <Calendar>
-              <Pages row={pagers.months}>
+              <Pages pager={pagers.months}>
                 {(id, current) => (
                   <>
                     <MonthDays month={months(id)} selected={current ? selected : null} onSelect={select} gliding />
@@ -160,7 +159,7 @@ export function MonthScreen() {
             style={[styles.days, !still && { minHeight: daysHeight.current }]}>
             <View style={[styles.line, { backgroundColor: colors.text }]} />
             <View>
-              <Pages row={pagers.days}>
+              <Pages pager={pagers.days}>
                 {(id, current) => (
                   <DayEntries
                     day={dayIn(months(monthOf(id)), id)}
@@ -216,11 +215,12 @@ const dayIn = (month: MonthView, day: Day) => month.weeks.flat().find((d) => d?.
  * `onReturn` gets when the app was left.
  */
 function useReturn(onReturn: (left: Date) => void) {
+  const app = useApp();
   const [, setReturns] = useState(0);
   const left = useRef<Date | null>(null);
   const onChange = useEffectEvent((state: AppStateStatus) => {
     if (state !== 'active') {
-      left.current ??= new Date();
+      left.current ??= app.now();
       return;
     }
     if (left.current) onReturn(left.current);

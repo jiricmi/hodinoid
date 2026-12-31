@@ -1,13 +1,14 @@
+import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { MonthId, MonthView } from '../core';
 import { formatAmount, formatDuration } from '../texts/format';
 import { useApp, useTexts } from './AppContext';
 import { IconButton } from './IconButton';
-import { Blends, type Row } from './pagers';
+import { Blends, type Pager } from './pagers';
 import { fonts, useColors } from './theme';
 
-type Props = { months: Row<MonthId>; view: (id: MonthId) => MonthView; onSettings: () => void; onTimesheet: () => void };
+type Props = { months: Pager<MonthId>; view: (id: MonthId) => MonthView; onSettings: () => void; onTimesheet: () => void };
 
 /** Settings, the Month's total Duration and Amount to Invoice, always visible, and Timesheet */
 export function BottomBar({ months, view, onSettings, onTimesheet }: Props) {
@@ -20,7 +21,7 @@ export function BottomBar({ months, view, onSettings, onTimesheet }: Props) {
       style={[styles.bar, { backgroundColor: colors.accent, paddingBottom: insets.bottom + 10 }]}>
       <IconButton icon="settings" color={colors.onAccent} label={t.settings} onPress={onSettings} />
       <Pressable accessibilityRole="button" onPress={onTimesheet} style={styles.totals}>
-        <Blends row={months} style={styles.total}>
+        <Blends pager={months} style={styles.total}>
           {(id) => <Totals month={view(id)} />}
         </Blends>
       </Pressable>
@@ -34,7 +35,8 @@ export function BottomBar({ months, view, onSettings, onTimesheet }: Props) {
   );
 }
 
-function Totals({ month }: { month: MonthView }) {
+/** Memoized for swipes */
+const Totals = memo(function Totals({ month }: { month: MonthView }) {
   const { currency } = useApp().settings();
   const t = useTexts();
   const colors = useColors();
@@ -51,7 +53,7 @@ function Totals({ month }: { month: MonthView }) {
       )}
     </>
   );
-}
+});
 
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 6, paddingRight: 14, paddingTop: 10 },
