@@ -6,19 +6,21 @@ import {
   type HostInstance,
   Pressable,
   ScrollView,
+  type ScrollViewInstance,
   StyleSheet,
   Text,
   useWindowDimensions,
   View,
 } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
+import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { monthOf, returnsToToday, type Day, type MonthId, type MonthView } from '../core';
+import { dayAfter, monthOf, returnsToToday, type Day, type MonthView } from '../core';
 import { formatMonth } from '../texts/format';
 import { useApp, useTexts } from './AppContext';
 import { BackupBanner } from './BackupBanner';
 import { BottomBar } from './BottomBar';
-import { Calendar, MonthDays } from './Calendar';
+import { Calendar, GlidingSquare, MonthDays } from './Calendar';
 import { DayEntries } from './DayEntries';
 import { EntryForm } from './EntryForm';
 import { Icon } from './Icon';
@@ -39,11 +41,14 @@ export function MonthScreen() {
   const { width } = useWindowDimensions();
   const months = useMonths();
   const step = useCallback((from: Day, by: Kind, direction: Direction) => {
-    if (by === 'day') return null; // Days aren't swiped yet
+    if (by === 'day') {
+      const day = dayAfter(from, direction);
+      return day <= app.lastReachable().day ? day : null;
+    }
     const { previous, next } = months(monthOf(from));
     const id = direction > 0 ? next : previous;
     return id && months(id).initialDay;
-  }, [months]);
+  }, [app, months]);
   const pagers = usePagers({ start: app.today(), width, step });
   const { day: selected, still, go, turn } = pagers;
   /** The Entry form: a new Entry or the UUID of a stored one */
@@ -57,11 +62,12 @@ export function MonthScreen() {
   });
 
   const month = months(monthOf(selected));
-  /** The Day selected in a Month on screen, also in one beside or on its way out */
-  const selectedIn = (id: MonthId) =>
-    id === month.month
-      ? selected
-      : (pagers.days.pages.findLast((page) => page.by !== 'day' && monthOf(page.id) === id)?.id ?? null);
+
+  const scroll = useRef<ScrollViewInstance>(null);
+  const reducedMotion = useReducedMotion();
+  useEffect(() => scroll.current?.scrollTo({ y: 0, animated: !reducedMotion }), [selected, reducedMotion]);
+  /** Of the area with the Days at rest, kept while they move: a shorter Day would cut the way to the top short */
+  const [daysHeight, setDaysHeight] = useState(0);
 
   const announce = (day: Day) => AccessibilityInfo.announceForAccessibility(formatMonth(t, monthOf(day)));
   function turnMonth(direction: Direction) {
@@ -130,29 +136,41 @@ export function MonthScreen() {
         />
       </View>
       <BackupBanner />
-      <ScrollView style={styles.body}>
+      <ScrollView ref={scroll} style={styles.body} contentContainerStyle={styles.content}>
         <GestureDetector gesture={pagers.swipeMonths}>
           <View collapsable={false}>
             <Calendar>
               <Pages row={pagers.months}>
-                {(id) => <MonthDays month={months(id)} selected={selectedIn(id)} onSelect={select} />}
+                {(id, current) => (
+                  <>
+                    <MonthDays month={months(id)} selected={current ? selected : null} onSelect={select} gliding />
+                    <GlidingSquare month={months(id)} days={pagers.days} width={width} />
+                  </>
+                )}
               </Pages>
             </Calendar>
           </View>
         </GestureDetector>
-        <View style={[styles.line, { backgroundColor: colors.text }]} />
-        <View>
-          <Pages row={pagers.days}>
-            {(id) => (
-              <DayEntries
-                day={dayIn(months(monthOf(id)), id)}
-                headingRef={id === selected ? heading : null}
-                onAdd={add}
-                onEdit={edit}
-              />
-            )}
-          </Pages>
-        </View>
+        <GestureDetector gesture={pagers.swipeDays}>
+          <View
+            collapsable={false}
+            onLayout={(e) => still && setDaysHeight(e.nativeEvent.layout.height)}
+            style={[styles.days, !still && { minHeight: daysHeight }]}>
+            <View style={[styles.line, { backgroundColor: colors.text }]} />
+            <View>
+              <Pages row={pagers.days}>
+                {(id, current) => (
+                  <DayEntries
+                    day={dayIn(months(monthOf(id)), id)}
+                    headingRef={current ? heading : null}
+                    onAdd={add}
+                    onEdit={edit}
+                  />
+                )}
+              </Pages>
+            </View>
+          </View>
+        </GestureDetector>
       </ScrollView>
       <BottomBar
         months={pagers.months}
@@ -216,6 +234,9 @@ function useReturn(onReturn: (left: Date) => void) {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   body: { flex: 1 },
+  // The Days' area goes down to the bottom bar
+  content: { flexGrow: 1 },
+  days: { flexGrow: 1, paddingBottom: 16 },
   top: { flexDirection: 'row', alignItems: 'center', paddingLeft: 16, paddingRight: 6, paddingVertical: 8 },
   titleButton: { flex: 1, height: 48 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },

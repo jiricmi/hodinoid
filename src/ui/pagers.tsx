@@ -174,7 +174,8 @@ export function usePagers({ start, width, step }: Options) {
     };
     const crosses = (offset: number) => {
       'worklet';
-      return offset !== 0 && (known()?.crosses[offset > 0 ? 1 : 0] ?? false);
+      // While not known: the Months still coming along go on doing so on the side they come from
+      return offset !== 0 && (known()?.crosses[offset > 0 ? 1 : 0] ?? (movesMonths.value && offset * from.value > 0));
     };
 
     const swipe = (by: Kind) => ({
@@ -309,13 +310,13 @@ function clamp(offset: number): number {
   return Math.max(-1, Math.min(1, offset));
 }
 
-type RowProps<Id> = { row: Row<Id>; style?: StyleProp<ViewStyle>; children: (id: Id) => ReactNode };
+type RowProps<Id> = { row: Row<Id>; style?: StyleProp<ViewStyle>; children: (id: Id, current: boolean) => ReactNode };
 
 /** The row's pages side by side. The current one gives the area its height, its neighbours lie over it. */
 export function Pages<Id extends string>({ row, style, children }: RowProps<Id>) {
   return row.pages.map((page) => (
     <Page key={`${page.slot}:${page.id}`} row={row} page={page} style={style}>
-      {children(page.id)}
+      {children(page.id, page.slot === row.slot)}
     </Page>
   ));
 }
@@ -324,7 +325,7 @@ export function Pages<Id extends string>({ row, style, children }: RowProps<Id>)
 export function Blends<Id extends string>({ row, style, children }: RowProps<Id>) {
   return row.pages.map((page) => (
     <Blend key={`${page.slot}:${page.id}`} row={row} page={page} style={style}>
-      {children(page.id)}
+      {children(page.id, page.slot === row.slot)}
     </Blend>
   ));
 }
