@@ -1,0 +1,557 @@
+<!doctype html>
+<!--
+  PROTOTYPE, throwaway. Wayfinder ticket: "How do the Month and Day swipes move?"
+  Three ways the Month screen can move, switchable via ?v=A|B|C (top strip or arrow keys):
+    A Strip: neighbours side by side, B Cards: the later one lies over the earlier one, C Fade: a short shift and a fade.
+  "Tune" overrides every open question separately; the choices are kept in the URL.
+  "Today" is always Thu 3 June 2027, so that Months of 6 (May), 5 (April, March) and 4 weeks (February) follow.
+  All data is made up, nothing is saved.
+  CHOSEN: ?v=A&link=finger&sel=glide&head=blend&height=room&line=stays
+-->
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>PROTOTYPE: swipes</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700&family=Barlow:wght@400;500;600;700&display=swap">
+<style>
+  :root { --bg:#1b1b1a; --raised:#2d2d2b; --line:#474743; --text:#f4eee1; --muted:#aaa598; --accent:#ff7038; --on:#1b0a02; }
+  @media (prefers-color-scheme: light) {
+    :root { --bg:#f3ede0; --raised:#e6dece; --line:#c9bfab; --text:#1c1a16; --muted:#625c50; --accent:#b03c0c; --on:#fff8ec; }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overscroll-behavior: none; }
+  body { display: flex; flex-direction: column; background: #777; font: 15px/1.35 Barlow, sans-serif; font-variant-numeric: tabular-nums; color: var(--text); overflow: hidden; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; }
+  svg { display: block; fill: none; stroke: currentColor; stroke-width: 2.6; }
+  .cond { font-family: 'Barlow Condensed', sans-serif; }
+
+  #strip { flex: none; display: flex; align-items: center; justify-content: center; gap: 4px; height: 40px; background: #3949ab; color: #fff; font-size: 14px; font-weight: 600; }
+  #strip button { height: 40px; min-width: 44px; padding: 0 10px; }
+  #strip #name { min-width: 130px; text-align: center; }
+  #tuneButton { background: #0003; }
+
+  main { flex: 1; min-height: 0; display: flex; justify-content: center; }
+  #phone { position: relative; width: 100%; background: var(--bg); display: flex; flex-direction: column; overflow: hidden; user-select: none; -webkit-user-select: none; }
+  #tune { position: absolute; inset: 40px 0 0; z-index: 50; overflow: auto; background: #e8eaf6; color: #111; padding: 12px 16px 30px; display: none; }
+  body.tuning #tune { display: block; }
+  @media (min-width: 800px) {
+    main { gap: 24px; padding: 20px; }
+    #phone { width: 390px; max-height: 800px; }
+    #tune { display: block; position: static; width: 400px; max-height: 800px; }
+    #tuneButton { display: none; }
+  }
+  #tune fieldset { border: 0; padding: 0; margin: 0 0 12px; }
+  #tune legend { font-weight: 700; margin-bottom: 4px; padding: 0; }
+  #tune .opts { display: flex; flex-wrap: wrap; gap: 4px; }
+  #tune .opts button { background: #fff; border: 1px solid #9fa8da; padding: 7px 10px; }
+  #tune .opts button.on { background: #3949ab; color: #fff; }
+  #tune label { display: grid; grid-template-columns: 1fr 44px; align-items: center; margin-bottom: 8px; }
+  #tune label b { grid-column: 1 / -1; }
+  #tune input { width: 100%; height: 26px; }
+  #tune output { text-align: right; }
+  #tune textarea { width: 100%; height: 92px; font: 12px monospace; }
+
+  .top { flex: none; display: flex; align-items: center; padding: 8px 6px 8px 16px; }
+  #title { flex: 1; min-width: 0; display: grid; min-height: 48px; align-items: center; text-align: left; font-size: 34px; line-height: 1.2; font-weight: 700; overflow: hidden; }
+  #title > span, #totals > span { grid-area: 1 / 1; }
+  #title > span { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .icon { width: 48px; height: 48px; display: grid; place-items: center; flex: none; }
+  .icon:disabled { opacity: .25; }
+  .todayButton { color: var(--accent); font: 700 19px 'Barlow Condensed', sans-serif; height: 48px; padding: 0 8px; flex: none; }
+  .dayHead .todayButton { height: 27px; }
+  .todayButton.float { position: absolute; right: 14px; bottom: 96px; padding: 0 18px; background: var(--raised); border-top: 3px solid var(--accent); color: var(--text); z-index: 5; }
+
+  #body { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; scrollbar-width: none; }
+  #calendar, #day { position: relative; overflow: hidden; touch-action: pan-y; }
+  #calendar { flex: none; }
+  #day { flex: 1 0 auto; }
+  .week { display: flex; gap: 4px; padding: 0 12px; }
+  .weekday { flex: 1; text-align: center; font-size: 12px; font-weight: 600; color: var(--muted); padding-bottom: 5px; }
+  .track { position: relative; }
+  #day .track { height: 100%; }
+  .page { position: absolute; top: 0; left: 0; width: 100%; min-height: 100%; background: var(--bg); will-change: transform; }
+  .monthPage { padding-bottom: 12px; }
+  .cell { position: relative; flex: 1; height: var(--row); border-bottom: 1px solid var(--line); text-align: center; }
+  .cell.none { border: 0; }
+  .cell.future { opacity: .38; }
+  .date { position: absolute; left: 3px; top: 1px; font: 500 13px/17px 'Barlow Condensed', sans-serif; color: var(--muted); }
+  .today .date { font-weight: 700; color: var(--text); }
+  .total { position: absolute; left: 0; right: 0; bottom: 0; font-family: 'Barlow Condensed', sans-serif; line-height: 28px; }
+  .cell.big .total { color: var(--accent); }
+  .lit { clip-path: inset(50%); position: absolute; left: 0; top: 0; width: 100%; pointer-events: none; }
+  .lit .week { background: var(--accent) content-box; }
+  .lit .cell { border-color: var(--accent); opacity: 1; }
+  .lit .cell .date, .lit .cell .total { color: var(--on); }
+
+  #day.still .section { border-color: transparent; }
+  #day.still::before { content: ''; position: absolute; z-index: 5; left: 14px; right: 14px; top: 0; height: 4px; background: var(--text); }
+  .dayInner { padding: 0 14px 16px; }
+  .section { border-top: 4px solid var(--text); padding-top: 10px; }
+  .dayHead { display: flex; gap: 12px; font: 700 20px/27px 'Barlow Condensed', sans-serif; }
+  .dayHead > span:first-child { flex: 1; }
+  .entry { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); text-align: left; }
+  .entry small { display: block; font-size: 14px; color: var(--muted); margin-top: 2px; }
+  .entry b { font: 700 22px 'Barlow Condensed', sans-serif; }
+  .add { display: flex; align-items: center; gap: 6px; height: 48px; color: var(--accent); font: 700 19px 'Barlow Condensed', sans-serif; }
+
+  .bar { flex: none; display: flex; align-items: center; gap: 6px; padding: 10px 14px 10px 6px; background: var(--accent); color: var(--on); }
+  #totals { flex: 1; display: grid; min-height: 60px; align-items: center; font: 600 18px/24px 'Barlow Condensed', sans-serif; }
+  #totals b { display: block; font-size: 34px; line-height: 36px; font-weight: 700; }
+  .bar .timesheet { background: var(--on); color: var(--accent); height: 48px; padding: 0 16px; font: 700 19px 'Barlow Condensed', sans-serif; }
+
+  #list { position: absolute; inset: 0; z-index: 10; background: #000a; display: none; flex-direction: column; justify-content: flex-end; }
+  #list.open { display: flex; }
+  #list > div { background: var(--bg); border-top: 4px solid var(--accent); max-height: 75%; overflow: auto; padding: 8px 16px 16px; }
+  #list h2 { font: 700 30px 'Barlow Condensed', sans-serif; margin: 6px 0; }
+  #list button { display: flex; width: 100%; justify-content: space-between; padding: 13px 0; border-bottom: 1px solid var(--line); font: 600 20px 'Barlow Condensed', sans-serif; }
+</style>
+</head>
+<body>
+<div id="strip">
+  <button id="prev" aria-label="Previous variant">◀</button>
+  <span id="name"></span>
+  <button id="next" aria-label="Next variant">▶</button>
+  <button id="tuneButton">Tune</button>
+</div>
+<main>
+  <div id="phone">
+    <div class="top">
+      <button id="title" class="cond"></button>
+      <span id="topToday"></span>
+      <button class="icon" id="left" aria-label="Předchozí měsíc"></button>
+      <button class="icon" id="right" aria-label="Další měsíc"></button>
+    </div>
+    <div id="body">
+      <div id="calendar">
+        <div class="week" id="weekdays"></div>
+        <div class="track"></div>
+      </div>
+      <div id="day"><div class="track"></div></div>
+    </div>
+    <span id="floatToday"></span>
+    <div class="bar">
+      <span class="icon" id="settings"></span>
+      <div id="totals"></div>
+      <span class="timesheet" style="display:grid;place-items:center">Výkaz</span>
+    </div>
+    <div id="list"><div></div></div>
+  </div>
+  <div id="tune"></div>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const icon = (d, size = 24) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24"><path d="${d}"/></svg>`;
+const ICONS = {
+  left: 'm15 18-6-6 6-6', right: 'm9 18 6-6-6-6', down: 'm6 9 6 6 6-6', plus: 'M5 12h14M12 5v14',
+  settings: 'M10 5H3M12 19H3M14 3v4M16 17v4M21 12h-9M21 19h-5M21 5h-7M8 10v4M8 12H3',
+};
+
+/* ---------- Variants and options ---------- */
+const VARIANTS = {
+  A: { name: 'Strip', head: 'half', sel: 'jump', link: 'after', arrows: 'animate', tap: 'animate', today: 'title', height: 'adapt', line: 'moves', speed: 22, damping: 1, distance: 35, give: 12 },
+  B: { name: 'Cards', head: 'release', sel: 'glide', link: 'finger', arrows: 'animate', tap: 'animate', today: 'day', height: 'adapt', line: 'moves', speed: 20, damping: 1, distance: 35, give: 12 },
+  C: { name: 'Fade', head: 'blend', sel: 'glide', link: 'finger', arrows: 'animate', tap: 'animate', today: 'float', height: 'adapt', line: 'moves', speed: 26, damping: 1, distance: 25, give: 12 },
+};
+const OPTIONS = {
+  height: ['Calendar height, so where the line under it is', { adapt: 'changes with the weeks', fit: 'fixed, weeks fit into it', room: 'fixed, room for 6 weeks' }],
+  line: ['The line above the Entries, on a swipe', { moves: 'moves sideways with them', stays: 'stays' }],
+  head: ['Month title and bottom totals', { half: 'switch halfway', release: 'switch on release', blend: 'blend with the finger' }],
+  sel: ['Selected Day in the calendar, on a Day swipe', { jump: 'jumps on release', glide: 'moves with the finger' }],
+  link: ['The other area (a Day swipe into another Month, a Month swipe over the Entries)', { finger: 'moves with the finger', after: 'moves after release', none: 'only switches' }],
+  arrows: ['‹ ›, Month list, Today', { animate: 'same animation', instant: 'instant' }],
+  tap: ['Tap on a Day', { animate: 'same animation', instant: 'instant' }],
+  today: ['Today button (only when another Day is selected)', { none: 'none', title: 'by the Month title', day: 'by the Day title', float: 'above the bottom bar' }],
+};
+const SLIDERS = {
+  speed: ['Settling speed', 8, 45, 1], damping: ['Bounce (lower = more bounce)', 0.5, 1, 0.05],
+  distance: ['Distance that counts, % of width (a quick flick always counts)', 10, 60, 5],
+  give: ['Give at the end, % of width', 0, 30, 1], slow: ['Slow motion, times slower', 1, 8, 1],
+};
+let v, o;
+function load(variant, overrides = {}) {
+  v = variant;
+  o = { slow: 1, ...VARIANTS[v] };
+  for (const [k, x] of Object.entries(overrides)) if (k in o && k !== 'name') o[k] = k in SLIDERS ? Number(x) : x;
+  saveOptions();
+}
+function saveOptions() {
+  const q = new URLSearchParams({ v });
+  const base = { slow: 1, ...VARIANTS[v] };
+  for (const k in base) if (o[k] !== base[k]) q.set(k, o[k]);
+  history.replaceState(null, '', '?' + q);
+  $('name').textContent = `${v} (${o.name})`;
+  drawTune();
+}
+function drawTune() {
+  $('tune').innerHTML = Object.entries(OPTIONS).map(([k, [label, values]]) =>
+    `<fieldset><legend>${label}</legend><div class="opts">${Object.entries(values).map(([x, text]) =>
+      `<button data-k="${k}" data-x="${x}" class="${o[k] === x ? 'on' : ''}">${text}</button>`).join('')}</div></fieldset>`).join('') +
+    Object.entries(SLIDERS).map(([k, [label, min, max, step]]) =>
+      `<label><b>${label}</b><input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${o[k]}"><output>${o[k]}</output></label>`).join('') +
+    `<button data-reset style="text-decoration:underline;margin:4px 0 12px">Reset ${v} to its defaults</button>
+     <b style="display:block">Current choice, to copy</b><textarea readonly>${summary()}</textarea>`;
+}
+const summary = () => `${v} ${Object.keys(o).filter((k) => k !== 'name').map((k) => `${k}=${o[k]}`).join(' ')}`;
+$('tune').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if ('reset' in b.dataset) load(v); else { o[b.dataset.k] = b.dataset.x; saveOptions(); }
+  rebuild();
+});
+$('tune').addEventListener('input', (e) => {
+  o[e.target.dataset.k] = Number(e.target.value);
+  e.target.nextElementSibling.textContent = e.target.value;
+  $('tune').querySelector('textarea').value = summary();
+});
+$('tune').addEventListener('change', (e) => { if (e.target.dataset.k) saveOptions(); });
+$('tuneButton').onclick = () => {
+  $('tuneButton').textContent = document.body.classList.toggle('tuning') ? 'Done' : 'Tune';
+};
+const cycle = (n) => { const all = Object.keys(VARIANTS); load(all[(all.indexOf(v) + n + all.length) % all.length]); rebuild(); };
+$('prev').onclick = () => cycle(-1);
+$('next').onclick = () => cycle(1);
+addEventListener('keydown', (e) => {
+  if (/INPUT|TEXTAREA/.test(e.target.tagName)) return;
+  if (e.key === 'ArrowLeft') cycle(-1);
+  if (e.key === 'ArrowRight') cycle(1);
+});
+
+/* ---------- Dates and made-up data ---------- */
+const TODAY = '2027-06-03';
+const MONTHS = ['Leden', 'Únor', 'Březen', 'Duben', 'Květen', 'Červen', 'Červenec', 'Srpen', 'Září', 'Říjen', 'Listopad', 'Prosinec'];
+const WEEKDAYS = ['po', 'út', 'st', 'čt', 'pá', 'so', 'ne'];
+const pad = (n) => String(n).padStart(2, '0');
+const monthOf = (day) => day.slice(0, 7);
+const utc = (day) => new Date(day + 'T00:00:00Z');
+const iso = (date) => date.toISOString().slice(0, 10);
+const dayAfter = (day, n) => { const d = utc(day); d.setUTCDate(d.getUTCDate() + n); return iso(d); };
+const monthAfter = (m, n) => { const d = utc(m + '-01'); d.setUTCMonth(d.getUTCMonth() + n); return iso(d).slice(0, 7); };
+const weekdayOf = (day) => (utc(day).getUTCDay() + 6) % 7;
+const lengthOf = (m) => Number(dayAfter(monthAfter(m, 1) + '-01', -1).slice(8));
+const daysOf = (m) => Array.from({ length: lengthOf(m) }, (_, i) => `${m}-${pad(i + 1)}`);
+const formatDay = (d) => `${WEEKDAYS[weekdayOf(d)]} ${Number(d.slice(8))}. ${Number(d.slice(5, 7))}.`;
+const formatMonth = (m) => `${MONTHS[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}`;
+const hm = (min) => `${Math.floor(min / 60)}:${pad(min % 60)}`;
+const WHAT = ['server backend', 'factory visit', 'code review', 'planning call', 'database upgrade', 'documentation', 'bug fixing', 'test setup'];
+function hash(text) { let h = 7; for (const c of text) h = (h * 31 + c.charCodeAt(0)) >>> 0; return (h ^ (h >>> 13)) * 2654435 >>> 0; }
+const cache = {};
+function entriesOf(day) {
+  if (cache[day]) return cache[day];
+  const h = hash(day), weekend = weekdayOf(day) > 4;
+  let count = day > TODAY ? 0 : weekend ? (h % 7 === 0 ? 1 : 0) : [0, 1, 1, 2, 2, 3, 4, 1][h % 8];
+  if (day === TODAY) count = 2;
+  let at = 8 * 60;
+  return cache[day] = Array.from({ length: count }, (_, i) => {
+    const x = hash(day + i), minutes = [45, 90, 120, 150, 180, 240][x % 6], start = at + (x % 3) * 15;
+    at = start + minutes;
+    return { what: WHAT[(x >>> 4) % WHAT.length], start, minutes };
+  });
+}
+const totalOf = (day) => entriesOf(day).reduce((n, e) => n + e.minutes, 0);
+const monthTotal = (m) => daysOf(m).reduce((n, d) => n + totalOf(d), 0);
+const initialDay = (m) => m === monthOf(TODAY) ? TODAY : (daysOf(m).filter((d) => totalOf(d)).at(-1) ?? m + '-01');
+const nextMonth = (m) => m < monthOf(TODAY) ? monthAfter(m, 1) : null;
+const nextDay = (d) => d < TODAY ? dayAfter(d, 1) : null;
+
+/* ---------- State ---------- */
+let day = TODAY;
+/**
+ * p is how far the pager is moved, in pages: 0 at rest, 1 when the earlier neighbour is in place, -1 the later one.
+ * On release the selection changes at once and p is shifted by a page, so the content stays where it was and settles to 0.
+ */
+const pager = (area, build, natural) => ({ area, track: area.querySelector('.track'), build, natural, p: 0, vel: 0, moving: false, over: {}, pages: {} });
+const M = pager($('calendar'), monthPage, () => ({ [-1]: monthAfter(monthOf(day), -1), 0: monthOf(day), 1: nextMonth(monthOf(day)) }));
+const D = pager($('day'), dayPage, () => ({ [-1]: dayAfter(day, -1), 0: day, 1: nextDay(day) }));
+const ids = (P) => ({ ...P.natural(), ...P.over });
+/** Which Day a Month's page shows as selected, when it isn't the current Month */
+let selectedIn = {};
+
+function monthPage(m) {
+  const el = document.createElement('div');
+  el.className = 'page monthPage';
+  const cells = [...Array(weekdayOf(m + '-01')).fill(null), ...daysOf(m)];
+  while (cells.length % 7) cells.push(null);
+  let html = '';
+  for (let i = 0; i < cells.length; i += 7) {
+    html += '<div class="week">' + cells.slice(i, i + 7).map((d) => {
+      if (!d) return '<div class="cell none"></div>';
+      const t = totalOf(d);
+      const size = t <= 120 ? 'font-size:16px' : t <= 240 ? 'font-size:19px;font-weight:600' : t <= 360 ? 'font-size:22px;font-weight:700' : 'font-size:25px;font-weight:700';
+      return `<button class="cell ${d === TODAY ? 'today' : ''} ${d > TODAY ? 'future' : ''} ${t > 240 ? 'big' : ''}" ${d > TODAY ? 'disabled' : ''} data-day="${d}"><span class="date">${Number(d.slice(8))}</span>${t ? `<span class="total" style="${size}">${hm(t)}</span>` : ''}</button>`;
+    }).join('') + '</div>';
+  }
+  // The selection is a copy in the accent colour, cut to the Day's square, so that a Date half covered stays readable
+  el.innerHTML = html + `<div class="lit">${html}</div>`.repeat(2).replaceAll(/<(\/?)button|disabled/g, (x, slash) => x === 'disabled' ? '' : `<${slash}div`);
+  const weeks = cells.length / 7;
+  // "fit" is the height of 5 weeks, the most common Month
+  el.row = o.height === 'fit' ? 5 * 53 / weeks : 53;
+  el.style.setProperty('--row', el.row + 'px');
+  el.height = (o.height === 'room' ? 6 : weeks) * el.row + 12;
+  el.inner = el;
+  return el;
+}
+function dayPage(d) {
+  const el = document.createElement('div');
+  el.className = 'page';
+  const t = totalOf(d);
+  el.innerHTML = `<div class="dayInner"><div class="section">
+    <div class="dayHead"><span>${d === TODAY ? 'Dnes, ' : ''}${formatDay(d)}</span>${o.today === 'day' && d !== TODAY ? todayButton() : ''}${t ? `<span>${hm(t)}</span>` : ''}</div>
+    ${entriesOf(d).map((e) => `<button class="entry"><span>${e.what}<small>${hm(e.start)}–${hm(e.start + e.minutes)}</small></span><b>${hm(e.minutes)}</b></button>`).join('')}
+    <button class="add">${icon(ICONS.plus, 18)}Přidat záznam</button></div></div>`;
+  el.inner = el.firstElementChild;
+  return el;
+}
+const todayButton = (cls = '') => `<button class="todayButton ${cls}" data-today>Dnes</button>`;
+
+/** Puts the current page and its neighbours into the tracks */
+function build() {
+  for (const P of [M, D]) {
+    const want = ids(P), old = P.pages;
+    P.pages = {};
+    for (const k of [-1, 0, 1]) {
+      const id = want[k];
+      if (!id) continue;
+      const kept = Object.values(old).find((page) => page.id === id && !page.used);
+      const page = kept ?? { id, el: P.build(id) };
+      page.used = true;
+      if (!kept) P.track.append(page.el);
+      page.el.style.zIndex = k + 1;
+      page.el.style.pointerEvents = k ? 'none' : '';
+      P.pages[k] = page;
+    }
+    for (const page of Object.values(old)) if (!page.used) page.el.remove();
+    for (const page of Object.values(P.pages)) { page.used = false; page.h = page.el.inner.offsetHeight; }
+    if (P === M) for (const page of Object.values(P.pages)) {
+      // At rest min-height would hide that a Month is shorter
+      page.h = page.el.height;
+    }
+  }
+  const m = monthOf(day);
+  $('right').disabled = !nextMonth(m);
+  $('day').classList.toggle('still', o.line === 'stays');
+  const away = day !== TODAY;
+  $('topToday').innerHTML = away && o.today === 'title' ? todayButton() : '';
+  $('floatToday').innerHTML = away && o.today === 'float' ? todayButton('float') : '';
+  paint();
+}
+function rebuild() {
+  for (const P of [M, D]) { for (const page of Object.values(P.pages)) page.el.remove(); Object.assign(P, { pages: {}, p: 0, vel: 0, moving: false, over: {} }); }
+  selectedIn = {};
+  build();
+}
+
+/* ---------- One frame ---------- */
+const lerp = (a, b, t) => a + (b - a) * t;
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const GAP = 24;
+function place(el, r, W) {
+  let x, opacity = 1, shadow = '';
+  if (v === 'A') x = r * (W + GAP);
+  else if (v === 'B') {
+    x = r >= 0 ? r * W : r * 0.28 * W;
+    if (r < 0) opacity = 1 - clamp(-r) * 0.65;
+    if (r > 0) shadow = '-10px 0 26px #0009';
+  } else { x = r * 0.24 * W; opacity = clamp(1 - Math.abs(r) * 1.25); }
+  el.style.transform = `translateX(${x}px)`;
+  el.style.opacity = opacity;
+  el.style.boxShadow = shadow;
+  el.style.background = v === 'B' ? '' : 'none';
+  el.style.visibility = Math.abs(r) >= 1 ? 'hidden' : '';
+}
+/** The neighbour coming into view and how much of it, 0 to 1 */
+function mix(P) { const k = P.p > 0 ? -1 : 1; return { page: P.pages[k], t: clamp(Math.abs(P.p)) }; }
+
+function paint() {
+  const W = $('phone').clientWidth;
+  for (const P of [M, D]) {
+    for (const [k, page] of Object.entries(P.pages)) place(page.el, Number(k) + P.p, W);
+    const { page, t } = mix(P);
+    const h = lerp(P.pages[0].h, page ? page.h : P.pages[0].h, t);
+    if (P === M) P.track.style.height = h + 'px'; else P.area.style.minHeight = h + 'px';
+  }
+  for (const page of Object.values(M.pages)) paintSelection(page);
+
+  const { page, t } = mix(M);
+  const texts = [M.pages[0].id, page?.id];
+  const shown = o.head === 'blend' ? [clamp(1 - 2 * t), clamp(2 * t - 1)] : o.head === 'half' && page && t > 0.5 ? [0, 1] : [1, 0];
+  const key = texts.join() + o.head;
+  if ($('title').key !== key) {
+    $('title').key = key;
+    $('title').innerHTML = texts.map((m) => m ? `<span>${formatMonth(m)}${icon(ICONS.down)}</span>` : '').join('');
+    $('totals').innerHTML = texts.map((m) => {
+      if (!m) return '';
+      const min = monthTotal(m), kc = String(Math.round(min / 60 * 650)).replace(/\B(?=(\d{3})+$)/g, ' ');
+      return `<span><b>${hm(min)}</b>${min ? kc + ',00 Kč' : '&nbsp;'}</span>`;
+    }).join('');
+  }
+  for (const el of [$('title'), $('totals')]) [...el.children].forEach((c, i) => { c.style.opacity = shown[i]; });
+}
+function paintSelection({ id, el }) {
+  const [a, b] = el.querySelectorAll('.lit');
+  const current = id === monthOf(day);
+  const from = current ? day : selectedIn[id] ?? initialDay(id);
+  const n = mix(D);
+  const to = current && o.sel === 'glide' && n.page && monthOf(n.page.id) === id ? n.page.id : null;
+  const t = to ? n.t : 0;
+  const cell = (d) => el.querySelector(`[data-day="${d}"]`);
+  const put = (box, d, opacity, dx = 0) => {
+    const c = cell(d);
+    const x = c.offsetLeft + dx, y = c.offsetTop;
+    box.style.cssText = `opacity:${opacity};clip-path:inset(${y}px ${el.clientWidth - x - c.offsetWidth}px calc(100% - ${y + el.row}px) ${x}px)`;
+  };
+  if (to && cell(to).offsetTop === cell(from).offsetTop) {
+    put(a, from, 1, (cell(to).offsetLeft - cell(from).offsetLeft) * t);
+    b.style.cssText = 'display:none';
+  } else {
+    put(a, from, 1 - t);
+    if (to) put(b, to, t); else b.style.cssText = 'display:none';
+  }
+}
+
+/* ---------- Settling ---------- */
+let last = 0, frame = 0;
+function run() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } }
+function tick(now) {
+  frame = 0;
+  let dt = Math.min(0.04, (now - last) / 1000) / o.slow;
+  last = now;
+  let ended = false;
+  for (const P of [M, D]) {
+    if (!P.moving) continue;
+    for (let i = 0; i < 8; i++) {
+      P.vel += (-(o.speed ** 2) * P.p - 2 * o.damping * o.speed * P.vel) * dt / 8;
+      P.p += P.vel * dt / 8;
+    }
+    if (Math.abs(P.p) < 0.001 && Math.abs(P.vel) < 0.02) { Object.assign(P, { p: 0, vel: 0, moving: false, over: {} }); ended = true; }
+  }
+  if (ended) { if (!M.moving) selectedIn = {}; build(); } else paint();
+  if (M.moving || D.moving) run();
+}
+
+/** Selects a Day. `how` says for each pager whether it animates. */
+function go(target, animateM, animateD) {
+  if (target === day) return;
+  const old = day, dir = target > day ? 1 : -1, crosses = monthOf(target) !== monthOf(day);
+  day = target;
+  const shift = (P, before, animate) => {
+    P.over = {};
+    if (animate) { P.p = clamp(P.p + dir, -1.5, 1.5); P.over = { [-dir]: before }; P.moving = true; } else Object.assign(P, { p: 0, vel: 0, moving: false });
+  };
+  shift(D, old, animateD);
+  if (crosses) { shift(M, monthOf(old), animateM); selectedIn = { [monthOf(old)]: old }; }
+  $('body').scrollTo({ top: 0, behavior: 'smooth' });
+  build();
+  run();
+}
+const animates = (k) => o[k] === 'animate';
+const enter = (m) => go(initialDay(m), animates('arrows'), animates('arrows'));
+
+/* ---------- Gestures ---------- */
+const LOCK = 8, FLICK = 250;
+let swallow = false;
+function swipe(P) {
+  const other = P === M ? D : M;
+  let g = null;
+  P.area.addEventListener('pointerdown', (e) => {
+    if (!e.isPrimary || e.button) return;
+    swallow = false;
+    g = { id: e.pointerId, x: e.clientX, y: e.clientY, locked: false, trail: [] };
+  });
+  P.area.addEventListener('pointermove', (e) => {
+    if (!g || e.pointerId !== g.id) return;
+    const dx = e.clientX - g.x, dy = e.clientY - g.y;
+    if (!g.locked) {
+      if (Math.abs(dy) > LOCK && Math.abs(dy) > Math.abs(dx)) { g = null; return; }
+      if (Math.abs(dx) < LOCK) return;
+      g.locked = true; g.lock = e.clientX - g.x; g.x = e.clientX;
+      P.area.setPointerCapture(e.pointerId);
+      // Taken over while still settling: go on from where it is
+      for (const Q of [M, D]) {
+        const near = Q.natural(), far = Object.entries(Q.over).some(([k, id]) => near[k] !== id);
+        if (far || Q === other) Q.p = 0;
+        Object.assign(Q, { over: {}, vel: 0, moving: false });
+      }
+      selectedIn = {};
+      g.from = P.p;
+      if (P === M) { const n = M.natural(); D.over = { [-1]: initialDay(n[-1]), 1: n[1] && initialDay(n[1]) }; if (o.link !== 'finger') D.over = {}; }
+      else for (const k of [-1, 1]) { const d = D.natural()[k]; if (d && monthOf(d) !== monthOf(day)) selectedIn[monthOf(d)] = d; }
+      build();
+      return;
+    }
+    g.trail.push({ x: e.clientX, t: e.timeStamp });
+    g.trail = g.trail.filter((s) => e.timeStamp - s.t < 90);
+    const W = $('phone').clientWidth;
+    g.dx = e.clientX - g.x;
+    let p = g.from + g.dx / W;
+    const max = o.give / 100;
+    if (p < 0 && !P.pages[1]) p = max ? -max * (1 - 1 / (-p * 0.6 / max + 1)) : 0;
+    P.p = clamp(p, -1, 1);
+    if (o.link === 'finger') {
+      if (P === M) D.p = M.p;
+      else { const d = D.pages[P.p > 0 ? -1 : 1]?.id; M.p = d && monthOf(d) !== monthOf(day) ? D.p : 0; }
+    }
+    paint();
+  });
+  const end = (e, cancelled) => {
+    if (!g || e.pointerId !== g.id) return;
+    const { locked, trail, dx: moved = 0, lock = 0 } = g, dx = moved + lock;
+    g = null;
+    if (!locked) return;
+    swallow = true;
+    const W = $('phone').clientWidth, a = trail[0], b = trail.at(-1);
+    const stale = !b || e.timeStamp - b.t > 80;
+    const speed = !stale && b.t > a.t ? (b.x - a.x) / (b.t - a.t) * 1000 : 0;
+    const flick = Math.abs(speed) > FLICK;
+    let dir = 0;
+    if (!cancelled && (flick ? speed * dx > 0 : Math.abs(dx) / W > o.distance / 100)) dir = dx < 0 ? 1 : -1;
+    const id = dir && P.natural()[dir];
+    const linked = other.p !== 0;
+    P.vel = speed / W;
+    if (linked) other.vel = P.vel;
+    if (!id) {
+      P.moving = true; other.moving = linked;
+      return run();
+    }
+    const animateOther = o.link !== 'none';
+    if (P === M) go(initialDay(id), true, animateOther); else go(id, animateOther, true);
+  };
+  P.area.addEventListener('pointerup', (e) => end(e, false));
+  P.area.addEventListener('pointercancel', (e) => end(e, true));
+}
+swipe(M);
+swipe(D);
+
+$('phone').addEventListener('click', (e) => {
+  if (swallow) { swallow = false; return; }
+  if (e.target.closest('[data-today]')) return go(TODAY, animates('arrows'), animates('arrows'));
+  const cell = e.target.closest('[data-day]');
+  if (cell) go(cell.dataset.day, animates('tap'), animates('tap'));
+});
+$('left').onclick = () => { swallow = false; enter(monthAfter(monthOf(day), -1)); };
+$('right').onclick = () => { swallow = false; const n = nextMonth(monthOf(day)); if (n) enter(n); };
+$('title').onclick = () => {
+  $('list').firstElementChild.innerHTML = '<h2>Měsíce</h2>' + Array.from({ length: 12 }, (_, i) => monthAfter(monthOf(TODAY), -i))
+    .map((m) => `<button data-month="${m}"><span>${formatMonth(m)}</span><span>${hm(monthTotal(m))}</span></button>`).join('');
+  $('list').classList.add('open');
+};
+$('list').onclick = (e) => {
+  const b = e.target.closest('[data-month]');
+  if (!b && e.target !== $('list')) return;
+  $('list').classList.remove('open');
+  if (b) enter(b.dataset.month);
+};
+addEventListener('resize', () => rebuild());
+
+$('left').innerHTML = icon(ICONS.left);
+$('right').innerHTML = icon(ICONS.right);
+$('settings').innerHTML = icon(ICONS.settings);
+$('weekdays').innerHTML = WEEKDAYS.map((w) => `<span class="weekday">${w}</span>`).join('');
+const { v: startVariant, ...overrides } = Object.fromEntries(new URLSearchParams(location.search));
+load(startVariant in VARIANTS ? startVariant : 'A', overrides);
+build();
+document.fonts?.ready.then(rebuild);
+</script>
+</body>
+</html>
