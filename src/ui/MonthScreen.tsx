@@ -45,7 +45,7 @@ export function MonthScreen() {
     return id && months(id).initialDay;
   }, [months]);
   const pagers = usePagers({ start: app.today(), width, step });
-  const { day: selected, go, turn } = pagers;
+  const { day: selected, still, go, turn } = pagers;
   /** The Entry form: a new Entry or the UUID of a stored one */
   const [form, setForm] = useState<{ id?: string } | null>(null);
   const [listOpen, setListOpen] = useState(false);
@@ -77,13 +77,18 @@ export function MonthScreen() {
   const add = useCallback(() => setForm({}), []);
   const edit = useCallback((id: string) => setForm({ id }), []);
 
+  const focusDay = useRef(false);
   function goToToday() {
+    // The button disappears, so the screen reader goes on from the Day
+    focusDay.current = true;
     go(app.today());
-    // The button disappears, so the screen reader goes on from the Day, once it shows today
-    requestAnimationFrame(() => {
-      if (heading.current) AccessibilityInfo.sendAccessibilityEvent(heading.current, 'focus');
-    });
   }
+  useEffect(() => {
+    // Not sooner: the heading can't be focused until it is on screen
+    if (!still || !focusDay.current) return;
+    focusDay.current = false;
+    if (heading.current) AccessibilityInfo.sendAccessibilityEvent(heading.current, 'focus');
+  }, [still]);
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background, paddingTop: insets.top }]}>

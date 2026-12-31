@@ -267,6 +267,8 @@ export function usePagers({ start, width, step }: Options) {
   return {
     /** The selected Day */
     day,
+    /** False while it animates to another Day */
+    still: moving === null,
     months: { ...row, pages: pages.months, slot: slots.month, position: monthPosition } satisfies Row<MonthId>,
     days: { ...row, pages: pages.days, slot: slots.day, position: dayPosition } satisfies Row<Day>,
     /** For the `GestureDetector`s around the areas */
