@@ -9,7 +9,7 @@ export function withMonthOpened(months: Month[], month: MonthId): Month[] {
   return [...months, opened].sort(byMonth);
 }
 
-const byMonth = (a: Month, b: Month) => (a.month < b.month ? -1 : 1);
+export const byMonth = (a: Month, b: Month) => (a.month < b.month ? -1 : 1);
 
 /**
  * Also changes the next opened Month if it has not begun yet and still has the rate taken over; no rate

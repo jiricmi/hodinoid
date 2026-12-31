@@ -3,7 +3,7 @@ import {
   type BackupFile, type BackupFolders, type DayStart, type FolderBackups, type FoundFiles,
 } from './backup';
 import { dayOf, isDay, isMonth, lastDayOf, monthAfter, monthOf, weeksOf } from './calendar';
-import { emptyData, isEmpty, type Data, type Day, type Entry, type EntryTime, type ExpenseOrDeduction, type Month, type MonthId, type Settings, type Time } from './data';
+import { emptyData, isEmpty, type Data, type Day, type Entry, type EntryTime, type ExpenseOrDeduction, type Kind, type Month, type MonthId, type Settings, type Time } from './data';
 import { findProblems, findTimeProblem, normalize, type EntryDraft, type EntryProblem } from './entry';
 import { amountForHours, amountToInvoice, parseAmount } from './money';
 import {
@@ -165,8 +165,11 @@ export type App = {
   previewTime(draft: EntryDraft): { minutes: number; endDay: Day } | null;
   /** The stored Entries the draft's Time Range overlaps, in time order. With an `id`, that one is left out. */
   overlaps(draft: EntryDraft, id?: string): TimeRangeView[];
-  /** Up to 6 Descriptions containing what is typed, most recently used first; without the very one typed */
-  recentDescriptions(typed: string): string[];
+  /**
+   * Up to 6 Descriptions containing what is typed, most recently used first; without the very one typed.
+   * Those of Entries, or with a `kind` those of Expenses or of Deductions, the latest Month first.
+   */
+  recentDescriptions(typed: string, kind?: Kind): string[];
   /** Adds a new Entry, or with an `id` replaces everything but the UUID of a stored one */
   saveEntry(draft: EntryDraft, id?: string): Promise<SaveResult>;
   deleteEntry(id: string): Promise<DeleteResult>;
@@ -529,7 +532,7 @@ export async function openApp({ files, folders, clock, newId, phoneLanguage }: E
         .sort((a, b) => (a.day === b.day ? byStart(a, b) : a.day < b.day ? -1 : 1));
     },
 
-    recentDescriptions: (typed) => recentDescriptions(data.entries, typed),
+    recentDescriptions: (typed, kind) => recentDescriptions(data, typed, kind),
 
     async saveEntry(draft, id) {
       const problems = checkEntry(draft);

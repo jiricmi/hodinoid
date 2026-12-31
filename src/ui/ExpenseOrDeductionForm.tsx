@@ -6,6 +6,7 @@ import { BottomSheet } from './BottomSheet';
 import { Button } from './Button';
 import { ErrorText } from './ErrorText';
 import { InvoicedConfirm } from './InvoicedConfirm';
+import { RecentDescriptions } from './RecentDescriptions';
 import { fonts, useColors } from './theme';
 
 type Props = {
@@ -74,6 +75,12 @@ export function ExpenseOrDeductionForm({ month, kind, onClose }: Props) {
         style={[styles.input, { color: colors.text, borderColor: colors.line }]}
       />
       {description !== null && descriptionProblem && <ErrorText text={t[descriptionProblem]} />}
+      <RecentDescriptions
+        kind={kind}
+        typed={draft.description}
+        disabled={saving}
+        onPick={changeDescription}
+      />
       <Text style={label}>{t.amount}</Text>
       <Pressable accessible={false} onPress={() => amountInput.current?.focus()} style={styles.amountRow}>
         <TextInput
