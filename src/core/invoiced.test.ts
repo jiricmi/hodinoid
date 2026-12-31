@@ -116,6 +116,21 @@ test('changing or clearing the Hourly Rate of an Invoiced Month asks first, the 
   expect(affected('2026-12', '700')).toEqual([]);
 });
 
+test('a rate change asks for an Invoiced next Month too, only when its rate would change', async () => {
+  const { app } = await startInvoiced();
+  await added(app, meeting('2027-01-05'));
+  await app.setInvoiced('2027-01', true);
+  const affected = (hourlyRate: string) => app.invoicedAffected({ month: '2026-12', hourlyRate });
+
+  expect(affected('700')).toEqual(['2027-01']);
+  expect(affected('')).toEqual([]);
+  await app.setInvoiced('2026-12', true);
+  expect(affected('700')).toEqual(['2026-12', '2027-01']);
+
+  await app.setHourlyRate('2027-01', '501');
+  expect(affected('700')).toEqual(['2026-12']);
+});
+
 test('the mark stays set after every change and is not taken over by a new Month', async () => {
   const { app, november, december } = await startInvoiced();
   const marks = () => app.monthList().filter((m) => m.invoiced).map((m) => m.month);

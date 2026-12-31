@@ -1,12 +1,16 @@
-import { useState } from 'react';
-import { Keyboard, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useState } from 'react';
+import { Keyboard, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { GestureDetector } from 'react-native-gesture-handler';
 import { dayAfter, monthOf, type Day } from '../core';
 import { formatDay, formatMonth } from '../texts/format';
 import { useApp, useTexts } from './AppContext';
-import { Calendar } from './Calendar';
+import { SHEET_PADDING } from './BottomSheet';
+import { Calendar, CALENDAR_PADDING, MonthDays } from './Calendar';
 import { Chip } from './Chip';
 import { IconButton } from './IconButton';
+import { Blends, Pages, usePagers, type Direction, type Kind } from './pagers';
 import { fonts, useColors } from './theme';
+import { stepByMonth, useMonths, useMonthTurn } from './useMonths';
 
 type Props = { day: Day; disabled: boolean; onChange: (day: Day) => void };
 
@@ -48,40 +52,60 @@ export function DayChips({ day, disabled, onChange }: Props) {
   );
 }
 
+/** Swiping and ‹ › only show another Month; the Entry's Day changes by a tap */
 function DayPicker({ day, onPick }: { day: Day; onPick: (day: Day) => void }) {
   const t = useTexts();
   const colors = useColors();
-  const app = useApp();
-  const [shown, setShown] = useState(monthOf(day));
-  const month = app.month(shown);
+  const months = useMonths();
+  const { width } = useWindowDimensions();
+  const step = useCallback(
+    (from: Day, by: Kind, direction: Direction) => (by === 'day' ? null : stepByMonth(months, from, direction)),
+    [months],
+  );
+  // The pagers' own Day only stands for the Month shown
+  const pagers = usePagers({ start: day, width: width - 2 * (SHEET_PADDING - CALENDAR_PADDING), step });
+  const { turnMonth } = useMonthTurn(pagers.turn);
 
   return (
     <View style={styles.picker}>
       <View style={styles.month}>
-        <Text style={[styles.title, { color: colors.text }]}>{formatMonth(t, shown)}</Text>
-        <IconButton
-          icon="left"
-          color={colors.text}
-          label={t.previousMonth}
-          onPress={() => setShown(month.previous)}
-        />
+        <View style={styles.titles}>
+          <Blends pager={pagers.months} style={styles.titleRow}>
+            {(id) => (
+              <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.title, { color: colors.text }]}>
+                {formatMonth(t, id)}
+              </Text>
+            )}
+          </Blends>
+        </View>
+        <IconButton icon="left" color={colors.text} label={t.previousMonth} onPress={() => turnMonth(-1)} />
         <IconButton
           icon="right"
           color={colors.text}
           label={t.nextMonth}
-          disabled={!month.next}
-          onPress={() => month.next && setShown(month.next)}
+          disabled={!months(monthOf(pagers.day)).next}
+          onPress={() => turnMonth(1)}
         />
       </View>
-      <Calendar month={month} selected={day} onSelect={onPick} />
+      <GestureDetector gesture={pagers.swipeMonths}>
+        <View collapsable={false}>
+          <Calendar>
+            <Pages pager={pagers.months}>
+              {(id) => <MonthDays month={months(id)} selected={day} onSelect={onPick} />}
+            </Pages>
+          </Calendar>
+        </View>
+      </GestureDetector>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 },
-  // The calendar has its own side padding
-  picker: { marginHorizontal: -12, marginTop: 6 },
-  month: { flexDirection: 'row', alignItems: 'center', paddingLeft: 12 },
-  title: { ...fonts.condensed, flex: 1, fontSize: 22, fontWeight: '700' },
+  // The calendar has its own padding, so it takes that much of the sheet's back
+  picker: { marginHorizontal: -CALENDAR_PADDING, marginTop: 6 },
+  month: { flexDirection: 'row', alignItems: 'center', paddingLeft: CALENDAR_PADDING },
+  titles: { flex: 1, height: 48 },
+  titleRow: { justifyContent: 'center' },
+  title: { ...fonts.condensed, fontSize: 22, fontWeight: '700' },
 });
