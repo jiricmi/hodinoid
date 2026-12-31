@@ -117,7 +117,7 @@ export function MonthScreen() {
             pointerEvents={isToday ? 'none' : 'auto'}
             onPress={goToToday}
             style={styles.today}>
-            <Text style={[styles.todayText, { color: isToday ? 'transparent' : colors.accent }]}>{t.today}</Text>
+            <Text style={[styles.todayText, { color: colors.accent, opacity: isToday ? 0 : 1 }]}>{t.today}</Text>
           </Pressable>
         )}
         <IconButton
