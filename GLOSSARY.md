@@ -7,15 +7,15 @@ Each term is given Czech first, then English. Code uses the English term.
 ## Language
 
 **Záznam / Entry**:
-One stretch of work: a Day, a Description, and either a Time Range or a Duration.
-_Avoid_: Record, log, task, session
+One stretch of work, done or still ahead: a Day, a Description, and either a Time Range or a Duration. Its Day is at the latest the last one of the next Month. An Entry on a future Day is no different: it counts at once and is never confirmed.
+_Avoid_: Record, log, task, session, plan
 
 **Popis / Description**:
 A short free-text label of what the work was, usually two or three words (e.g. "server backend", "factory visit"). Not picked from a list.
 _Avoid_: Task, note, title
 
 **Den / Day**:
-The calendar date an Entry belongs to: the date its work started, even when it ends after midnight.
+The calendar date an Entry belongs to: the date its work starts, even when it ends after midnight.
 _Avoid_: Work date, start date
 
 **Časový úsek / Time Range**:
@@ -31,7 +31,7 @@ A calendar month opened for invoicing, holding its own Hourly Rate. It opens wit
 _Avoid_: Period, billing cycle, sheet
 
 **Hodinová sazba / Hourly Rate**:
-The amount charged per hour of Duration in one Month, in the Currency. A new Month starts with the rate of the closest earlier Month, or with none if there is no earlier Month; changing it affects only that Month.
+The amount charged per hour of Duration in one Month, in the Currency. A new Month starts with the rate of the closest earlier Month, or with none if there is no earlier Month; changing it affects only that Month, and the next one if that has not begun yet and still has the rate taken over.
 _Avoid_: Wage, price, tariff
 
 **Výkaz / Timesheet**:
