@@ -127,7 +127,8 @@ export const en = {
   timesheetOf: (month: string) => `Timesheet: ${month}`,
   hourlyRate: 'Hourly Rate',
   enterRate: 'Enter rate',
-  hourlyRateInvalid: 'Enter a number above 0 with at most 2 decimals.',
+  /** Of the Hourly Rate, an Expense or a Deduction */
+  amountInvalid: 'Enter a number above 0 with at most 2 decimals.',
 
   invoiced: 'Invoiced',
   /** For 1 or 2 Months, named below it */

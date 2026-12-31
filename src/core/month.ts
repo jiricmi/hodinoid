@@ -1,4 +1,4 @@
-import type { Month, MonthId } from './data';
+import type { ExpenseOrDeduction, Month, MonthId } from './data';
 
 /** A new Month takes the Hourly Rate of the closest earlier one, or none */
 export function withMonthOpened(months: Month[], month: MonthId): Month[] {
@@ -30,3 +30,9 @@ export function withHourlyRate(
 
 export const withInvoiced = (months: Month[], month: MonthId, invoiced: boolean) =>
   months.map((m) => (m.month === month ? { ...m, invoiced } : m));
+
+/** Added as the last one, to a Month already opened */
+export const withExpenseOrDeduction = (months: Month[], month: MonthId, added: ExpenseOrDeduction) =>
+  months.map((m) =>
+    m.month === month ? { ...m, expensesAndDeductions: [...m.expensesAndDeductions, added] } : m,
+  );

@@ -116,7 +116,7 @@ export const cs: Texts = {
   timesheetOf: (month) => `Výkaz: ${month}`,
   hourlyRate: 'Hodinová sazba',
   enterRate: 'Zadat sazbu',
-  hourlyRateInvalid: 'Zadej číslo větší než 0, nejvýše na 2 desetinná místa.',
+  amountInvalid: 'Zadej číslo větší než 0, nejvýše na 2 desetinná místa.',
 
   invoiced: 'Vyfakturováno',
   saveInvoiced: (count) =>
