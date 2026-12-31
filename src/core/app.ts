@@ -128,6 +128,8 @@ export type App = {
   revision(): number;
 
   today(): Day;
+  /** On the clock `today` goes by */
+  now(): Date;
   /**
    * The last Month to look at and the last Day an Entry can have: the end of the next calendar month.
    * There is no first one. Moves with today, so don't keep it.
@@ -415,6 +417,7 @@ export async function openApp(
     revision: () => revision,
 
     today,
+    now: clock,
     lastReachable,
     settings: () => data.settings,
 

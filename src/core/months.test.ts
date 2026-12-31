@@ -88,7 +88,7 @@ test('an Entry on a future Day opens its Month, takes the rate over and counts a
   const { app } = await startApp();
   await app.saveEntry({ day: '2026-12-07', description: 'meeting', minutes: 60 });
   await app.setHourlyRate('2026-12', '500');
-  await app.saveEntry({ day: '2026-12-31', description: 'planned', minutes: 60 });
+  await app.saveEntry({ day: '2026-12-31', description: 'inventory', minutes: 60 });
   const saved = await app.saveEntry({ day: '2027-01-15', description: 'factory visit', minutes: 90 });
 
   expect(app.month('2026-12')).toMatchObject({ totalMinutes: 120, amount: '1000.00' });
