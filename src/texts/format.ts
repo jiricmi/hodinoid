@@ -55,8 +55,8 @@ export function formatDecimal(t: Texts, decimal: string) {
   return t.decimal(whole.split(/(?=(?:\d{3})+$)/), fraction);
 }
 
-/** `1650.00` → `1650`, `1650.50` → `1650.50`: the way it is typed */
-export function formatTypedRate(t: Texts, rate: string) {
-  const [whole, fraction] = rate.split('.') as [string, string];
+/** `1650.00` → `1650`, `1650.50` → `1650.50`: the way it is typed; for the Hourly Rate, Expenses and Deductions */
+export function formatTypedAmount(t: Texts, amount: string) {
+  const [whole, fraction] = amount.split('.') as [string, string];
   return fraction === '00' ? whole : t.decimal([whole], fraction);
 }
