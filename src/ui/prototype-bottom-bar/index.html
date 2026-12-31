@@ -1,0 +1,203 @@
+<!doctype html>
+<!--
+  PROTOTYPE, throwaway. Not part of the app.
+  Question (map "Expenses and Deductions", ticket "What does the bottom bar show with Expenses and Deductions?"):
+  what does the bottom bar show once a Month's Amount to Invoice includes its Expenses and Deductions?
+  Four variants of the bar (switch with ← / → or the pill at the bottom), each drawn over the real
+  Month screen screenshot for four Months: none, mixed, below zero, no Hourly Rate.
+  An HTML mock instead of the React Native bar, so it opens with a double-click and needs no APK.
+  Sizes are in dp, colours and fonts from src/ui/theme.ts, layout from src/ui/BottomBar.tsx.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PROTOTYPE: bottom bar with Expenses and Deductions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --page: #ddd6c8; }
+  body { margin: 0; padding: 24px 24px 96px; background: var(--page); font-family: Barlow, sans-serif; color: #1c1a16; }
+  body.dark { --page: #0e0e0d; color: #f4eee1; }
+  h1 { font: 700 22px 'Barlow Condensed'; margin: 0 0 4px; }
+  .lead { margin: 0 0 16px; max-width: 900px; font-size: 14px; opacity: .8; }
+  .toggles { display: flex; gap: 8px; margin-bottom: 16px; }
+  .toggles button { font: 600 14px Barlow; padding: 6px 12px; border: 1px solid currentColor; background: none; color: inherit; border-radius: 4px; cursor: pointer; }
+  .toggles button.on { background: currentColor; }
+  .toggles button.on span { color: var(--page); }
+  .phones { display: flex; flex-wrap: wrap; gap: 28px; }
+  .col { width: 411px; }
+  .col h2 { font: 700 17px 'Barlow Condensed'; margin: 0 0 6px; }
+  .phone { position: relative; width: 411px; height: 380px; overflow: hidden; border-radius: 0 0 18px 18px; box-shadow: 0 4px 18px #0004; }
+  .phone img { position: absolute; left: 0; top: -533px; width: 411px; }
+  .state { font-size: 13px; line-height: 1.45; margin-top: 8px; white-space: pre-wrap; font-variant: tabular-nums; }
+  .state b { font-weight: 600; }
+
+  /* The bar, after BottomBar.tsx */
+  .bar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 6px;
+         padding: 10px 14px 34px 6px; background: var(--accent); color: var(--on); }
+  .icon { width: 48px; height: 48px; display: grid; place-items: center; flex: none; }
+  .totals { flex: 1; height: 60px; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+  .dur { font: 700 34px/36px 'Barlow Condensed'; font-variant-numeric: tabular-nums; }
+  .amt { font: 600 18px/24px 'Barlow Condensed'; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: clip; }
+  .amt.rate { text-decoration: underline; }
+  .button { flex: none; min-height: 48px; padding: 0 16px; display: flex; align-items: center; background: var(--on); color: var(--accent);
+            font: 700 19px 'Barlow Condensed'; }
+  /* B: the hint */
+  .hint { display: inline-grid; place-items: center; width: 17px; height: 17px; margin-left: 6px; border: 1.5px solid currentColor; border-radius: 50%;
+          font: 700 13px/1 'Barlow Condensed'; vertical-align: 2px; }
+  /* C: hours amount, then the final one */
+  .hours { font-weight: 500; font-size: 15px; opacity: .75; }
+  .arrow { font-weight: 500; font-size: 15px; opacity: .75; margin: 0 3px; }
+  /* D: the Amount in front */
+  .big { font: 700 30px/34px 'Barlow Condensed'; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .small { font: 600 18px/22px 'Barlow Condensed'; font-variant-numeric: tabular-nums; }
+
+  /* The prototype's own switcher, not part of any design */
+  .switcher { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; align-items: center; gap: 4px;
+              background: #111; color: #fff; border-radius: 999px; padding: 6px; box-shadow: 0 6px 24px #0008; font: 600 15px system-ui, sans-serif; z-index: 10; }
+  .switcher button { background: #333; color: #fff; border: 0; width: 36px; height: 36px; border-radius: 50%; font-size: 18px; cursor: pointer; }
+  .switcher span { padding: 0 14px; min-width: 260px; text-align: center; }
+</style>
+</head>
+<body>
+<h1>PROTOTYPE: bottom bar with Expenses and Deductions</h1>
+<p class="lead">Throwaway. The same bar variant on four Months. ← / → switch variants. The screen above the bar is a real screenshot; only the bar is mocked.</p>
+<div class="toggles">
+  <button data-lang="cs"><span>Čeština</span></button><button data-lang="en"><span>English</span></button>
+  <button data-theme="light"><span>Light</span></button><button data-theme="dark"><span>Dark</span></button>
+  <button data-cur="CZK"><span>Kč</span></button><button data-cur="EUR"><span>€</span></button>
+</div>
+<div class="phones" id="phones"></div>
+<div class="switcher"><button id="prev" aria-label="Previous variant">‹</button><span id="label"></span><button id="next" aria-label="Next variant">›</button></div>
+
+<script>
+const COLORS = {
+  light: { accent: '#b03c0c', on: '#fff8ec' },
+  dark: { accent: '#ff7038', on: '#1b0a02' },
+};
+const TEXTS = {
+  cs: { timesheet: 'Výkaz', enterRate: 'Zadat sazbu', expense: 'Výdaj', deduction: 'Srážka', hours: 'Hodiny',
+        amount: 'Částka k fakturaci', none: 'žádná (bez hodinové sazby)' },
+  en: { timesheet: 'Timesheet', enterRate: 'Enter rate', expense: 'Expense', deduction: 'Deduction', hours: 'Hours',
+        amount: 'Amount to Invoice', none: 'none (no Hourly Rate)' },
+};
+const SYMBOL = { CZK: 'Kč', EUR: '€' };
+
+// Amounts in cents. hours = total Duration × Hourly Rate, null without an Hourly Rate.
+const MONTHS = [
+  { title: { cs: 'Bez výdajů a srážek', en: 'No Expenses or Deductions' }, minutes: 4470, hours: 312900, items: [] },
+  { title: { cs: 'Výdaje i srážka', en: 'Expenses and a Deduction' }, minutes: 4470, hours: 312900, items: [
+      { kind: '+', desc: { cs: 'Licence softwaru', en: 'Software licence' }, cents: 25000 },
+      { kind: '+', desc: { cs: 'Jízdenka na vlak', en: 'Train ticket' }, cents: 7900 },
+      { kind: '-', desc: { cs: 'Zaplacená záloha', en: 'Advance paid' }, cents: 12000 } ] },
+  { title: { cs: 'Pod nulou', en: 'Below zero' }, minutes: 4470, hours: 312900, items: [
+      { kind: '-', desc: { cs: 'Zaplacená záloha', en: 'Advance paid' }, cents: 350000 } ] },
+  { title: { cs: 'Bez hodinové sazby', en: 'No Hourly Rate' }, minutes: 4470, hours: null, items: [
+      { kind: '+', desc: { cs: 'Licence softwaru', en: 'Software licence' }, cents: 25000 } ] },
+];
+
+const VARIANTS = [
+  { key: 'A', name: 'Final Amount only' },
+  { key: 'B', name: 'Final Amount + a hint' },
+  { key: 'C', name: 'Hours amount → final Amount' },
+  { key: 'D', name: 'Amount in front, Duration below' },
+];
+
+const params = new URLSearchParams(location.search);
+const state = {
+  variant: params.get('variant') ?? 'A',
+  lang: params.get('lang') ?? 'cs',
+  theme: params.get('theme') ?? 'light',
+  cur: params.get('cur') ?? 'CZK',
+};
+
+function money(cents, lang, cur) {
+  const neg = cents < 0, abs = Math.abs(cents);
+  const whole = String(Math.floor(abs / 100)).split(/(?=(?:\d{3})+$)/);
+  const frac = String(abs % 100).padStart(2, '0');
+  const num = lang === 'cs' ? `${whole.join(' ')},${frac}` : `${whole.join(',')}.${frac}`;
+  const s = lang === 'cs' ? `${num} ${SYMBOL[cur]}` : `${SYMBOL[cur]}${num}`;
+  return (neg ? '−' : '') + s;
+}
+const duration = (m) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+const finalOf = (m) => m.hours === null ? null : m.hours + m.items.reduce((s, i) => s + (i.kind === '+' ? i.cents : -i.cents), 0);
+
+function totals(m) {
+  const { lang, cur, variant } = state, t = TEXTS[lang];
+  const fin = finalOf(m), has = m.items.length > 0;
+  const rate = `<div class="amt rate">${t.enterRate}</div>`;
+  const dur = `<div class="dur">${duration(m.minutes)}</div>`;
+  switch (variant) {
+    case 'A':
+      return dur + (fin === null ? rate : `<div class="amt">${money(fin, lang, cur)}</div>`);
+    case 'B':
+      return dur + (fin === null ? rate : `<div class="amt">${money(fin, lang, cur)}${has ? '<span class="hint">±</span>' : ''}</div>`);
+    case 'C':
+      return dur + (fin === null ? rate : has
+        ? `<div class="amt"><span class="hours">${money(m.hours, lang, cur)}</span><span class="arrow">→</span>${money(fin, lang, cur)}</div>`
+        : `<div class="amt">${money(fin, lang, cur)}</div>`);
+    case 'D':
+      return fin === null ? dur + rate
+        : `<div class="big">${money(fin, lang, cur)}</div><div class="small">${duration(m.minutes)}</div>`;
+  }
+}
+
+function describe(m) {
+  const { lang, cur } = state, t = TEXTS[lang];
+  const lines = [`${t.hours}: ${duration(m.minutes)}${m.hours === null ? '' : ' = ' + money(m.hours, lang, cur)}`];
+  for (const i of m.items) lines.push(`${i.kind === '+' ? '+ ' + t.expense : '− ' + t.deduction}: ${i.desc[lang]} ${money(i.cents, lang, cur)}`);
+  const fin = finalOf(m);
+  lines.push(`<b>${t.amount}: ${fin === null ? t.none : money(fin, lang, cur)}</b>`);
+  return lines.join('\n');
+}
+
+const settingsIcon = (c) => `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round">
+  <line x1="21" y1="4" x2="14" y2="4"/><line x1="10" y1="4" x2="3" y2="4"/><line x1="21" y1="12" x2="12" y2="12"/><line x1="8" y1="12" x2="3" y2="12"/>
+  <line x1="21" y1="20" x2="16" y2="20"/><line x1="12" y1="20" x2="3" y2="20"/><line x1="14" y1="2" x2="14" y2="6"/><line x1="8" y1="10" x2="8" y2="14"/><line x1="16" y1="18" x2="16" y2="22"/></svg>`;
+
+function render() {
+  const c = COLORS[state.theme], t = TEXTS[state.lang];
+  document.body.classList.toggle('dark', state.theme === 'dark');
+  document.documentElement.lang = state.lang;
+  document.getElementById('phones').innerHTML = MONTHS.map((m) => `
+    <div class="col">
+      <h2>${m.title[state.lang]}</h2>
+      <div class="phone">
+        <img src="../../../docs/screenshots/month-${state.theme}.png" alt="">
+        <div class="bar" style="--accent:${c.accent};--on:${c.on}">
+          <div class="icon">${settingsIcon(c.on)}</div>
+          <div class="totals">${totals(m)}</div>
+          <div class="button">${t.timesheet}</div>
+        </div>
+      </div>
+      <div class="state">${describe(m)}</div>
+    </div>`).join('');
+  const v = VARIANTS.find((v) => v.key === state.variant) ?? VARIANTS[0];
+  document.getElementById('label').textContent = `${v.key} (${v.name})`;
+  for (const b of document.querySelectorAll('.toggles button')) {
+    const [k, val] = Object.entries(b.dataset)[0];
+    b.classList.toggle('on', state[k === 'cur' ? 'cur' : k] === val);
+  }
+  history.replaceState(null, '', '?' + new URLSearchParams(state));
+}
+
+function step(d) {
+  const i = VARIANTS.findIndex((v) => v.key === state.variant);
+  state.variant = VARIANTS[(i + d + VARIANTS.length) % VARIANTS.length].key;
+  render();
+}
+document.getElementById('prev').onclick = () => step(-1);
+document.getElementById('next').onclick = () => step(1);
+addEventListener('keydown', (e) => {
+  if (e.target.closest('input, textarea, [contenteditable]')) return;
+  if (e.key === 'ArrowLeft') step(-1);
+  if (e.key === 'ArrowRight') step(1);
+});
+for (const b of document.querySelectorAll('.toggles button')) {
+  b.onclick = () => { const [k, val] = Object.entries(b.dataset)[0]; state[k] = val; render(); };
+}
+document.fonts?.ready.then(render);
+render();
+</script>
+</body>
+</html>
