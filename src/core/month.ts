@@ -31,8 +31,13 @@ export function withHourlyRate(
 export const withInvoiced = (months: Month[], month: MonthId, invoiced: boolean) =>
   months.map((m) => (m.month === month ? { ...m, invoiced } : m));
 
-/** Added as the last one, to a Month already opened */
-export const withExpenseOrDeduction = (months: Month[], month: MonthId, added: ExpenseOrDeduction) =>
-  months.map((m) =>
-    m.month === month ? { ...m, expensesAndDeductions: [...m.expensesAndDeductions, added] } : m,
-  );
+/** In a Month already opened; one with a stored `id` takes its place, a new one comes last */
+export const withExpenseOrDeduction = (months: Month[], month: MonthId, saved: ExpenseOrDeduction) =>
+  months.map((m) => {
+    if (m.month !== month) return m;
+    const list = m.expensesAndDeductions;
+    const expensesAndDeductions = list.some(({ id }) => id === saved.id)
+      ? list.map((old) => (old.id === saved.id ? saved : old))
+      : [...list, saved];
+    return { ...m, expensesAndDeductions };
+  });

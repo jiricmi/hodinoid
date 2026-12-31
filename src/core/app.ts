@@ -7,7 +7,7 @@ import { emptyData, isEmpty, type Data, type Day, type Entry, type EntryTime, ty
 import { findProblems, findTimeProblem, normalize, type EntryDraft, type EntryProblem } from './entry';
 import { amountForHours, amountToInvoice, parseAmount } from './money';
 import {
-  findExpenseOrDeductionProblems, normalizeExpenseOrDeduction,
+  findExpenseOrDeductionProblems, isSameExpenseOrDeduction, normalizeExpenseOrDeduction,
   type ExpenseOrDeductionDraft, type ExpenseOrDeductionProblem,
 } from './expenseOrDeduction';
 import { withExpenseOrDeduction, withHourlyRate, withInvoiced, withMonthOpened } from './month';
@@ -78,7 +78,9 @@ export type SaveResult =
 
 export type DeleteResult = { ok: true } | { ok: false; reason: 'entryNotFound' | 'notStored' };
 
-export type ExpenseOrDeductionResult = { ok: true } | { ok: false; reason: 'invalid' | 'notStored' };
+export type ExpenseOrDeductionResult =
+  | { ok: true }
+  | { ok: false; reason: 'invalid' | 'expenseOrDeductionNotFound' | 'notStored' };
 
 export type RateProblem = 'amountInvalid';
 
@@ -91,7 +93,7 @@ export type Change =
   | { save: EntryDraft; id?: string }
   | { delete: string }
   | { month: MonthId; hourlyRate: string }
-  | { month: MonthId; expenseOrDeduction: ExpenseOrDeductionDraft };
+  | { month: MonthId; expenseOrDeduction: ExpenseOrDeductionDraft; id?: string };
 
 export type InvoicedResult = { ok: true } | { ok: false; reason: 'monthNotOpened' | 'notStored' };
 
@@ -173,8 +175,11 @@ export type App = {
 
   /** What is wrong with the draft; empty when it can be saved */
   checkExpenseOrDeduction(draft: ExpenseOrDeductionDraft): ExpenseOrDeductionProblem[];
-  /** Adds a new one as the Month's last, and opens the Month if it isn't yet, at the latest the last reachable one */
-  saveExpenseOrDeduction(month: MonthId, draft: ExpenseOrDeductionDraft): Promise<ExpenseOrDeductionResult>;
+  /**
+   * Adds a new one as the Month's last, and opens the Month if it isn't yet, at the latest the last reachable one.
+   * With an `id` changes the Description and amount of a stored one, in its place; its kind can't be changed.
+   */
+  saveExpenseOrDeduction(month: MonthId, draft: ExpenseOrDeductionDraft, id?: string): Promise<ExpenseOrDeductionResult>;
 
   /** What is wrong with the rate as typed; `null` when it can be saved */
   checkHourlyRate(rate: string): RateProblem | null;
@@ -390,6 +395,8 @@ export async function openApp({ files, folders, clock, newId, phoneLanguage }: E
   const checkExpenseOrDeduction = (draft: ExpenseOrDeductionDraft) =>
     findExpenseOrDeductionProblems(normalizeExpenseOrDeduction(draft));
   const findMonth = (month: MonthId) => data.months.find((m) => m.month === month);
+  const findExpenseOrDeduction = (month: MonthId, id: string) =>
+    findMonth(month)?.expensesAndDeductions.find((stored) => stored.id === id);
   const entriesOf = (month: MonthId) =>
     data.entries.filter((entry) => monthOf(entry.day) === month).map(viewOf);
   const checkHourlyRate = (text: string) =>
@@ -409,7 +416,11 @@ export async function openApp({ files, folders, clock, newId, phoneLanguage }: E
         .filter((m) => m.hourlyRate !== findMonth(m.month)?.hourlyRate)
         .map((m) => m.month);
     }
-    if ('expenseOrDeduction' in change) return [change.month];
+    if ('expenseOrDeduction' in change) {
+      const { month, expenseOrDeduction, id } = change;
+      const old = id === undefined ? undefined : findExpenseOrDeduction(month, id);
+      return old && isSameExpenseOrDeduction(old, expenseOrDeduction) ? [] : [month];
+    }
     const id = 'delete' in change ? change.delete : change.id;
     const old = id === undefined ? undefined : findEntry(id);
     const entries: EntryDraft[] = old ? [old] : [];
@@ -561,14 +572,19 @@ export async function openApp({ files, folders, clock, newId, phoneLanguage }: E
 
     checkExpenseOrDeduction,
 
-    async saveExpenseOrDeduction(month, draft) {
+    async saveExpenseOrDeduction(month, draft, id) {
       const reachable = isMonth(month) && month <= lastReachable().month;
       if (!reachable || checkExpenseOrDeduction(draft).length > 0) return { ok: false, reason: 'invalid' };
-      const added = { id: newId(), ...normalizeExpenseOrDeduction(draft) };
-      return store<never>((data) => ({
-        ...data,
-        months: withExpenseOrDeduction(withMonthOpened(data.months, month), month, added),
-      }));
+      const saved = { id: id ?? newId(), ...normalizeExpenseOrDeduction(draft) };
+      return store((data) => {
+        if (id !== undefined) {
+          const old = findExpenseOrDeduction(month, id);
+          if (!old) return 'expenseOrDeductionNotFound';
+          if (old.kind !== saved.kind) return 'invalid';
+        }
+        const months = withExpenseOrDeduction(withMonthOpened(data.months, month), month, saved);
+        return { ...data, months };
+      });
     },
 
     checkHourlyRate,
