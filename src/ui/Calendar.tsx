@@ -1,13 +1,16 @@
+import { memo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { CalendarDay, Day, MonthView } from '../core';
 import { formatDay, formatDuration } from '../texts/format';
 import { useApp, useTexts } from './AppContext';
 import { fonts, useColors } from './theme';
 
-type Props = { month: MonthView; selected: Day; onSelect: (day: Day) => void };
+const ROW = 53;
+/** 6 weeks, the most a Month takes, and the space below them */
+const HEIGHT = 6 * ROW + 12;
 
-/** The Month's Days in weeks from Monday, each with its total Duration */
-export function Calendar({ month, selected, onSelect }: Props) {
+/** The frame of a calendar: weekday names, and below them room for any Month, so that its height never changes */
+export function Calendar({ children }: { children: ReactNode }) {
   const t = useTexts();
   const colors = useColors();
 
@@ -20,20 +23,27 @@ export function Calendar({ month, selected, onSelect }: Props) {
           </Text>
         ))}
       </View>
-      {month.weeks.map((week, row) => (
-        <View key={row} style={styles.week}>
-          {week.map((day, column) =>
-            day ? (
-              <DayCell key={column} day={day} selected={day.day === selected} onSelect={onSelect} />
-            ) : (
-              <View key={column} style={styles.outside} />
-            ),
-          )}
-        </View>
-      ))}
+      <View style={styles.room}>{children}</View>
     </View>
   );
 }
+
+type MonthDaysProps = { month: MonthView; selected: Day | null; onSelect: (day: Day) => void };
+
+/** The Month's Days in weeks from Monday, each with its total Duration. A page of a `Calendar`; memoized for swipes. */
+export const MonthDays = memo(function MonthDays({ month, selected, onSelect }: MonthDaysProps) {
+  return month.weeks.map((week, row) => (
+    <View key={row} style={styles.week}>
+      {week.map((day, column) =>
+        day ? (
+          <DayCell key={column} day={day} selected={day.day === selected} onSelect={onSelect} />
+        ) : (
+          <View key={column} style={styles.outside} />
+        ),
+      )}
+    </View>
+  ));
+});
 
 type DayCellProps = { day: CalendarDay; selected: boolean; onSelect: (day: Day) => void };
 
@@ -99,8 +109,10 @@ function totalSize(minutes: number) {
 }
 
 const styles = StyleSheet.create({
-  calendar: { paddingHorizontal: 12, paddingBottom: 12 },
-  week: { flexDirection: 'row', gap: 4 },
+  // Months beside the shown one don't stick out of it
+  calendar: { overflow: 'hidden' },
+  room: { height: HEIGHT },
+  week: { flexDirection: 'row', gap: 4, paddingHorizontal: 12 },
   weekday: {
     ...fonts.running,
     flex: 1,
@@ -110,7 +122,7 @@ const styles = StyleSheet.create({
     paddingBottom: 5,
   },
   outside: { flex: 1 },
-  day: { flex: 1, height: 53, justifyContent: 'space-between', borderBottomWidth: 1 },
+  day: { flex: 1, height: ROW, justifyContent: 'space-between', borderBottomWidth: 1 },
   future: { opacity: 0.5 },
   date: { ...fonts.condensed, fontSize: 13, lineHeight: 17, paddingLeft: 3, paddingTop: 1 },
   badge: {

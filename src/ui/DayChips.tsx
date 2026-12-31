@@ -3,7 +3,7 @@ import { Keyboard, StyleSheet, Text, View } from 'react-native';
 import { dayAfter, monthOf, type Day } from '../core';
 import { formatDay, formatMonth } from '../texts/format';
 import { useApp, useTexts } from './AppContext';
-import { Calendar } from './Calendar';
+import { Calendar, MonthDays } from './Calendar';
 import { Chip } from './Chip';
 import { IconButton } from './IconButton';
 import { fonts, useColors } from './theme';
@@ -73,7 +73,9 @@ function DayPicker({ day, onPick }: { day: Day; onPick: (day: Day) => void }) {
           onPress={() => month.next && setShown(month.next)}
         />
       </View>
-      <Calendar month={month} selected={day} onSelect={onPick} />
+      <Calendar>
+        <MonthDays month={month} selected={day} onSelect={onPick} />
+      </Calendar>
     </View>
   );
 }

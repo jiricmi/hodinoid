@@ -1,4 +1,4 @@
-import type { Ref } from 'react';
+import { memo, type Ref } from 'react';
 import { Pressable, StyleSheet, Text, View, type HostInstance } from 'react-native';
 import type { DayView, EntryView } from '../core';
 import { formatDay, formatDuration } from '../texts/format';
@@ -9,19 +9,21 @@ import { fonts, useColors } from './theme';
 type Props = {
   day: DayView;
   /** The Day's heading, for moving the screen reader's focus to it */
-  headingRef: Ref<HostInstance>;
+  headingRef: Ref<HostInstance> | null;
   onAdd: () => void;
   onEdit: (id: string) => void;
 };
 
-/** The selected Day: its Entries and "+ Add Entry" */
-export function DayEntries({ day: { day, totalMinutes, entries }, headingRef, onAdd, onEdit }: Props) {
+/** A Day: its Entries and "+ Add Entry". Memoized for swipes. */
+export const DayEntries = memo(function DayEntries({
+  day: { day, totalMinutes, entries }, headingRef, onAdd, onEdit,
+}: Props) {
   const t = useTexts();
   const colors = useColors();
   const today = useApp().today() === day;
 
   return (
-    <View style={[styles.section, { borderColor: colors.text }]}>
+    <View style={styles.section}>
       <View style={styles.header}>
         <Text
           ref={headingRef}
@@ -56,7 +58,7 @@ export function DayEntries({ day: { day, totalMinutes, entries }, headingRef, on
       </Pressable>
     </View>
   );
-}
+});
 
 /** From–to, with a superscript `+1` when it ends on the next Day */
 function EntryTimes({ entry }: { entry: EntryView }) {
@@ -77,7 +79,7 @@ function EntryTimes({ entry }: { entry: EntryView }) {
 }
 
 const styles = StyleSheet.create({
-  section: { borderTopWidth: 4, marginHorizontal: 14, paddingTop: 10 },
+  section: { marginHorizontal: 14, paddingTop: 10 },
   header: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
   title: { ...fonts.condensed, flexShrink: 1, fontSize: 20, fontWeight: '700' },
   row: {

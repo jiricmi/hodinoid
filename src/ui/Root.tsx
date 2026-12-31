@@ -1,6 +1,7 @@
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { phoneEdges } from '../adapters/edges';
 import { languageFor, openApp, type App } from '../core';
@@ -22,21 +23,23 @@ export function Root() {
   }, []);
 
   return (
-    <SafeAreaProvider style={{ backgroundColor: colors.background }}>
-      <StatusBar style="auto" />
-      {app === 'unreadable' ? (
-        <View style={styles.message}>
-          <Text style={[styles.messageText, { color: colors.text }]}>{t.dataUnreadable}</Text>
-          <Text style={[styles.messageText, { color: colors.text }]}>{t.dataUnreadableHint}</Text>
-        </View>
-      ) : (
-        app && (
-          <AppContext value={app}>
-            <Screen />
-          </AppContext>
-        )
-      )}
-    </SafeAreaProvider>
+    <GestureHandlerRootView>
+      <SafeAreaProvider style={{ backgroundColor: colors.background }}>
+        <StatusBar style="auto" />
+        {app === 'unreadable' ? (
+          <View style={styles.message}>
+            <Text style={[styles.messageText, { color: colors.text }]}>{t.dataUnreadable}</Text>
+            <Text style={[styles.messageText, { color: colors.text }]}>{t.dataUnreadableHint}</Text>
+          </View>
+        ) : (
+          app && (
+            <AppContext value={app}>
+              <Screen />
+            </AppContext>
+          )
+        )}
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }
 

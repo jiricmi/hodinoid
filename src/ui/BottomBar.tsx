@@ -1,16 +1,16 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { MonthView } from '../core';
+import type { MonthId, MonthView } from '../core';
 import { formatAmount, formatDuration } from '../texts/format';
 import { useApp, useTexts } from './AppContext';
 import { IconButton } from './IconButton';
+import { Blends, type Row } from './pagers';
 import { fonts, useColors } from './theme';
 
-type Props = { month: MonthView; onSettings: () => void; onTimesheet: () => void };
+type Props = { months: Row<MonthId>; view: (id: MonthId) => MonthView; onSettings: () => void; onTimesheet: () => void };
 
 /** Settings, the Month's total Duration and Amount to Invoice, always visible, and Timesheet */
-export function BottomBar({ month, onSettings, onTimesheet }: Props) {
-  const { currency } = useApp().settings();
+export function BottomBar({ months, view, onSettings, onTimesheet }: Props) {
   const t = useTexts();
   const colors = useColors();
   const insets = useSafeAreaInsets();
@@ -20,17 +20,9 @@ export function BottomBar({ month, onSettings, onTimesheet }: Props) {
       style={[styles.bar, { backgroundColor: colors.accent, paddingBottom: insets.bottom + 10 }]}>
       <IconButton icon="settings" color={colors.onAccent} label={t.settings} onPress={onSettings} />
       <Pressable accessibilityRole="button" onPress={onTimesheet} style={styles.totals}>
-        <Text style={[styles.duration, { color: colors.onAccent }]}>
-          {formatDuration(month.totalMinutes)}
-        </Text>
-        {month.opened && (
-          <Text
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            style={[styles.amount, !month.amount && styles.enterRate, { color: colors.onAccent }]}>
-            {month.amount ? formatAmount(t, month.amount, currency) : t.enterRate}
-          </Text>
-        )}
+        <Blends row={months} style={styles.total}>
+          {(id) => <Totals month={view(id)} />}
+        </Blends>
       </Pressable>
       <Pressable
         accessibilityRole="button"
@@ -42,10 +34,30 @@ export function BottomBar({ month, onSettings, onTimesheet }: Props) {
   );
 }
 
+function Totals({ month }: { month: MonthView }) {
+  const { currency } = useApp().settings();
+  const t = useTexts();
+  const colors = useColors();
+  return (
+    <>
+      <Text style={[styles.duration, { color: colors.onAccent }]}>{formatDuration(month.totalMinutes)}</Text>
+      {month.opened && (
+        <Text
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          style={[styles.amount, !month.amount && styles.enterRate, { color: colors.onAccent }]}>
+          {month.amount ? formatAmount(t, month.amount, currency) : t.enterRate}
+        </Text>
+      )}
+    </>
+  );
+}
+
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 6, paddingRight: 14, paddingTop: 10 },
   // As high with the Amount as without it
-  totals: { flex: 1, justifyContent: 'center', minHeight: 60 },
+  totals: { flex: 1, height: 60 },
+  total: { justifyContent: 'center' },
   duration: { ...fonts.condensed, fontSize: 34, lineHeight: 36, fontWeight: '700' },
   amount: { ...fonts.condensed, fontSize: 18, lineHeight: 24, fontWeight: '600' },
   enterRate: { textDecorationLine: 'underline' },
