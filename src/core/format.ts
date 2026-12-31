@@ -1,9 +1,10 @@
 import { isMonth } from './calendar';
 import {
-  CURRENCIES, FORMAT_VERSION, LANGUAGES, TIME_STEPS, type Data, type Entry, type Month, type Settings,
+  CURRENCIES, FORMAT_VERSION, KINDS, LANGUAGES, TIME_STEPS,
+  type Data, type Entry, type ExpenseOrDeduction, type Month, type Settings,
 } from './data';
-import { findProblems, normalize, type EntryDraft } from './entry';
-import { parseHourlyRate } from './money';
+import { findDescriptionProblem, findProblems, normalize, type EntryDraft } from './entry';
+import { parseAmount } from './money';
 import { headerLines, MAX_HEADER_LINES } from './timesheet';
 
 /** By format version: turns the content of a file in it into the next version's. The version itself is seen to. */
@@ -55,7 +56,8 @@ function validated({ installId, writtenAt, settings, months, entries }: any): Da
   } satisfies Data;
   const opened = new Set(data.months.map(({ month }) => month));
   check(opened.size === months.length);
-  check(new Set(data.entries.map(({ id }) => id)).size === entries.length);
+  const ids = [...data.entries, ...data.months.flatMap((month) => month.expensesAndDeductions)].map(({ id }) => id);
+  check(new Set(ids).size === ids.length);
   check(data.entries.every(({ day }) => opened.has(day.slice(0, 7))));
   return data;
 }
@@ -76,8 +78,22 @@ function validSettings({ language, currency, timeStep, timesheetHeader }: any): 
 
 function validMonth({ month, hourlyRate, invoiced, expensesAndDeductions }: any): Month {
   check(typeof month === 'string' && isMonth(month) && typeof invoiced === 'boolean');
-  check(hourlyRate === null || (typeof hourlyRate === 'string' && parseHourlyRate(hourlyRate) === hourlyRate));
-  return { month, hourlyRate, invoiced, expensesAndDeductions };
+  check(hourlyRate === null || isAmount(hourlyRate));
+  check(Array.isArray(expensesAndDeductions));
+  return {
+    month,
+    hourlyRate,
+    invoiced,
+    expensesAndDeductions: (expensesAndDeductions as unknown[]).map(validExpenseOrDeduction),
+  };
+}
+
+const isAmount = (value: unknown) => typeof value === 'string' && parseAmount(value) === value;
+
+function validExpenseOrDeduction({ id, kind, description, amount }: any): ExpenseOrDeduction {
+  check(isText(id) && KINDS.includes(kind) && isAmount(amount));
+  check(typeof description === 'string' && findDescriptionProblem(description.trim()) === null);
+  return { id, kind, description, amount };
 }
 
 function validEntry({ id, day, description, start, end, minutes }: any): Entry {

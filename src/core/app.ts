@@ -5,7 +5,7 @@ import {
 import { dayOf, isDay, lastDayOf, monthAfter, monthOf, weeksOf } from './calendar';
 import { emptyData, isEmpty, type Data, type Day, type Entry, type EntryTime, type Month, type MonthId, type Settings, type Time } from './data';
 import { findProblems, findTimeProblem, normalize, type EntryDraft, type EntryProblem } from './entry';
-import { amountToInvoice, parseHourlyRate } from './money';
+import { amountToInvoice, parseAmount } from './money';
 import { withHourlyRate, withInvoiced, withMonthOpened } from './month';
 import { defaultTimes, timesOf, type FormTimes } from './entryForm';
 import { readPhoneState, writePhoneState, type BackupRecord, type EntryMode, type PhoneState, type PickedFolder } from './phone';
@@ -375,10 +375,10 @@ export async function openApp({ files, folders, clock, newId, phoneLanguage }: E
   const entriesOf = (month: MonthId) =>
     data.entries.filter((entry) => monthOf(entry.day) === month).map(viewOf);
   const checkHourlyRate = (text: string) =>
-    text.trim() === '' || parseHourlyRate(text) ? null : 'hourlyRateInvalid';
+    text.trim() === '' || parseAmount(text) ? null : 'hourlyRateInvalid';
 
   const withRateTyped = (months: Month[], month: MonthId, text: string) =>
-    withHourlyRate(months, month, parseHourlyRate(text), monthOf(today()));
+    withHourlyRate(months, month, parseAmount(text), monthOf(today()));
 
   const checkTimesheetHeader = (text: string) =>
     headerLines(text).length > MAX_HEADER_LINES ? 'timesheetHeaderTooLong' : null;

@@ -100,9 +100,14 @@ export function describeFolder(folder: PickedFolder, found: FoundFiles, data: Da
   return { folder, files, app: isEmpty(data) ? null : extentOf(data), blocked };
 }
 
-/** Every Month and Entry, comparable as text */
+/** Every Month, Expense, Deduction and Entry, comparable as text */
 const partsOf = ({ months, entries }: Data): string[] => [
   ...months.map(({ month, hourlyRate, invoiced }) => JSON.stringify([month, hourlyRate, invoiced])),
+  ...months.flatMap(({ month, expensesAndDeductions }) =>
+    expensesAndDeductions.map(({ id, kind, description, amount }) =>
+      JSON.stringify([month, id, kind, description.trim(), amount]),
+    ),
+  ),
   ...entries.map((entry) => JSON.stringify([entry.id, normalize(entry)])),
 ];
 

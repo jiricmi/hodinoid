@@ -23,6 +23,11 @@ function backupOf(description: string, change: (backup: Json) => void = () => {}
   change(backup);
   return JSON.stringify(backup);
 }
+/** Gives the only Month of a Backup these Expenses and Deductions */
+const withExpenses = (...expensesAndDeductions: Json[]) => (backup: Json) =>
+  Object.assign(backup.months[0], { expensesAndDeductions });
+const fuel = { id: 'fuel', kind: 'expense', description: 'fuel', amount: '1240.00' };
+const advance = { id: 'advance', kind: 'deduction', description: 'advance', amount: '3000.00' };
 const emptied = (backup: Json) => Object.assign(backup, { months: [], entries: [] });
 
 const descriptions = (backup: Json | null) => backup && backup.entries.map((e: Json) => e.description);
@@ -268,6 +273,17 @@ describe('Restore from the folder in use', () => {
     expect(app.restores()).toBe(1);
   });
 
+  test('brings Expenses and Deductions back in the same order', async () => {
+    const parking = { ...fuel, id: 'parking', description: 'parking' };
+    const listed = [parking, advance, { ...fuel, note: 'not in the format' }];
+    const { app, files, folders, found } = await pickB({ current: backupOf('theirs', withExpenses(...listed)) });
+    expect(await app.restore(found, 'current')).toEqual({ ok: true });
+    await settle();
+    for (const data of [files.json('hodinoid.json'), folders.json('uri:b', CURRENT)]) {
+      expect(data.months[0].expensesAndDeductions).toEqual([parking, advance, fuel]);
+    }
+  });
+
   test('a damaged current file is reported, the previous one still works', async () => {
     const { app, files, folders } = await twoDays();
     folders.folders.get('uri:a')!.set(CURRENT, '{"formatVersion":2,"entr');
@@ -338,6 +354,26 @@ describe('what Restoring the previous Backup would lose for good', () => {
     const { found } = await pickB({ current: rated, previous: first }, { empty: true });
     expect(losses(found)).toEqual([null, theirs]);
   });
+
+  test('a single Expense or Deduction counts too, whatever differs in it', async () => {
+    for (const [current, previous] of [
+      [[fuel, advance], [fuel]],
+      [[fuel, advance], [advance]],
+      [[fuel], [{ ...fuel, kind: 'deduction' }]],
+      [[fuel], [{ ...fuel, description: 'train' }]],
+      [[fuel], [{ ...fuel, amount: '1250.00' }]],
+    ] as const) {
+      const [first, changed] = [previous, current].map((listed) => backupOf('same', withExpenses(...listed)));
+      const { found } = await pickB({ current: changed, previous: first }, { empty: true });
+      expect(losses(found)).toEqual([null, theirs]);
+    }
+  });
+
+  test('no Expense or Deduction is lost when the restored Backup has them all', async () => {
+    const [previous, current] = [[fuel, advance], [fuel]].map((listed) => backupOf('same', withExpenses(...listed)));
+    const { found } = await pickB({ current, previous }, { empty: true });
+    expect(losses(found)).toEqual([null, null]);
+  });
 });
 
 describe('a file that is not a valid Backup is never Restored', () => {
@@ -366,6 +402,24 @@ describe('a file that is not a valid Backup is never Restored', () => {
     ['a negative rate', (b) => (b.months[0].hourlyRate = '-1.00')],
     ['no rate at all', (b) => delete b.months[0].hourlyRate],
     ['an Invoiced mark that is text', (b) => (b.months[0].invoiced = 'no')],
+    ['no list of Expenses and Deductions', (b) => delete b.months[0].expensesAndDeductions],
+    ['an Expense that is nothing', (b) => b.months[0].expensesAndDeductions.push(null)],
+    ['an unknown kind', withExpenses({ ...fuel, kind: 'discount' })],
+    ['an Expense without an id', withExpenses({ ...fuel, id: undefined })],
+    ['an Expense without a Description', withExpenses({ ...fuel, description: ' ' })],
+    ['an Expense’s Description that is no text', withExpenses({ ...fuel, description: 5 })],
+    ['an Expense’s too long Description', withExpenses({ ...fuel, description: 'x'.repeat(101) })],
+    ['an amount that is a number', withExpenses({ ...fuel, amount: 1240 })],
+    ['an amount of zero', withExpenses({ ...fuel, amount: '0.00' })],
+    ['a negative amount', withExpenses({ ...advance, amount: '-3000.00' })],
+    ['an amount not in full', withExpenses({ ...fuel, amount: '1240' })],
+    ['no amount', withExpenses({ ...fuel, amount: null })],
+    ['an id used twice in a Month', withExpenses(fuel, { ...advance, id: 'fuel' })],
+    ['an id used in two Months', (b) => {
+      b.months.push({ ...b.months[0], month: '2026-12', expensesAndDeductions: [fuel] });
+      withExpenses(fuel)(b);
+    }],
+    ['an id shared with an Entry', (b) => withExpenses({ ...fuel, id: first(b).id })(b)],
     ['no Settings', (b) => delete b.settings],
     ['an unknown Language', (b) => (b.settings.language = 'de')],
     ['an unknown Currency', (b) => (b.settings.currency = 'GBP')],
