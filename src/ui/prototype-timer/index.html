@@ -1,0 +1,293 @@
+<!doctype html>
+<!--
+  PROTOTYPE, throwaway. Not part of the app.
+  Question (map "Timer", ticket "Where is the Timer started and how does a running one look?"):
+  where Start lives, where a running Timer shows, how its Description and start are edited, where Discard is.
+  Four variants (← / → or the pill at the bottom), each a clickable phone over the Month screen. In memory only.
+  An HTML mock instead of React Native, so it opens with a double-click and needs no APK.
+  Sizes in dp, colours and fonts from src/ui/theme.ts, layouts after MonthScreen, Calendar, DayEntries, BottomBar.
+  The form after Stop is only a stub: it has its own ticket.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PROTOTYPE: Timer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --page: #ddd6c8; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 20px 24px 96px; background: var(--page); font-family: Barlow, sans-serif; color: #1c1a16; }
+  body.dark { --page: #0e0e0d; color: #f4eee1; }
+  h1 { font: 700 22px 'Barlow Condensed'; margin: 0 0 10px; }
+  .toggles { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; align-items: center; font-size: 14px; }
+  .toggles button { font: 600 14px Barlow; padding: 6px 12px; border: 1px solid currentColor; background: none; color: inherit; border-radius: 4px; cursor: pointer; }
+  .toggles button.on { background: currentColor; }
+  .toggles button.on span { color: var(--page); }
+  .main { display: flex; gap: 32px; align-items: flex-start; flex-wrap: wrap; margin-top: 16px; }
+  .panel { width: 420px; font-size: 14px; line-height: 1.5; }
+  .panel h2 { font: 700 20px 'Barlow Condensed'; margin: 0 0 6px; }
+  .panel dt { font-weight: 700; margin-top: 6px; }
+  .panel dd { margin: 0; }
+  .panel pre { font: 13px/1.45 ui-monospace, monospace; white-space: pre-wrap; background: #8882; padding: 10px; }
+
+  .phone { position: relative; width: 411px; height: 880px; overflow: hidden; border-radius: 18px; box-shadow: 0 4px 18px #0004; display: flex; flex-direction: column;
+           background: var(--background); color: var(--text); font-family: Barlow; font-variant-numeric: tabular-nums; padding-top: 44px; user-select: none; }
+  .phone svg { display: block; flex: none; }
+  [data-act], [data-day], [data-wheel] { cursor: pointer; }
+  .top { display: flex; align-items: center; padding: 8px 6px 8px 16px; }
+  .title { flex: 1; font: 700 34px/48px 'Barlow Condensed'; white-space: nowrap; display: flex; gap: 6px; align-items: center; }
+  .todaylink { font: 700 19px 'Barlow Condensed'; color: var(--accent); padding: 12px 8px; }
+  .icon { width: 48px; height: 48px; display: grid; place-items: center; flex: none; }
+  .scroll { flex: 1; overflow-y: auto; scrollbar-width: none; }
+  .week { display: flex; gap: 4px; padding: 0 12px; }
+  .wd { flex: 1; text-align: center; font-size: 12px; font-weight: 600; color: var(--muted); padding-bottom: 5px; }
+  .room { height: 330px; }
+  .day { position: relative; flex: 1; height: 53px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; justify-content: space-between; }
+  .day.out { border: 0; }
+  .day.future { opacity: .5; }
+  .day.sel { background: var(--accent); color: var(--onAccent); border-color: transparent; }
+  .date { font: 500 13px 'Barlow Condensed'; color: var(--muted); padding: 2px 0 0 3px; }
+  .day.sel .date { color: inherit; } .day.now .date { font-weight: 700; } .day.now:not(.sel) .date { color: var(--text); }
+  .tot { font-family: 'Barlow Condensed'; line-height: 28px; text-align: center; }
+  .dot { position: absolute; top: 5px; right: 5px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
+  .day.sel .dot { background: var(--onAccent); }
+  .thick { height: 4px; margin: 0 14px; background: var(--text); }
+  .section { margin: 0 14px; padding: 10px 0 16px; }
+  .shead { display: flex; justify-content: space-between; font: 700 20px 'Barlow Condensed'; }
+  .row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .what { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .desc { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .times { font-size: 14px; color: var(--muted); }
+  .dur { font: 700 22px 'Barlow Condensed'; }
+  .adds { display: flex; gap: 26px; }
+  .add { display: flex; align-items: center; gap: 6px; min-height: 48px; color: var(--accent); font: 700 19px 'Barlow Condensed'; }
+  .row.timer .dur { color: var(--accent); }
+  .stopsq { width: 48px; height: 48px; display: grid; place-items: center; background: var(--accent); color: var(--onAccent); flex: none; }
+
+  .bar { flex: none; display: flex; align-items: center; gap: 6px; padding: 10px 14px 34px 6px; background: var(--accent); color: var(--onAccent); }
+  .totals { flex: 1; height: 60px; display: flex; flex-direction: column; justify-content: center; }
+  .bdur { font: 700 34px/36px 'Barlow Condensed'; } .bamt { font: 600 18px/24px 'Barlow Condensed'; }
+  .bbutton { min-height: 48px; padding: 0 16px; display: flex; align-items: center; gap: 8px; background: var(--onAccent); color: var(--accent); font: 700 19px 'Barlow Condensed'; }
+  .bbutton.quiet { background: none; color: var(--onAccent); box-shadow: inset 0 0 0 2px var(--onAccent); padding: 0 12px; }
+
+  /* B: strip over the bottom bar */
+  .strip { flex: none; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 14px; background: var(--raised); }
+  .strip.idle { justify-content: center; gap: 8px; color: var(--accent); font: 700 19px 'Barlow Condensed'; }
+  .strip.on { min-height: 64px; }
+  .strip .dur, .band .dur { font-size: 26px; }
+
+  /* D: band under the header */
+  .band { flex: none; background: var(--text); color: var(--background); margin-bottom: 8px; }
+  .bandrow { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 0 8px 0 16px; }
+  .band .times, .band .label { color: inherit; opacity: .7; }
+  .band .input { color: inherit; }
+  .bandedit { padding: 0 16px 8px; }
+  .band .delete { color: inherit; }
+  .band .wheel .n { color: inherit; }
+  .band .error { color: var(--errorFill); }
+
+  .backdrop { position: absolute; inset: 0; background: #000a; }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--background); border-top: 4px solid var(--accent); }
+  .sheader { display: flex; align-items: center; padding: 8px 4px 0 16px; }
+  .stitle { flex: 1; font: 700 30px 'Barlow Condensed'; }
+  .sbody { padding: 0 16px 44px; }
+  .big { font: 700 64px/72px 'Barlow Condensed'; text-align: center; }
+  .label { font-size: 14px; color: var(--muted); margin: 14px 0 4px; }
+  .input { width: 100%; font: 17px Barlow; color: var(--text); background: none; border: 0; border-bottom: 2px solid var(--line); padding: 8px 0; outline: none; border-radius: 0; }
+  .input:focus { border-color: var(--accent); }
+  .chips { display: flex; gap: 8px; margin-top: 10px; }
+  .chip { padding: 9px 12px; background: var(--raised); color: var(--text); font-size: 15px; }
+  .wheels { display: flex; align-items: center; justify-content: center; gap: 6px; font: 700 24px 'Barlow Condensed'; }
+  .wheel { text-align: center; width: 64px; }
+  .wheel .n { font: 500 20px/34px 'Barlow Condensed'; opacity: .45; }
+  .wheel .c { font: 700 28px/38px 'Barlow Condensed'; border-block: 2px solid var(--accent); }
+  .error { font-size: 14px; color: var(--error); text-align: center; min-height: 20px; margin-top: 4px; }
+  .button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; margin-top: 10px; background: var(--accent); color: var(--onAccent); font: 700 19px 'Barlow Condensed'; }
+  .button.off { opacity: .4; }
+  .delete { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; margin-top: 4px; color: var(--error); font: 700 19px 'Barlow Condensed'; }
+  .dialog { position: absolute; left: 24px; right: 24px; top: 320px; background: var(--background); color: var(--text); border-top: 4px solid var(--error); padding: 16px; }
+  .dtitle { font: 700 26px 'Barlow Condensed'; } .dtext { font-size: 15px; margin-top: 8px; }
+  .dbuttons { display: flex; gap: 8px; margin-top: 20px; }
+  .dbuttons div { flex: 1; min-height: 48px; display: grid; place-items: center; font: 700 19px 'Barlow Condensed'; background: var(--raised); }
+  .dbuttons .destructive { background: var(--error); color: var(--errorFill); }
+  .stub { background: var(--raised); color: var(--muted); text-align: center; padding: 12px; margin-top: 12px; font-size: 14px; }
+
+  .switcher { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; align-items: center; background: #111; color: #fff; border-radius: 999px; padding: 6px; box-shadow: 0 6px 24px #0008; font: 600 15px system-ui, sans-serif; z-index: 10; }
+  .switcher button { background: #333; color: #fff; border: 0; width: 36px; height: 36px; border-radius: 50%; font-size: 18px; cursor: pointer; }
+  .switcher span { min-width: 280px; text-align: center; }
+</style>
+</head>
+<body>
+<h1>PROTOTYPE: starting the Timer and seeing it run</h1>
+<div class="toggles">Timer:
+  <button data-scene="idle"><span>none</span></button><button data-scene="fresh"><span>just started</span></button>
+  <button data-scene="running"><span>1:47, described</span></button><button data-scene="long"><span>long Description</span></button>
+  <button data-scene="night"><span>since yesterday 23:10</span></button><button data-scene="over"><span>over 24 h</span></button></div>
+<div class="toggles">Look:
+  <button data-lang="cs"><span>Čeština</span></button><button data-lang="en"><span>English</span></button>
+  <button data-theme="light"><span>Light</span></button><button data-theme="dark"><span>Dark</span></button>
+  <button data-seconds="off"><span>1:47</span></button><button data-seconds="on"><span>1:47:23</span></button></div>
+<div class="main"><div class="phone" id="phone"></div><div class="panel" id="panel"></div></div>
+<div class="switcher"><button id="prev" aria-label="Previous variant">‹</button><span id="label"></span><button id="next" aria-label="Next variant">›</button></div>
+
+<script>
+const COLORS = {
+  light: { background: '#f3ede0', raised: '#e6dece', line: '#c9bfab', text: '#1c1a16', muted: '#625c50', accent: '#b03c0c', onAccent: '#fff8ec', error: '#a30f35', errorFill: '#ffdde3' },
+  dark: { background: '#1b1b1a', raised: '#2d2d2b', line: '#474743', text: '#f4eee1', muted: '#aaa598', accent: '#ff7038', onAccent: '#1b0a02', error: '#ffb3c1', errorFill: '#54182a' },
+};
+const TEXTS = {
+  cs: { wd: ['Po','Út','St','Čt','Pá','So','Ne'], months: { 11: 'Listopad 2026', 12: 'Prosinec 2026' }, today: 'Dnes', add: 'Přidat záznam', start: 'Začít měřit', timer: 'Měření',
+    from: 'od', none: 'Bez popisu', desc: 'Popis', begin: 'Začátek', stop: 'Zastavit', discard: 'Zahodit', cancel: 'Zrušit', ask: 'Zahodit měření?', lost: 'Naměřený čas se neuloží.',
+    future: 'Začátek nemůže být v budoucnu.', timesheet: 'Výkaz', amount: '78 225,00 Kč', only: 'Jen doba', save: 'Uložit', fresh: 'Nový záznam', stub: 'Formulář po zastavení řeší jiný ticket. Křížek = měření běží dál.' },
+  en: { wd: ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'], months: { 11: 'November 2026', 12: 'December 2026' }, today: 'Today', add: 'Add Entry', start: 'Start Timer', timer: 'Timer',
+    from: 'since', none: 'No Description', desc: 'Description', begin: 'Start', stop: 'Stop', discard: 'Discard', cancel: 'Cancel', ask: 'Discard the Timer?', lost: 'The measured time will not be saved.',
+    future: 'The start can’t be in the future.', timesheet: 'Timesheet', amount: 'CZK 78,225.00', only: 'Duration only', save: 'Save', fresh: 'New Entry', stub: 'The form after Stop is another ticket. Closing it = the Timer runs on.' },
+};
+const VARIANTS = [
+  { key: 'A', name: 'A row in the Day', start: '"▶ Start Timer" next to "+ Add Entry", on today only.', shows: 'As the last row of the Day it started on. Elsewhere only a dot on that Day in the calendar.', edit: 'Tap the row: a sheet with the Description and the start. Changes apply at once.', discard: 'In the sheet, under Stop.' },
+  { key: 'B', name: 'Strip over the bottom bar', start: 'The strip itself, always there, on every Month and Day.', shows: 'In the strip, on every Month and Day, with Stop.', edit: 'Tap the strip: the same sheet as in A.', discard: 'In the sheet, under Stop.' },
+  { key: 'C', name: 'Button in the bottom bar', start: '▶ next to Timesheet, on every Month and Day.', shows: 'The button turns into the running time. The Description shows only in the sheet.', edit: 'Tap the time: the same sheet. So Stop takes two taps.', discard: 'In the sheet, under Stop.' },
+  { key: 'D', name: 'Band under the header', start: '▶ in the header, left of the arrows, on every Month and Day.', shows: 'In a dark band under the header, on every Month and Day, with Stop. No band without a Timer.', edit: 'Tap the band: it unfolds in place, no sheet.', discard: 'In the unfolded band.' },
+];
+const ICONS = {
+  clock: '<path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 6v6l4 2"/>',
+  play: '<path d="M7 4v16l13-8z" fill="currentColor"/>', stop: '<path d="M6 6h12v12H6z" fill="currentColor"/>', plus: '<path d="M5 12h14M12 5v14"/>', left: '<path d="m15 18-6-6 6-6"/>', right: '<path d="m9 18 6-6-6-6"/>',
+  down: '<path d="m6 9 6 6 6-6"/>', close: '<path d="M18 6 6 18M6 6l12 12"/>', trash: '<path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>',
+  settings: '<path d="M10 5H3M12 19H3M14 3v4M16 17v4M21 12h-9M21 19h-5M21 5h-7M8 10v4M8 12H3"/>',
+};
+const icon = (n, s = 24) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6">${ICONS[n]}</svg>`;
+const params = new URLSearchParams(location.search);
+const state = { variant: 'A', scene: 'idle', lang: 'cs', theme: 'light', seconds: 'off', ...Object.fromEntries(params) };
+
+// Days as [month, day]; today is Tue 29 Dec 2026, the fake clock starts at 10:00:00 and runs
+const TOTALS = { 12: { 1: 255, 2: 330, 3: 195, 4: 90, 7: 420, 8: 315, 9: 390, 10: 105, 12: 210, 14: 255, 15: 405, 16: 210, 17: 120, 18: 360, 21: 180, 22: 75, 28: 270, 29: 135, 30: 150 }, 11: { 30: 240, 27: 300, 26: 90 } };
+const loaded = Date.now();
+const now = () => 36000 + Math.floor((Date.now() - loaded) / 1000); // seconds since today's midnight
+let timer, sel, open, asking, stopped, problem;
+function scene() {
+  sel = [12, 29]; open = asking = stopped = problem = false;
+  const cs = state.lang === 'cs';
+  timer = { idle: null, fresh: { start: now(), desc: '' }, running: { start: now() - 6443, desc: cs ? 'Server backend' : 'Server backend' },
+    long: { start: now() - 6443, desc: cs ? 'Oprava přihlašování a dlouhé ladění exportu výkazu do PDF' : 'Fixing the sign-in and a long debugging of the PDF export' },
+    night: { start: -3000, desc: 'Server backend' }, over: { start: 30600 - 86400, desc: '' } }[state.scene];
+}
+const t = () => TEXTS[state.lang];
+const esc = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+const two = (n) => String(n).padStart(2, '0');
+const hm = (min) => `${Math.floor(min / 60)}:${two(min % 60)}`;
+const elapsed = () => { const s = Math.max(0, now() - timer.start); return hm(Math.floor(s / 60)) + (state.seconds === 'on' ? ':' + two(s % 60) : ''); };
+const startDay = () => timer && [12, 29 + Math.floor(timer.start / 86400)];
+const startMin = () => Math.floor((((timer.start % 86400) + 86400) % 86400) / 60);
+const same = (a, b) => a && b && a[0] === b[0] && a[1] === b[1];
+// 1 Dec 2026 is a Tuesday, 1 Nov 2026 a Sunday
+const column = ([m, d]) => (d - 1 + (m === 12 ? 1 : 6)) % 7;
+const dayText = (day) => state.lang === 'cs' ? `${t().wd[column(day)].toLowerCase()} ${day[1]}. ${day[0]}.` : `${t().wd[column(day)]} ${day[1]} ${day[0] === 12 ? 'Dec' : 'Nov'}`;
+const since = () => `${t().from} ${same(startDay(), [12, 29]) ? '' : dayText(startDay()) + ' '}${two(Math.floor(startMin() / 60))}:${two(startMin() % 60)}`;
+const tick = () => `<span data-tick>${elapsed()}</span>`;
+const descText = () => `<div class="desc" data-desc>${esc(timer.desc || t().none)}</div>`;
+
+function calendar() {
+  const m = sel[0], lead = column([m, 1]), count = m === 12 ? 31 : 30;
+  const cells = [...Array(lead).fill(null), ...Array.from({ length: count }, (_, i) => i + 1)];
+  while (cells.length % 7) cells.push(null);
+  let out = '';
+  for (let i = 0; i < cells.length; i += 7) out += `<div class="week">${cells.slice(i, i + 7).map((d) => {
+    if (!d) return '<div class="day out"></div>';
+    const min = TOTALS[m][d] ?? 0, s = same(sel, [m, d]);
+    const [size, weight] = min <= 120 ? [16, 400] : min <= 240 ? [19, 600] : min <= 360 ? [22, 700] : [25, 700];
+    const dot = state.variant === 'A' && same(startDay(), [m, d]) ? '<div class="dot"></div>' : '';
+    return `<div class="day ${s ? 'sel' : ''} ${m === 12 && d === 29 ? 'now' : ''} ${m === 12 && d > 29 && !s ? 'future' : ''}" data-day="${m}-${d}"><div class="date">${d}</div>${dot}
+      ${min ? `<div class="tot" style="font-size:${size}px;font-weight:${weight};${!s && min > 240 ? 'color:var(--accent)' : ''}">${hm(min)}</div>` : ''}</div>`;
+  }).join('')}</div>`;
+  return `<div class="week">${t().wd.map((w) => `<div class="wd">${w}</div>`).join('')}</div><div class="room">${out}</div>`;
+}
+
+function dayEntries() {
+  const T = t(), isToday = same(sel, [12, 29]), min = TOTALS[sel[0]][sel[1]] ?? 0;
+  const entry = (d, times, len) => `<div class="row"><div class="what"><div class="desc">${d}</div><div class="times">${times}</div></div><div class="dur">${len}</div></div>`;
+  const rows = isToday ? entry('Speed: images', '08:00–09:30', '1:30') + entry('Team call', T.only, '0:45') : min ? entry('Server backend', T.only, hm(min)) : '';
+  const a = state.variant === 'A';
+  const running = a && timer && same(startDay(), sel) ? `<div class="row timer" data-act="open"><div class="what">${descText()}<div class="times">${since()}</div></div><div class="dur">${tick()}</div><div class="stopsq" data-act="stop">${icon('stop')}</div></div>` : '';
+  return `<div class="section"><div class="shead"><span>${isToday ? T.today + ', ' : ''}${dayText(sel)}</span><span>${min ? hm(min) : ''}</span></div>${rows}${running}
+    <div class="adds"><div class="add">${icon('plus', 20)}${T.add}</div>${a && isToday && !timer ? `<div class="add" data-act="start">${icon('play', 20)}${T.start}</div>` : ''}</div></div>`;
+}
+
+function editor() {
+  const T = t(), h = Math.floor(startMin() / 60), m = startMin() % 60;
+  const wheel = (v, max, by) => `<div class="wheel"><div class="n" data-wheel="${-by}">${two((v + max - 1) % max)}</div><div class="c">${two(v)}</div><div class="n" data-wheel="${by}">${two((v + 1) % max)}</div></div>`;
+  return `<div class="label">${T.desc}</div><input class="input" id="desc" value="${esc(timer.desc)}">
+    <div class="chips"><div class="chip" data-act="chip">Server backend</div><div class="chip" data-act="chip">Team call</div><div class="chip" data-act="chip">Speed: images</div></div>
+    <div class="label">${T.begin}${same(startDay(), [12, 29]) ? '' : ', ' + dayText(startDay())}</div><div class="wheels">${wheel(h, 24, 60)}:${wheel(m, 60, 1)}</div>
+    <div class="error">${problem ? T.future : ''}</div>`;
+}
+const sheet = (title, body) => `<div class="backdrop" data-act="close"></div><div class="sheet"><div class="sheader"><div class="stitle">${title}</div><div class="icon" data-act="close">${icon('close')}</div></div><div class="sbody">${body}</div></div>`;
+const discardLink = () => `<div class="delete" data-act="ask">${icon('trash', 20)}${t().discard}</div>`;
+
+function render() {
+  const T = t(), v = state.variant, phone = document.getElementById('phone');
+  document.body.classList.toggle('dark', state.theme === 'dark');
+  for (const [k, c] of Object.entries(COLORS[state.theme])) phone.style.setProperty('--' + k, c);
+  const y = phone.querySelector('.scroll')?.scrollTop ?? 0;
+  let html = `<div class="top"><div class="title">${T.months[sel[0]]}${icon('down')}</div>${same(sel, [12, 29]) ? '' : `<div class="todaylink" data-act="today">${T.today}</div>`}
+    ${v === 'D' && !timer ? `<div class="icon" style="color:var(--accent)" data-act="start">${icon('play')}</div>` : ''}
+    <div class="icon" data-act="nov">${icon('left')}</div><div class="icon" data-act="today">${icon('right')}</div></div>`;
+  if (v === 'D' && timer) html += `<div class="band"><div class="bandrow" data-act="toggle"><div class="what">${descText()}<div class="times">${since()}</div></div><div class="dur">${tick()}</div><div class="stopsq" data-act="stop">${icon('stop')}</div></div>
+    ${open ? `<div class="bandedit">${editor()}${discardLink()}</div>` : ''}</div>`;
+  html += `<div class="scroll">${calendar()}<div class="thick"></div>${dayEntries()}</div>`;
+  if (v === 'B') html += timer
+    ? `<div class="strip on" data-act="open"><div class="what">${descText()}<div class="times">${since()}</div></div><div class="dur">${tick()}</div><div class="stopsq" data-act="stop">${icon('stop')}</div></div>`
+    : `<div class="strip idle" data-act="start">${icon('play', 20)}${T.start}</div>`;
+  html += `<div class="bar"><div class="icon">${icon('settings')}</div><div class="totals"><div class="bdur">74:30</div><div class="bamt">${T.amount}</div></div>
+    ${v === 'C' ? (timer ? `<div class="bbutton quiet" data-act="open">${icon('clock', 20)}${tick()}</div>` : `<div class="bbutton quiet" data-act="start">${icon('play', 22)}</div>`) : ''}
+    <div class="bbutton">${T.timesheet}</div></div>`;
+  if (open && timer && v !== 'D') html += sheet(T.timer, `<div class="big">${tick()}</div>${editor()}<div class="button" data-act="stop">${icon('stop', 20)}${T.stop}</div>${discardLink()}`);
+  if (stopped) html += sheet(T.fresh, `<div class="label">${T.desc}</div><input class="input" id="desc" value="${esc(timer.desc)}"><div class="stub">${since()} · ${elapsed()}<br><br>${T.stub}</div><div class="button" data-act="save">${T.save}</div>${discardLink()}`);
+  if (asking) html += `<div class="backdrop" data-act="keep"></div><div class="dialog"><div class="dtitle">${T.ask}</div><div class="dtext">${T.lost}</div><div class="dbuttons"><div data-act="keep">${T.cancel}</div><div class="destructive" data-act="discard">${T.discard}</div></div></div>`;
+  phone.innerHTML = html;
+  phone.querySelector('.scroll').scrollTop = y;
+
+  const info = VARIANTS.find((x) => x.key === v);
+  document.getElementById('label').textContent = `${info.key} (${info.name})`;
+  document.getElementById('panel').innerHTML = `<h2>${info.key}: ${info.name}</h2><dl><dt>Start</dt><dd>${info.start}</dd><dt>A running Timer</dt><dd>${info.shows}</dd><dt>Editing</dt><dd>${info.edit}</dd><dt>Discard</dt><dd>${info.discard}</dd></dl>
+    <p>Try: another Day, the previous Month, a start in the future (the wheels move by tapping the number above or below).</p><pre id="dump"></pre>`;
+  dump();
+  for (const b of document.querySelectorAll('.toggles button')) { const [k, x] = Object.entries(b.dataset)[0]; b.classList.toggle('on', state[k] === x); }
+  history.replaceState(null, '', '?' + new URLSearchParams(state));
+}
+function dump() {
+  document.getElementById('dump').textContent = timer ? `Timer: ${since()}, ${elapsed()}\nDescription: ${timer.desc || '(none)'}\nDay on screen: ${dayText(sel)}` : `Timer: none\nDay on screen: ${dayText(sel)}`;
+}
+
+document.getElementById('phone').addEventListener('click', (e) => {
+  const el = e.target.closest('[data-act], [data-day], [data-wheel]');
+  if (!el) return;
+  if (el.dataset.day) sel = el.dataset.day.split('-').map(Number);
+  else if (el.dataset.wheel) {
+    // Within the start's own Day; a start in the future is refused
+    const day = Math.floor(timer.start / 86400), min = (startMin() + Number(el.dataset.wheel) + 1440) % 1440, next = day * 86400 + min * 60;
+    problem = next > now();
+    if (!problem) timer.start = next;
+  } else {
+    problem = false;
+    ({ start() { timer = { start: now(), desc: '' }; }, open() { open = true; }, toggle() { open = !open; }, close() { open = stopped = false; }, stop() { open = false; stopped = true; },
+      save() { timer = null; stopped = false; }, ask() { asking = true; }, keep() { asking = false; }, discard() { timer = null; open = stopped = asking = false; },
+      chip() { timer.desc = el.textContent; }, today() { sel = [12, 29]; }, nov() { sel = [11, 30]; } })[el.dataset.act]();
+  }
+  render();
+});
+document.getElementById('phone').addEventListener('input', (e) => {
+  timer.desc = e.target.value;
+  for (const d of document.querySelectorAll('[data-desc]')) d.textContent = timer.desc || t().none;
+  dump();
+});
+setInterval(() => { if (!timer) return; for (const el of document.querySelectorAll('[data-tick]')) el.textContent = elapsed(); dump(); }, 1000);
+function step(d) { const i = VARIANTS.findIndex((v) => v.key === state.variant); state.variant = VARIANTS[(i + d + VARIANTS.length) % VARIANTS.length].key; open = stopped = asking = false; render(); }
+document.getElementById('prev').onclick = () => step(-1);
+document.getElementById('next').onclick = () => step(1);
+addEventListener('keydown', (e) => { if (e.target.closest('input')) return; if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1); });
+for (const b of document.querySelectorAll('.toggles button')) b.onclick = () => { const [k, x] = Object.entries(b.dataset)[0]; state[k] = x; if (k === 'scene') scene(); render(); };
+scene(); render();
+</script>
+</body>
+</html>
