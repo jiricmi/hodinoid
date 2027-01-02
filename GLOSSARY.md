@@ -10,6 +10,10 @@ Each term is given Czech first, then English. Code uses the English term.
 One stretch of work, done or still ahead: a Day, a Description, and either a Time Range or a Duration. Its Day is at the latest the last one of the next Month. An Entry on a future Day is no different: it counts at once and is never confirmed.
 _Avoid_: Record, log, task, session, plan
 
+**Měření / Timer**:
+A running measurement of one stretch of work, from its start until it is saved as an Entry or discarded. At most one runs at a time. It is not an Entry yet, so it counts in no Month.
+_Avoid_: Stopwatch (stopky), tracking, session
+
 **Popis / Description**:
 A short free-text label of what the work, Expense or Deduction was, usually two or three words (e.g. "server backend", "factory visit", "fuel"). Required. Not picked from a list.
 _Avoid_: Task, note, title
