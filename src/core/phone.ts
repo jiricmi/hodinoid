@@ -1,5 +1,6 @@
 import type { Day } from './data';
 import { writeJson, type AppFiles } from './store';
+import { isTimer, type Timer } from './timer';
 
 export type EntryMode = 'timeRange' | 'duration';
 
@@ -29,6 +30,8 @@ export type PhoneState = {
   folderAsked: boolean;
   /** `null` while the Backup is off */
   backup: BackupRecord | null;
+  /** `null` while none runs */
+  timer: Timer | null;
 };
 
 const PHONE_FILE = 'phone.json';
@@ -43,6 +46,7 @@ export async function readPhoneState(files: AppFiles): Promise<PhoneState> {
     entryMode: stored?.entryMode === 'duration' ? 'duration' : 'timeRange',
     folderAsked: stored?.folderAsked === true,
     backup: typeof stored?.backup?.folder?.uri === 'string' ? stored.backup : null,
+    timer: isTimer(stored?.timer) ? stored.timer : null,
   };
 }
 
