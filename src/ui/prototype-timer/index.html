@@ -6,7 +6,8 @@
   Five variants (← / → or the pill at the bottom), each a clickable phone over the Month screen. In memory only.
   An HTML mock instead of React Native, so it opens with a double-click and needs no APK.
   Sizes in dp, colours and fonts from src/ui/theme.ts, layouts after MonthScreen, Calendar, DayEntries, BottomBar.
-  The form after Stop is only a stub: it has its own ticket.
+  Second question (ticket "How does the Entry form behave after Stop?"): three forms, the toggle "After Stop".
+  Times are rounded to 5 minutes, as if that were the step in Settings.
 -->
 <html lang="en">
 <head>
@@ -113,6 +114,25 @@
   .dbuttons .destructive { background: var(--error); color: var(--errorFill); }
   .stub { background: var(--raised); color: var(--muted); text-align: center; padding: 12px; margin-top: 12px; font-size: 14px; }
 
+  .segments { display: flex; background: var(--raised); }
+  .segments div { flex: 1; min-height: 44px; display: grid; place-items: center; font-size: 15px; cursor: pointer; }
+  .segments .on { background: var(--text); color: var(--background); font-weight: 700; }
+  .chip.on { background: var(--accent); color: var(--onAccent); font-weight: 700; }
+  .preview { text-align: center; font-size: 15px; color: var(--muted); min-height: 22px; margin-top: 6px; }
+  .preview b { font: 700 19px 'Barlow Condensed'; color: var(--text); }
+  .overlap { background: var(--warningFill); color: var(--warning); font-size: 14px; line-height: 20px; padding: 5px 12px; margin-top: 6px; }
+  .note { display: flex; gap: 8px; align-items: center; font-size: 14px; color: var(--muted); }
+  .measured { background: var(--text); color: var(--background); margin: 0 -16px; padding: 10px 16px; display: flex; align-items: baseline; justify-content: space-between; font-size: 15px; }
+  .measured b { font: 700 30px 'Barlow Condensed'; }
+  .two { display: flex; gap: 8px; margin-top: 8px; }
+  .two div { flex: 1; min-height: 48px; display: grid; place-items: center; background: var(--raised); font: 700 19px 'Barlow Condensed'; cursor: pointer; }
+  .two .red { color: var(--error); }
+  .summary { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; padding: 12px 0; border-block: 1px solid var(--line); cursor: pointer; }
+  .summary .r { font: 700 30px/34px 'Barlow Condensed'; }
+  .toast { position: absolute; left: 14px; right: 14px; bottom: 182px; background: var(--text); color: var(--background); padding: 14px 16px; font-size: 15px; }
+  .notif { position: absolute; left: 10px; right: 10px; top: 8px; background: #fff; color: #222; border-radius: 20px; padding: 12px 16px; box-shadow: 0 4px 20px #0006; font: 14px system-ui; }
+  .notif b { display: block; } .notif u { display: inline-block; margin-top: 10px; font-weight: 600; cursor: pointer; text-decoration: none; color: #1a56c4; }
+
   .switcher { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; align-items: center; background: #111; color: #fff; border-radius: 999px; padding: 6px; box-shadow: 0 6px 24px #0008; font: 600 15px system-ui, sans-serif; z-index: 10; }
   .switcher button { background: #333; color: #fff; border: 0; width: 36px; height: 36px; border-radius: 50%; font-size: 18px; cursor: pointer; }
   .switcher span { min-width: 280px; text-align: center; }
@@ -123,7 +143,10 @@
 <div class="toggles">Timer:
   <button data-scene="idle"><span>none</span></button><button data-scene="fresh"><span>just started</span></button>
   <button data-scene="running"><span>1:47, described</span></button><button data-scene="long"><span>long Description</span></button>
-  <button data-scene="night"><span>since yesterday 23:10</span></button><button data-scene="over"><span>over 24 h</span></button></div>
+  <button data-scene="night"><span>since yesterday 23:10</span></button><button data-scene="over"><span>over 24 h</span></button>
+  <button data-scene="overlap"><span>overlapping</span></button><button data-scene="other"><span>another form open + notification</span></button></div>
+<div class="toggles">After Stop:
+  <button data-form="1"><span>1 Entry form + note</span></button><button data-form="2"><span>2 Three plain choices</span></button><button data-form="3"><span>3 Short summary</span></button></div>
 <div class="toggles">Look:
   <button data-lang="cs"><span>Čeština</span></button><button data-lang="en"><span>English</span></button>
   <button data-theme="light"><span>Light</span></button><button data-theme="dark"><span>Dark</span></button>
@@ -133,16 +156,18 @@
 
 <script>
 const COLORS = {
-  light: { background: '#f3ede0', raised: '#e6dece', line: '#c9bfab', text: '#1c1a16', muted: '#625c50', accent: '#b03c0c', onAccent: '#fff8ec', error: '#a30f35', errorFill: '#ffdde3' },
-  dark: { background: '#1b1b1a', raised: '#2d2d2b', line: '#474743', text: '#f4eee1', muted: '#aaa598', accent: '#ff7038', onAccent: '#1b0a02', error: '#ffb3c1', errorFill: '#54182a' },
+  light: { background: '#f3ede0', raised: '#e6dece', line: '#c9bfab', text: '#1c1a16', muted: '#625c50', accent: '#b03c0c', onAccent: '#fff8ec', error: '#a30f35', errorFill: '#ffdde3', warning: '#574c00', warningFill: '#fbf1a9' },
+  dark: { background: '#1b1b1a', raised: '#2d2d2b', line: '#474743', text: '#f4eee1', muted: '#aaa598', accent: '#ff7038', onAccent: '#1b0a02', error: '#ffb3c1', errorFill: '#54182a', warning: '#f7e463', warningFill: '#3d3a12' },
 };
 const TEXTS = {
   cs: { wd: ['Po','Út','St','Čt','Pá','So','Ne'], months: { 11: 'Listopad 2026', 12: 'Prosinec 2026' }, today: 'Dnes', add: 'Přidat záznam', start: 'Začít měřit', timer: 'Měření',
     from: 'od', none: 'Bez popisu', desc: 'Popis', begin: 'Začátek', stop: 'Zastavit', discard: 'Zahodit', cancel: 'Zrušit', ask: 'Zahodit měření?', lost: 'Naměřený čas se neuloží.',
-    future: 'Začátek nemůže být v budoucnu.', timesheet: 'Výkaz', amount: '78 225,00 Kč', only: 'Jen doba', save: 'Uložit', fresh: 'Nový záznam', stub: 'Formulář po zastavení řeší jiný ticket. Křížek = měření běží dál.' },
+    future: 'Začátek nemůže být v budoucnu.', timesheet: 'Výkaz', amount: '78 225,00 Kč', only: 'Jen doba', save: 'Uložit', fresh: 'Nový záznam', yesterday: 'Včera', other: 'Jiný den', time: 'Čas', range: 'Od – do', end: 'Konec', dur: 'Doba', same: 'Konec je stejný jako začátek.', needDesc: 'Vyplň popis.', needEnd: 'Měří se přes 24 hodin. Zadej konec.',
+    overlaps: 'Překrývá se s (uložit jde i tak):', note: 'Měření běží dál, dokud záznam neuložíš.', measured: 'Naměřeno', goOn: 'Měřit dál', toast: 'Měření běží dál', enterEnd: 'zadej konec', overnight: (a, b, c) => `Končí ${a} v ${b}, počítá se ke dni ${c}` },
   en: { wd: ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'], months: { 11: 'November 2026', 12: 'December 2026' }, today: 'Today', add: 'Add Entry', start: 'Start Timer', timer: 'Timer',
     from: 'since', none: 'No Description', desc: 'Description', begin: 'Start', stop: 'Stop', discard: 'Discard', cancel: 'Cancel', ask: 'Discard the Timer?', lost: 'The measured time will not be saved.',
-    future: 'The start can’t be in the future.', timesheet: 'Timesheet', amount: 'CZK 78,225.00', only: 'Duration only', save: 'Save', fresh: 'New Entry', stub: 'The form after Stop is another ticket. Closing it = the Timer runs on.' },
+    future: 'The start can’t be in the future.', timesheet: 'Timesheet', amount: 'CZK 78,225.00', only: 'Duration only', save: 'Save', fresh: 'New Entry', yesterday: 'Yesterday', other: 'Other', time: 'Time', range: 'From – to', end: 'End', dur: 'Duration', same: 'The end is the same as the start.', needDesc: 'Enter a Description.', needEnd: 'Running for over 24 hours. Enter the end.',
+    overlaps: 'Overlaps (you can still save):', note: 'The Timer runs on until you save the Entry.', measured: 'Measured', goOn: 'Keep running', toast: 'The Timer runs on', enterEnd: 'enter the end', overnight: (a, b, c) => `Ends ${a} at ${b}, counts for ${c}` },
 };
 const VARIANTS = [
   { key: 'A', name: 'A row in the Day', start: '"▶ Start Timer" next to "+ Add Entry", on today only.', shows: 'As the last row of the Day it started on. Elsewhere only a dot on that Day in the calendar.', edit: 'Tap the row: a sheet with the Description and the start. Changes apply at once.', discard: 'In the sheet, under Stop.' },
@@ -159,19 +184,24 @@ const ICONS = {
 };
 const icon = (n, s = 24) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6">${ICONS[n]}</svg>`;
 const params = new URLSearchParams(location.search);
-const state = { variant: 'A', scene: 'idle', lang: 'cs', theme: 'light', seconds: 'off', ...Object.fromEntries(params) };
+const state = { variant: 'E', form: '1', scene: 'idle', lang: 'cs', theme: 'light', seconds: 'off', ...Object.fromEntries(params) };
 
 // Days as [month, day]; today is Tue 29 Dec 2026, the fake clock starts at 10:00:00 and runs
 const TOTALS = { 12: { 1: 255, 2: 330, 3: 195, 4: 90, 7: 420, 8: 315, 9: 390, 10: 105, 12: 210, 14: 255, 15: 405, 16: 210, 17: 120, 18: 360, 21: 180, 22: 75, 28: 270, 29: 135, 30: 150 }, 11: { 30: 240, 27: 300, 26: 90 } };
 const loaded = Date.now();
 const now = () => 36000 + Math.floor((Date.now() - loaded) / 1000); // seconds since today's midnight
-let timer, sel, open, asking, stopped, problem;
+let timer, sel, open, asking, stopped, problem, f, other, toast, saved;
+const FORMS = {
+  1: ['The usual Entry form', 'Today\'s form filled in, with a one-line note under the title.', '✕ closes it, the Timer runs on. The note says so.', 'A link under Save, where a stored Entry has Delete.', 'Yes, From – to / Duration only.', 'The end shows "--:--", Save is off.'],
+  2: ['Three plain choices', 'A dark line on top with what was measured, unrounded.', 'No ✕: a button "Keep running" says it.', 'A button next to "Keep running".', 'No, always From – to. The Day can\'t be changed either.', 'The end shows "--:--", Save is off.'],
+  3: ['Short summary', 'Only the Description and one line with the times; a tap on it unfolds the wheels.', '✕ closes it, then a short message "The Timer runs on".', 'A link under Save.', 'No. The Day can\'t be changed either.', 'The wheels are unfolded at once, the end shows "--:--".'],
+};
 function scene() {
-  sel = [12, 29]; open = asking = stopped = problem = false;
+  sel = [12, 29]; open = asking = stopped = problem = toast = false; f = null; saved = []; other = state.scene === 'other';
   const cs = state.lang === 'cs';
   timer = { idle: null, fresh: { start: now(), desc: '' }, running: { start: now() - 6443, desc: cs ? 'Server backend' : 'Server backend' },
     long: { start: now() - 6443, desc: cs ? 'Oprava přihlašování a dlouhé ladění exportu výkazu do PDF' : 'Fixing the sign-in and a long debugging of the PDF export' },
-    night: { start: -3000, desc: 'Server backend' }, over: { start: 30600 - 86400, desc: '' } }[state.scene];
+    night: { start: -3000, desc: 'Server backend' }, over: { start: 30600 - 86400, desc: '' }, overlap: { start: 27000, desc: 'Server backend' }, other: { start: now() - 6443, desc: 'Server backend' } }[state.scene];
 }
 const t = () => TEXTS[state.lang];
 const esc = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -207,10 +237,11 @@ function calendar() {
 function dayEntries() {
   const T = t(), isToday = same(sel, [12, 29]), min = TOTALS[sel[0]][sel[1]] ?? 0;
   const entry = (d, times, len) => `<div class="row"><div class="what"><div class="desc">${d}</div><div class="times">${times}</div></div><div class="dur">${len}</div></div>`;
-  const rows = isToday ? entry('Speed: images', '08:00–09:30', '1:30') + entry('Team call', T.only, '0:45') : min ? entry('Server backend', T.only, hm(min)) : '';
+  const rows = isToday ? entry('Speed: images', '06:30–08:00', '1:30') + entry('Team call', T.only, '0:45') : min ? entry('Server backend', T.only, hm(min)) : '';
+  const mine = saved.filter((e) => same(e.day, sel)).map((e) => entry(esc(e.desc), e.times, hm(e.len))).join('');
   const a = state.variant === 'A';
   const running = a && timer && same(startDay(), sel) ? `<div class="row timer" data-act="open"><div class="what">${descText()}<div class="times">${since()}</div></div><div class="dur">${tick()}</div><div class="stopsq" data-act="stop">${icon('stop')}</div></div>` : '';
-  return `<div class="section"><div class="shead"><span>${isToday ? T.today + ', ' : ''}${dayText(sel)}</span><span>${min ? hm(min) : ''}</span></div>${rows}${running}
+  return `<div class="section"><div class="shead"><span>${isToday ? T.today + ', ' : ''}${dayText(sel)}</span><span>${min ? hm(min) : ''}</span></div>${rows}${mine}${running}
     <div class="adds"><div class="add">${icon('plus', 20)}${T.add}</div>${(a || state.variant === 'E') && isToday && !timer ? `<div class="add" data-act="start">${icon('play', 20)}${T.start}</div>` : ''}</div></div>`;
 }
 
@@ -224,6 +255,39 @@ function editor() {
 }
 const sheet = (title, body) => `<div class="backdrop" data-act="close"></div><div class="sheet"><div class="sheader"><div class="stitle">${title}</div><div class="icon" data-act="close">${icon('close')}</div></div><div class="sbody">${body}</div></div>`;
 const discardLink = () => `<div class="delete" data-act="ask">${icon('trash', 20)}${t().discard}</div>`;
+
+const clock = (min) => `${two(Math.floor(min / 60))}:${two(min % 60)}`;
+function stop() {
+  const to5 = (sec) => Math.round(sec / 300) * 5, a = to5(timer.start), b = Math.max(to5(now()), a + 5), over = now() - timer.start >= 86400;
+  const mod = (x) => ((x % 1440) + 1440) % 1440;
+  f = { day: 29 + Math.floor(a / 1440), start: mod(a), end: over ? null : mod(b), fallback: mod(b), mode: 'range', min: over ? 480 : b - a, unfolded: over, exact: elapsed(), since: since() };
+}
+const length = () => f.mode === 'only' ? f.min : f.end === null ? null : (f.end - f.start + 1440) % 1440;
+const canSave = () => timer.desc.trim() !== '' && length() > 0;
+function stopForm() {
+  const T = t(), n = state.form, len = length();
+  const wheel = (key, v, max, by) => v === null ? `<div class="wheel"><div class="n" data-fw="${key}:0">··</div><div class="c" data-fw="${key}:0">--</div><div class="n" data-fw="${key}:0">··</div></div>`
+    : `<div class="wheel"><div class="n" data-fw="${key}:${-by}">${two((v + max - 1) % max)}</div><div class="c">${two(v)}</div><div class="n" data-fw="${key}:${by}">${two((v + 1) % max)}</div></div>`;
+  const pair = (key) => wheel(key, f[key] === null ? null : Math.floor(f[key] / 60), 24, 60) + ':' + wheel(key, f[key] === null ? null : f[key] % 60, 60, 5);
+  const day = [12, f.day], endDay = [12, f.day + 1];
+  const wheels = `<div class="wheels" style="margin-top:10px">${f.mode === 'range' ? pair('start') + '<span style="padding:0 6px">–</span>' + pair('end') : pair('min')}</div>`;
+  const overnight = f.mode === 'range' && f.end !== null && f.end < f.start ? `<div class="preview" style="color:var(--text)">${T.overnight(dayText(endDay), clock(f.end), dayText(day))}</div>` : '';
+  const errors = (f.mode === 'range' && f.end === null ? `<div class="error">${T.needEnd}</div>` : len === 0 ? `<div class="error">${T.same}</div>` : '');
+  const from = (f.day - 29) * 1440 + f.start;
+  const overlap = f.mode === 'range' && len && from < 480 && from + len > 390 ? `<div class="overlap"><b>${T.overlaps}</b><br>${f.day === 29 ? '' : dayText([12, 29]) + ' '}06:30–08:00 Speed: images</div>` : '';
+  const desc = `<div class="label">${T.desc}</div><input class="input" id="desc" value="${esc(timer.desc)}"><div class="chips"><div class="chip" data-act="chip">Server backend</div><div class="chip" data-act="chip">Team call</div><div class="chip" data-act="chip">Speed: images</div></div>`;
+  const total = `<div class="preview">${f.mode === 'range' && len ? `${T.dur} <b>${hm(len)}</b>` : ''}</div>`;
+  const save = `<div class="button ${canSave() ? '' : 'off'}" id="save" data-act="save">${T.save}</div>`;
+  if (n === '1') return sheet(T.fresh, `<div class="note">${icon('clock', 18)}${T.note}</div>
+    <div class="chips">${[[29, T.today], [28, T.yesterday]].map(([d, x]) => `<div class="chip ${f.day === d ? 'on' : ''}" data-fday="${d}">${x}</div>`).join('')}<div class="chip">${T.other}</div></div>
+    ${desc}<div class="label">${T.time}</div><div class="segments"><div class="${f.mode === 'range' ? 'on' : ''}" data-mode="range">${T.range}</div><div class="${f.mode === 'only' ? 'on' : ''}" data-mode="only">${T.only}</div></div>
+    ${wheels}${errors}${total}${overnight}${overlap}${save}${discardLink()}`);
+  if (n === '2') return sheet(T.fresh, `<div class="measured"><span>${T.measured}<br>${f.since}</span><b>${f.exact}</b></div>
+    ${desc}<div class="label">${T.time}, ${dayText(day)}</div>${wheels}${errors}${total}${overnight}${overlap}${save}
+    <div class="two"><div data-act="close">${T.goOn}</div><div class="red" data-act="ask">${T.discard}</div></div>`).replace(/<div class="icon" data-act="close">.*?<\/svg><\/div>/, '<div class="icon"></div>');
+  return sheet(T.fresh, `${desc}<div class="summary" data-act="unfold"><div><div class="times">${dayText(day)}</div><div class="r">${clock(f.start)} – ${f.end === null ? '--:--' : clock(f.end)}</div></div><div style="display:flex;align-items:center;gap:8px"><div class="r" style="color:var(--accent)">${len ? hm(len) : ''}</div>${icon('down')}</div></div>
+    ${f.unfolded ? wheels : ''}${errors}${overnight}${overlap}${save}${discardLink()}`);
+}
 
 function render() {
   const T = t(), v = state.variant, phone = document.getElementById('phone');
@@ -243,7 +307,10 @@ function render() {
     ${v === 'C' ? (timer ? `<div class="bbutton quiet" data-act="open">${icon('clock', 20)}${tick()}</div>` : `<div class="bbutton quiet" data-act="start">${icon('play', 22)}</div>`) : ''}
     <div class="bbutton">${T.timesheet}</div></div>`;
   if (open && timer && v !== 'D') html += sheet(T.timer, `<div class="big">${tick()}</div>${editor()}<div class="button" data-act="stop">${icon('stop', 20)}${T.stop}</div>${discardLink()}`);
-  if (stopped) html += sheet(T.fresh, `<div class="label">${T.desc}</div><input class="input" id="desc" value="${esc(timer.desc)}"><div class="stub">${since()} · ${elapsed()}<br><br>${T.stub}</div><div class="button" data-act="save">${T.save}</div>${discardLink()}`);
+  if (other) html += sheet(T.fresh, `<div class="label">${T.desc}</div><input class="input" value="${state.lang === 'cs' ? 'Rozepsaný záznam' : 'A half-written Entry'}" readonly><div class="stub" style="height:260px"></div><div class="button">${T.save}</div>`);
+  if (other && timer && !stopped) html += `<div class="notif"><b>${esc(timer.desc || T.timer)}</b>${tick()}<br><u data-act="stop">${T.stop}</u></div>`;
+  if (stopped) html += stopForm();
+  if (toast) html += `<div class="toast">${T.toast}</div>`;
   if (asking) html += `<div class="backdrop" data-act="keep"></div><div class="dialog"><div class="dtitle">${T.ask}</div><div class="dtext">${T.lost}</div><div class="dbuttons"><div data-act="keep">${T.cancel}</div><div class="destructive" data-act="discard">${T.discard}</div></div></div>`;
   phone.innerHTML = html;
   phone.querySelector('.scroll').scrollTop = y;
@@ -251,6 +318,7 @@ function render() {
   const info = VARIANTS.find((x) => x.key === v);
   document.getElementById('label').textContent = `${info.key} (${info.name})`;
   document.getElementById('panel').innerHTML = `<h2>${info.key}: ${info.name}</h2><dl><dt>Start</dt><dd>${info.start}</dd><dt>A running Timer</dt><dd>${info.shows}</dd><dt>Editing</dt><dd>${info.edit}</dd><dt>Discard</dt><dd>${info.discard}</dd></dl>
+    <h2>After Stop ${state.form}: ${FORMS[state.form][0]}</h2><dl>${['Look', 'Closing without saving', 'Discard', 'Duration only', 'Over 24 hours'].map((k, i) => `<dt>${k}</dt><dd>${FORMS[state.form][i + 1]}</dd>`).join('')}</dl>
     <p>Try: another Day, the previous Month, a start in the future (the wheels move by tapping the number above or below).</p><pre id="dump"></pre>`;
   dump();
   for (const b of document.querySelectorAll('.toggles button')) { const [k, x] = Object.entries(b.dataset)[0]; b.classList.toggle('on', state[k] === x); }
@@ -261,9 +329,13 @@ function dump() {
 }
 
 document.getElementById('phone').addEventListener('click', (e) => {
-  const el = e.target.closest('[data-act], [data-day], [data-wheel]');
+  const el = e.target.closest('[data-act], [data-day], [data-wheel], [data-fw], [data-fday], [data-mode]');
   if (!el) return;
+  toast = false;
   if (el.dataset.day) sel = el.dataset.day.split('-').map(Number);
+  else if (el.dataset.fday) f.day = Number(el.dataset.fday);
+  else if (el.dataset.mode) { f.mode = el.dataset.mode; if (f.mode === 'only' && f.end !== null) f.min = length() || f.min; }
+  else if (el.dataset.fw) { const [k, by] = el.dataset.fw.split(':'); f[k] = f[k] === null ? f.fallback : (f[k] + Number(by) + 1440) % 1440; }
   else if (el.dataset.wheel) {
     // Within the start's own Day; a start in the future is refused
     const day = Math.floor(timer.start / 86400), min = (startMin() + Number(el.dataset.wheel) + 1440) % 1440, next = day * 86400 + min * 60;
@@ -271,14 +343,21 @@ document.getElementById('phone').addEventListener('click', (e) => {
     if (!problem) timer.start = next;
   } else {
     problem = false;
-    ({ start() { timer = { start: now(), desc: '' }; }, open() { open = true; }, toggle() { open = !open; }, close() { open = stopped = false; }, stop() { open = false; stopped = true; },
-      save() { timer = null; stopped = false; }, ask() { asking = true; }, keep() { asking = false; }, discard() { timer = null; open = stopped = asking = false; },
+    ({ start() { timer = { start: now(), desc: '' }; }, open() { open = true; }, toggle() { open = !open; }, unfold() { f.unfolded = !f.unfolded; },
+      close() { if (stopped) { toast = state.form === '3'; stopped = false; } else if (open) open = false; else other = false; }, stop() { open = false; stop(); stopped = true; },
+      save() {
+        if (!canSave()) return;
+        saved.push({ day: [12, f.day], desc: timer.desc, len: length(), times: f.mode === 'only' ? t().only : `${clock(f.start)}–${clock(f.end)}` });
+        sel = [12, f.day]; timer = null; stopped = false;
+      }, ask() { asking = true; }, keep() { asking = false; }, discard() { timer = null; open = stopped = asking = false; },
       chip() { timer.desc = el.textContent; }, today() { sel = [12, 29]; }, nov() { sel = [11, 30]; } })[el.dataset.act]();
   }
   render();
 });
 document.getElementById('phone').addEventListener('input', (e) => {
+  if (e.target.id !== 'desc') return;
   timer.desc = e.target.value;
+  document.getElementById('save')?.classList.toggle('off', !canSave());
   for (const d of document.querySelectorAll('[data-desc]')) d.textContent = timer.desc || t().none;
   dump();
 });
@@ -287,7 +366,7 @@ function step(d) { const i = VARIANTS.findIndex((v) => v.key === state.variant);
 document.getElementById('prev').onclick = () => step(-1);
 document.getElementById('next').onclick = () => step(1);
 addEventListener('keydown', (e) => { if (e.target.closest('input')) return; if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1); });
-for (const b of document.querySelectorAll('.toggles button')) b.onclick = () => { const [k, x] = Object.entries(b.dataset)[0]; state[k] = x; if (k === 'scene') scene(); render(); };
+for (const b of document.querySelectorAll('.toggles button')) b.onclick = () => { const [k, x] = Object.entries(b.dataset)[0]; state[k] = x; if (k === 'scene') scene(); if (k === 'form' && timer) { stop(); stopped = true; open = false; } render(); };
 scene(); render();
 </script>
 </body>
