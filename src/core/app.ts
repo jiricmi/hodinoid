@@ -4,7 +4,7 @@ import {
 } from './backup';
 import { dayOf, isDay, isMonth, lastDayOf, monthAfter, monthOf, weeksOf } from './calendar';
 import { emptyData, isEmpty, type Data, type Day, type Entry, type EntryTime, type ExpenseOrDeduction, type Kind, type Month, type MonthId, type Settings, type Time } from './data';
-import { findProblems, findTimeProblem, normalize, type EntryDraft, type EntryProblem } from './entry';
+import { findDescriptionProblem, findProblems, findTimeProblem, normalize, type EntryDraft, type EntryProblem } from './entry';
 import { amountForHours, amountToInvoice, parseAmount } from './money';
 import {
   findExpenseOrDeductionProblems, isSameExpenseOrDeduction, normalizeExpenseOrDeduction,
@@ -18,6 +18,7 @@ import { recentDescriptions } from './recentDescriptions';
 import { makeQueue, type Queue } from './queue';
 import { readData, readDayStart, writeData, writeDayStart, type AppFiles } from './store';
 import { endDayOf, minutesOf } from './time';
+import { timerView, type Timer, type TimerView } from './timer';
 import { headerLines, MAX_HEADER_LINES, timesheetFileName, timesheetHtml } from './timesheet';
 import { openUndo } from './undo';
 
@@ -107,6 +108,10 @@ export type Change =
 
 export type InvoicedResult = { ok: true } | { ok: false; reason: 'monthNotOpened' | 'notStored' };
 
+export type StartTimerResult = { ok: true } | { ok: false; reason: 'notStored' };
+
+export type TimerResult = { ok: true } | { ok: false; reason: 'timerNotRunning' | 'notStored' };
+
 export type HeaderProblem = 'timesheetHeaderTooLong';
 
 export type SettingsResult = { ok: true } | { ok: false; reason: 'invalid' | 'notStored' };
@@ -185,6 +190,17 @@ export type App = {
   /** Adds a new Entry, or with an `id` replaces everything but the UUID of a stored one */
   saveEntry(draft: EntryDraft, id?: string): Promise<SaveResult>;
   deleteEntry(id: string): Promise<DeleteResult>;
+
+  /** The running Timer, `null` when there is none. Its running time follows the clock, without calling subscribers. */
+  timer(): TimerView | null;
+  /** From now, without a Description. Changes nothing while one runs. */
+  startTimer(): Promise<StartTimerResult>;
+  /** What keeps the Description as typed out of an Entry; an empty one is fine while the Timer runs */
+  checkTimerDescription(description: string): 'descriptionTooLong' | null;
+  /** Takes any Description, kept as typed */
+  changeTimer(changed: Partial<Pick<Timer, 'description'>>): Promise<TimerResult>;
+  /** Ends the Timer without an Entry */
+  discardTimer(): Promise<TimerResult>;
 
   /** What is wrong with the draft; empty when it can be saved */
   checkExpenseOrDeduction(draft: ExpenseOrDeductionDraft): ExpenseOrDeductionProblem[];
@@ -320,6 +336,25 @@ export async function openApp({ files, folders, clock, newId, phoneLanguage }: E
       data = next;
       notify();
       void backUp();
+      return { ok: true };
+    });
+  }
+
+  /** Unlike what `remember` stores, the Timer moves on only once the file is written */
+  function storeTimer<R extends string = never>(
+    change: (timer: Timer | null) => Timer | null | R,
+  ): Promise<{ ok: true } | { ok: false; reason: R | 'notStored' }> {
+    return enqueue(async () => {
+      const timer = change(phone.timer);
+      if (typeof timer === 'string') return { ok: false, reason: timer };
+      if (timer === phone.timer) return { ok: true };
+      try {
+        await writePhoneState(files, { ...phone, timer });
+      } catch {
+        return { ok: false, reason: 'notStored' };
+      }
+      phone = { ...phone, timer };
+      notify();
       return { ok: true };
     });
   }
@@ -589,6 +624,20 @@ export async function openApp({ files, folders, clock, newId, phoneLanguage }: E
           ? { ...data, entries: data.entries.filter((entry) => entry.id !== id) }
           : 'entryNotFound',
       ),
+
+    timer: () => phone.timer && timerView(phone.timer, clock()),
+
+    async startTimer() {
+      const start = now();
+      return storeTimer<never>((timer) => timer ?? ({ start, description: '', entryId: newId() }));
+    },
+
+    checkTimerDescription: (description) =>
+      findDescriptionProblem(description.trim()) === 'descriptionTooLong' ? 'descriptionTooLong' : null,
+
+    changeTimer: (changed) => storeTimer((timer) => (timer ? { ...timer, ...changed } : 'timerNotRunning')),
+
+    discardTimer: () => storeTimer((timer) => (timer ? null : 'timerNotRunning')),
 
     checkExpenseOrDeduction,
 
