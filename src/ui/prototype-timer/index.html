@@ -7,6 +7,7 @@
   An HTML mock instead of React Native, so it opens with a double-click and needs no APK.
   Sizes in dp, colours and fonts from src/ui/theme.ts, layouts after MonthScreen, Calendar, DayEntries, BottomBar.
   Second question (ticket "How does the Entry form behave after Stop?"): three forms, the toggle "After Stop".
+  Verdict: variant E with form 3.
   Times are rounded to 5 minutes, as if that were the step in Settings.
 -->
 <html lang="en">
@@ -194,7 +195,7 @@ let timer, sel, open, asking, stopped, problem, f, other, toast, saved;
 const FORMS = {
   1: ['The usual Entry form', 'Today\'s form filled in, with a one-line note under the title.', '✕ closes it, the Timer runs on. The note says so.', 'A link under Save, where a stored Entry has Delete.', 'Yes, From – to / Duration only.', 'The end shows "--:--", Save is off.'],
   2: ['Three plain choices', 'A dark line on top with what was measured, unrounded.', 'No ✕: a button "Keep running" says it.', 'A button next to "Keep running".', 'No, always From – to. The Day can\'t be changed either.', 'The end shows "--:--", Save is off.'],
-  3: ['Short summary', 'Only the Description and one line with the times; a tap on it unfolds the wheels.', '✕ closes it, then a short message "The Timer runs on".', 'A link under Save.', 'No. The Day can\'t be changed either.', 'The wheels are unfolded at once, the end shows "--:--".'],
+  3: ['Short summary', 'Only the Description and one line with the times; a tap on it unfolds the Day and the wheels.', '✕ closes it, then a short message "The Timer runs on".', 'A link under Save.', 'No, always From – to.', 'The wheels are unfolded at once, the end shows "--:--".'],
 };
 function scene() {
   sel = [12, 29]; open = asking = stopped = problem = toast = false; f = null; saved = []; other = state.scene === 'other';
@@ -271,6 +272,7 @@ function stopForm() {
   const pair = (key) => wheel(key, f[key] === null ? null : Math.floor(f[key] / 60), 24, 60) + ':' + wheel(key, f[key] === null ? null : f[key] % 60, 60, 5);
   const day = [12, f.day], endDay = [12, f.day + 1];
   const wheels = `<div class="wheels" style="margin-top:10px">${f.mode === 'range' ? pair('start') + '<span style="padding:0 6px">–</span>' + pair('end') : pair('min')}</div>`;
+  const days = `<div class="chips">${[[29, T.today], [28, T.yesterday]].map(([d, x]) => `<div class="chip ${f.day === d ? 'on' : ''}" data-fday="${d}">${x}</div>`).join('')}<div class="chip">${T.other}</div></div>`;
   const overnight = f.mode === 'range' && f.end !== null && f.end < f.start ? `<div class="preview" style="color:var(--text)">${T.overnight(dayText(endDay), clock(f.end), dayText(day))}</div>` : '';
   const errors = (f.mode === 'range' && f.end === null ? `<div class="error">${T.needEnd}</div>` : len === 0 ? `<div class="error">${T.same}</div>` : '');
   const from = (f.day - 29) * 1440 + f.start;
@@ -279,14 +281,14 @@ function stopForm() {
   const total = `<div class="preview">${f.mode === 'range' && len ? `${T.dur} <b>${hm(len)}</b>` : ''}</div>`;
   const save = `<div class="button ${canSave() ? '' : 'off'}" id="save" data-act="save">${T.save}</div>`;
   if (n === '1') return sheet(T.fresh, `<div class="note">${icon('clock', 18)}${T.note}</div>
-    <div class="chips">${[[29, T.today], [28, T.yesterday]].map(([d, x]) => `<div class="chip ${f.day === d ? 'on' : ''}" data-fday="${d}">${x}</div>`).join('')}<div class="chip">${T.other}</div></div>
+    ${days}
     ${desc}<div class="label">${T.time}</div><div class="segments"><div class="${f.mode === 'range' ? 'on' : ''}" data-mode="range">${T.range}</div><div class="${f.mode === 'only' ? 'on' : ''}" data-mode="only">${T.only}</div></div>
     ${wheels}${errors}${total}${overnight}${overlap}${save}${discardLink()}`);
   if (n === '2') return sheet(T.fresh, `<div class="measured"><span>${T.measured}<br>${f.since}</span><b>${f.exact}</b></div>
     ${desc}<div class="label">${T.time}, ${dayText(day)}</div>${wheels}${errors}${total}${overnight}${overlap}${save}
     <div class="two"><div data-act="close">${T.goOn}</div><div class="red" data-act="ask">${T.discard}</div></div>`).replace(/<div class="icon" data-act="close">.*?<\/svg><\/div>/, '<div class="icon"></div>');
   return sheet(T.fresh, `${desc}<div class="summary" data-act="unfold"><div><div class="times">${dayText(day)}</div><div class="r">${clock(f.start)} – ${f.end === null ? '--:--' : clock(f.end)}</div></div><div style="display:flex;align-items:center;gap:8px"><div class="r" style="color:var(--accent)">${len ? hm(len) : ''}</div>${icon('down')}</div></div>
-    ${f.unfolded ? wheels : ''}${errors}${overnight}${overlap}${save}${discardLink()}`);
+    ${f.unfolded ? days + wheels : ''}${errors}${overnight}${overlap}${save}${discardLink()}`);
 }
 
 function render() {
