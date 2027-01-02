@@ -1,0 +1,159 @@
+<!doctype html>
+<!--
+  PROTOTYPE, throwaway. Not part of the app.
+  Question (map "Timer", ticket "What does the Timer's notification say and when does it come back?"):
+  how the notification's texts look in the shade and on the lock screen.
+  Six variants (← / → or the pill at the bottom).
+  A-C: Android's standard template, the app picks just the texts, the icon and its colour.
+  D, E: the app's own layout inside Android's frame (DecoratedCustomViewStyle). F: a Live Update, Android 16+.
+  All only approximated here. Verdict: variant E.
+-->
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<title>PROTOTYPE: Timer notification</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 20px 24px 96px; background: #ddd6c8; color: #1c1a16; font-family: Roboto, system-ui, sans-serif; }
+  h1 { font-size: 21px; margin: 0 0 12px; }
+  h2 { font-size: 15px; margin: 0 0 8px; }
+  .toggles { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; align-items: center; font-size: 14px; }
+  .toggles b { min-width: 92px; }
+  .toggles button { font: 600 13px system-ui; padding: 6px 12px; border: 1px solid #1c1a16; background: none; color: #1c1a16; border-radius: 4px; cursor: pointer; }
+  .toggles button.on { background: #1c1a16; color: #ddd6c8; }
+  .main { display: flex; gap: 28px; flex-wrap: wrap; margin-top: 18px; align-items: flex-start; }
+  .phone { width: 400px; height: 560px; border-radius: 26px; overflow: hidden; padding: 14px 12px; box-shadow: 0 4px 18px #0004;
+    --card: #fff; --fg: #1b1b1f; --dim: #5e5e66; --chip: #e7e6ec; --link: #b03c0c; background: linear-gradient(160deg, #aebfd0, #d9cfc4); color: #1b1b1f; }
+  .dark .phone { --card: #2b2b30; --fg: #eeeef2; --dim: #b4b3bc; --chip: #44444b; --link: #ff7038; background: linear-gradient(160deg, #10151c, #2a2320); color: #eeeef2; }
+  .status { display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 500; padding: 0 8px 14px; }
+  .status svg { vertical-align: -2px; margin-left: 6px; }
+  .cap { font-size: 12px; margin: 14px 8px 6px; opacity: .8; }
+  .card { background: var(--card); color: var(--fg); border-radius: 24px; padding: 14px 14px 14px 12px; display: flex; gap: 12px; cursor: pointer; }
+  .app { width: 32px; height: 32px; border-radius: 50%; background: #b03c0c; display: grid; place-items: center; flex: none; }
+  .body { flex: 1; min-width: 0; }
+  .head { font-size: 12px; color: var(--dim); line-height: 18px; font-variant-numeric: tabular-nums; }
+  .line { display: flex; gap: 6px; align-items: baseline; }
+  .t { font-size: 14px; font-weight: 500; line-height: 20px; }
+  .one { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .clock { font-size: 12px; color: var(--dim); flex: none; font-variant-numeric: tabular-nums; }
+  .x { font-size: 14px; color: var(--dim); line-height: 20px; }
+  .exp { width: 24px; height: 20px; border-radius: 10px; background: var(--chip); display: grid; place-items: center; font-size: 11px; flex: none; }
+  .stop { display: inline-block; margin: 12px 0 0 -8px; padding: 8px; font-size: 14px; font-weight: 600; color: var(--link); cursor: pointer; }
+  .big { text-align: center; font-size: 76px; font-weight: 300; line-height: 84px; margin-top: 34px; }
+  .date { text-align: center; font-size: 15px; margin-bottom: 52px; }
+  .panel { width: 330px; font-size: 14px; line-height: 1.5; }
+  .panel pre { background: #0001; padding: 10px; white-space: pre-wrap; font-size: 12.5px; }
+  .mid { align-items: center; }
+  .huge { font-size: 26px; font-weight: 500; line-height: 30px; font-variant-numeric: tabular-nums; flex: none; }
+  .huge.xl { font-size: 40px; line-height: 46px; }
+  .btn { background: var(--link); color: var(--card); font-size: 14px; font-weight: 600; border-radius: 18px; padding: 9px 16px; flex: none; cursor: pointer; }
+  .wide { display: block; text-align: center; border-radius: 22px; padding: 12px; margin-top: 12px; }
+  .pill { background: #b03c0c; color: #fff; border-radius: 12px; padding: 3px 9px; font-variant-numeric: tabular-nums; margin-left: 6px; }
+  .pill svg { margin: 0 4px 0 0; }
+  .gone { text-align: center; padding: 20px; font-size: 14px; opacity: .8; }
+  .switcher { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; align-items: center; background: #111; color: #fff; border-radius: 999px; padding: 6px; font: 600 14px system-ui; }
+  .switcher button { background: #333; color: #fff; border: 0; width: 36px; height: 36px; border-radius: 50%; font-size: 18px; cursor: pointer; }
+  .switcher span { min-width: 300px; text-align: center; }
+</style>
+</head>
+<body>
+<h1>PROTOTYPE: the Timer's notification</h1>
+<div id="toggles"></div>
+<div class="main" id="main"></div>
+<div class="switcher"><button data-step="-1" aria-label="Previous variant">‹</button><span id="label"></span><button data-step="1" aria-label="Next variant">›</button></div>
+<script>
+const VARIANTS = { A: 'Description only', B: 'Description + since', C: '"Timer running" + Description', D: 'Big time, Stop at hand', E: 'Time over Description, wide Stop', F: 'Live Update, time in the status bar' };
+const NOTES = {
+  std: "Android's standard look: the size and place of the time can't be changed.",
+  D: 'Own layout: the time is big and Stop works without expanding. More Kotlin and XML; to be checked on the phone.',
+  E: 'Own layout: the time first, the Description under it; expanded, Stop is a wide button. More Kotlin and XML; to be checked on the phone.',
+  F: "Android's standard look, plus the time in the status bar, always in sight. Newer Android 16+ only, elsewhere it looks like A. One more permission; not seen working yet.",
+};
+const SCENES = {
+  running: { label: '1:47, described', s: 6443, cs: 'server backend', en: 'server backend', since: '08:12' },
+  none: { label: 'no Description', s: 1394, since: '09:36' },
+  long: { label: 'long Description', s: 11105, cs: 'návštěva továrny, úprava linky a zaškolení obsluhy na nové verzi', en: 'factory visit, line changes and training the operators on the new version', since: '06:54' },
+  over: { label: 'over 24 h', s: 93607, cs: 'server backend', en: 'server backend', since: '07:59' },
+  back: { label: 'clock set back before start', s: null, cs: 'server backend', en: 'server backend', since: '11:30' },
+};
+const TEXT = { cs: { run: 'Měření běží', stop: 'Zastavit', since: 'od', date: 'pondělí 28. prosince' }, en: { run: 'Timer running', stop: 'Stop', since: 'since', date: 'Monday, December 28' } };
+const OPTIONS = {
+  scene: Object.fromEntries(Object.entries(SCENES).map(([k, v]) => [k, v.label])),
+  hide: { off: 'content shown', on: 'sensitive content hidden' },
+  lang: { cs: 'Čeština', en: 'English' }, theme: { light: 'Light', dark: 'Dark' },
+};
+const NAMES = { scene: 'Timer', hide: 'Lock screen', lang: 'Language', theme: 'Theme' };
+const q = new URLSearchParams(location.search);
+const st = { variant: 'A', scene: 'running', hide: 'off', lang: 'cs', theme: 'light', open: true, lockOpen: false, gone: false, last: '-' };
+for (const k of ['variant', 'scene', 'hide', 'lang', 'theme']) if (q.has(k)) st[k] = q.get(k);
+const t0 = Date.now();
+const H = '<svg width="18" height="18" viewBox="22 14 52 68"><path d="M30 22h12v21h12V22h12v52H54V54H42v20H30z" fill="COLOR"/></svg>';
+const pad = (n) => String(n).padStart(2, '0');
+// As Android formats it: MM:SS under an hour, then H:MM:SS, hours just grow
+function clock() {
+  const s0 = SCENES[st.scene].s; if (s0 === null) return '';
+  const s = s0 + Math.floor((Date.now() - t0) / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
+  return h ? `${h}:${pad(m)}:${pad(s % 60)}` : `${pad(m)}:${pad(s % 60)}`;
+}
+function texts(hidden) {
+  const t = TEXT[st.lang], sc = SCENES[st.scene], d = hidden ? undefined : sc[st.lang];
+  if (hidden) return { title: t.run, text: '' };
+  if (st.variant === 'B') return { title: d || t.run, text: `${t.since} ${sc.since}` };
+  if (st.variant === 'C') return { title: t.run, text: d || '' };
+  return { title: d || t.run, text: '' };
+}
+function card(open, act, hidden) {
+  const { title, text } = texts(hidden), c = clock(), tick = '<span data-clock>' + c + '</span>';
+  const icon = `<div class="app">${H.replace('COLOR', '#fff')}</div>`;
+  return open
+    ? `<div class="card" data-act="${act}">${icon}<div class="body"><div class="head">Hodinoid${c ? ' · ' + tick : ''}</div><div class="t">${title}</div>${text ? `<div class="x">${text}</div>` : ''}<span class="stop" data-act="stop">${TEXT[st.lang].stop}</span></div><div class="exp">▲</div></div>`
+    : `<div class="card" data-act="${act}">${icon}<div class="body"><div class="line"><span class="t one">${title}</span>${c ? `<span class="clock">· ${tick}</span>` : ''}</div>${text ? `<div class="x one">${text}</div>` : ''}</div><div class="exp">▼</div></div>`;
+}
+function own(open, act, hidden) {
+  const { title } = texts(hidden), c = clock(), stop = TEXT[st.lang].stop;
+  const icon = `<div class="app">${H.replace('COLOR', '#fff')}</div>`, exp = `<div class="exp">${open ? '▲' : '▼'}</div>`;
+  const big = (x) => c ? `<div class="huge ${x}" data-clock>${c}</div>` : '';
+  if (st.variant === 'D') return open
+    ? `<div class="card" data-act="${act}">${icon}<div class="body"><div class="head">Hodinoid</div><div class="line" style="align-items:center;gap:12px"><div class="body">${big('xl')}<div class="t">${title}</div></div><span class="btn" data-act="stop">${stop}</span></div></div>${exp}</div>`
+    : `<div class="card mid" data-act="${act}">${icon}${big('')}<div class="body t one">${title}</div><span class="btn" data-act="stop">${stop}</span>${exp}</div>`;
+  return open
+    ? `<div class="card" data-act="${act}">${icon}<div class="body"><div class="head">Hodinoid</div>${big('xl')}<div class="t">${title}</div><span class="btn wide" data-act="stop">${stop}</span></div>${exp}</div>`
+    : `<div class="card mid" data-act="${act}">${icon}<div class="body">${big('')}<div class="x one">${title}</div></div>${exp}</div>`;
+}
+const draw = (...a) => 'DE'.includes(st.variant) ? own(...a) : card(...a);
+function render() {
+  document.body.className = st.theme;
+  document.getElementById('toggles').innerHTML = Object.entries(OPTIONS).map(([k, o]) => `<div class="toggles"><b>${NAMES[k]}</b>${Object.entries(o).map(([v, l]) => `<button data-set="${k}" data-v="${v}" class="${st[k] === v ? 'on' : ''}">${l}</button>`).join('')}</div>`).join('')
+    + `<div class="toggles"><b>Try</b><button data-act="swipe">swipe it away</button><button data-act="return">return to the app</button></div>`;
+  const small = st.gone ? '' : H.replace('COLOR', 'currentColor').replace(/"18"/g, '"14"');
+  const chip = st.variant === 'F' && !st.gone && clock() ? `<span class="pill">${small}<span data-clock>${clock()}</span></span>` : small;
+  const status = `<div class="status"><span>10:00 ${chip}</span><span>84 %</span></div>`;
+  const gone = '<div class="gone">(swiped away; the Timer runs on)</div>', hidden = st.hide === 'on';
+  document.getElementById('main').innerHTML = `
+    <div><h2>Notification shade</h2><div class="phone">${status}${st.gone ? gone : `<div class="cap">collapsed</div>${draw(false, 'app')}<div class="cap">expanded</div>${draw(true, 'app')}`}</div></div>
+    <div><h2>Lock screen (tap the card to expand)</h2><div class="phone">${status}<div class="big">10:00</div><div class="date">${TEXT[st.lang].date}</div>${st.gone ? gone : draw(st.lockOpen, 'lock', hidden)}</div></div>
+    <div class="panel"><h2>State</h2><pre>${JSON.stringify({ variant: st.variant, title: texts().title, text: texts().text || null, onLockScreen: texts(hidden), showing: !st.gone, lastAction: st.last }, null, 2)}</pre>
+      ${NOTES[st.variant] || NOTES.std} The seconds always show. Real phones differ a little by manufacturer.</div>`;
+  document.getElementById('label').textContent = `${st.variant}: ${VARIANTS[st.variant]}`;
+  const u = new URLSearchParams(); for (const k of ['variant', 'scene', 'hide', 'lang', 'theme']) u.set(k, st[k]);
+  try { history.replaceState(null, '', '?' + u); } catch {}
+}
+function step(n) { const k = Object.keys(VARIANTS); st.variant = k[(k.indexOf(st.variant) + n + k.length) % k.length]; render(); }
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-set],[data-act],[data-step]'); if (!el) return;
+  const { set, v, act, step: n } = el.dataset;
+  if (n) return step(+n);
+  if (set) st[set] = v;
+  if (act === 'lock') st.lockOpen = !st.lockOpen;
+  if (act === 'app') st.last = 'opens the app';
+  if (act === 'stop') st.last = 'Stop: opens the app on the filled-in form; the notification stays until it is saved or discarded';
+  if (act === 'swipe') { st.gone = true; st.last = 'swiped away'; }
+  if (act === 'return') { st.last = st.gone ? 'returned to the app: posted again, silently' : 'returned to the app: nothing changes'; st.gone = false; }
+  render();
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1); });
+setInterval(() => document.querySelectorAll('[data-clock]').forEach((x) => { x.textContent = clock(); }), 1000);
+render();
+</script>
+</body>
+</html>
