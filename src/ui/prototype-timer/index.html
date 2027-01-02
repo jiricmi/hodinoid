@@ -3,7 +3,7 @@
   PROTOTYPE, throwaway. Not part of the app.
   Question (map "Timer", ticket "Where is the Timer started and how does a running one look?"):
   where Start lives, where a running Timer shows, how its Description and start are edited, where Discard is.
-  Four variants (← / → or the pill at the bottom), each a clickable phone over the Month screen. In memory only.
+  Five variants (← / → or the pill at the bottom), each a clickable phone over the Month screen. In memory only.
   An HTML mock instead of React Native, so it opens with a double-click and needs no APK.
   Sizes in dp, colours and fonts from src/ui/theme.ts, layouts after MonthScreen, Calendar, DayEntries, BottomBar.
   The form after Stop is only a stub: it has its own ticket.
@@ -149,6 +149,7 @@ const VARIANTS = [
   { key: 'B', name: 'Strip over the bottom bar', start: 'The strip itself, always there, on every Month and Day.', shows: 'In the strip, on every Month and Day, with Stop.', edit: 'Tap the strip: the same sheet as in A.', discard: 'In the sheet, under Stop.' },
   { key: 'C', name: 'Button in the bottom bar', start: '▶ next to Timesheet, on every Month and Day.', shows: 'The button turns into the running time. The Description shows only in the sheet.', edit: 'Tap the time: the same sheet. So Stop takes two taps.', discard: 'In the sheet, under Stop.' },
   { key: 'D', name: 'Band under the header', start: '▶ in the header, left of the arrows, on every Month and Day.', shows: 'In a dark band under the header, on every Month and Day, with Stop. No band without a Timer.', edit: 'Tap the band: it unfolds in place, no sheet.', discard: 'In the unfolded band.' },
+  { key: 'E', name: 'Start from A, strip from B', start: '"▶ Start Timer" next to "+ Add Entry", on today only.', shows: 'In a strip over the bottom bar, on every Month and Day, with Stop. No strip without a Timer.', edit: 'Tap the strip: the same sheet as in A.', discard: 'In the sheet, under Stop.' },
 ];
 const ICONS = {
   clock: '<path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 6v6l4 2"/>',
@@ -210,7 +211,7 @@ function dayEntries() {
   const a = state.variant === 'A';
   const running = a && timer && same(startDay(), sel) ? `<div class="row timer" data-act="open"><div class="what">${descText()}<div class="times">${since()}</div></div><div class="dur">${tick()}</div><div class="stopsq" data-act="stop">${icon('stop')}</div></div>` : '';
   return `<div class="section"><div class="shead"><span>${isToday ? T.today + ', ' : ''}${dayText(sel)}</span><span>${min ? hm(min) : ''}</span></div>${rows}${running}
-    <div class="adds"><div class="add">${icon('plus', 20)}${T.add}</div>${a && isToday && !timer ? `<div class="add" data-act="start">${icon('play', 20)}${T.start}</div>` : ''}</div></div>`;
+    <div class="adds"><div class="add">${icon('plus', 20)}${T.add}</div>${(a || state.variant === 'E') && isToday && !timer ? `<div class="add" data-act="start">${icon('play', 20)}${T.start}</div>` : ''}</div></div>`;
 }
 
 function editor() {
@@ -235,7 +236,7 @@ function render() {
   if (v === 'D' && timer) html += `<div class="band"><div class="bandrow" data-act="toggle"><div class="what">${descText()}<div class="times">${since()}</div></div><div class="dur">${tick()}</div><div class="stopsq" data-act="stop">${icon('stop')}</div></div>
     ${open ? `<div class="bandedit">${editor()}${discardLink()}</div>` : ''}</div>`;
   html += `<div class="scroll">${calendar()}<div class="thick"></div>${dayEntries()}</div>`;
-  if (v === 'B') html += timer
+  if (v === 'B' || (v === 'E' && timer)) html += timer
     ? `<div class="strip on" data-act="open"><div class="what">${descText()}<div class="times">${since()}</div></div><div class="dur">${tick()}</div><div class="stopsq" data-act="stop">${icon('stop')}</div></div>`
     : `<div class="strip idle" data-act="start">${icon('play', 20)}${T.start}</div>`;
   html += `<div class="bar"><div class="icon">${icon('settings')}</div><div class="totals"><div class="bdur">74:30</div><div class="bamt">${T.amount}</div></div>
