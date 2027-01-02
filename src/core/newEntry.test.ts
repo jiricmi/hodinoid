@@ -6,11 +6,11 @@ const YESTERDAY = '2026-12-27';
 const at = (hours: number, minutes: number) => new Date(2026, 11, 28, hours, minutes);
 const range = (day: string, start: string, end: string) => ({ day, description: 'meeting', start, end });
 
-test('on a Day without Time Ranges the start is 8:00, the end an hour later, the Duration 1:00', async () => {
+test('on a Day without Time Ranges the start is 9:00, the end an hour later, the Duration 1:00', async () => {
   const { app } = await startApp();
   await app.saveEntry({ day: YESTERDAY, description: 'call', minutes: 30 });
 
-  expect(app.newEntry(YESTERDAY)).toMatchObject({ start: '08:00', end: '09:00', minutes: 60 });
+  expect(app.newEntry(YESTERDAY)).toMatchObject({ start: '09:00', end: '10:00', minutes: 60 });
 });
 
 test('the start is the latest end among the Time Ranges of that Day', async () => {
@@ -30,14 +30,14 @@ test('Time Ranges crossing midnight are left out of the default start', async ()
   await app.saveEntry(range('2026-12-26', '22:00', '00:00'));
 
   expect(app.newEntry(YESTERDAY)).toMatchObject({ start: '23:00', end: '00:00' });
-  expect(app.newEntry('2026-12-26')).toMatchObject({ start: '08:00', end: '09:00' });
+  expect(app.newEntry('2026-12-26')).toMatchObject({ start: '09:00', end: '10:00' });
 });
 
 test('today the end is now rounded down to the time step', async () => {
   const { app, clock } = await startApp();
   clock.now = at(18, 24);
-  expect(app.newEntry(TODAY)).toMatchObject({ start: '08:00', end: '18:20' });
-  expect(app.newEntry(YESTERDAY)).toMatchObject({ start: '08:00', end: '09:00' });
+  expect(app.newEntry(TODAY)).toMatchObject({ start: '09:00', end: '18:20' });
+  expect(app.newEntry(YESTERDAY)).toMatchObject({ start: '09:00', end: '10:00' });
 });
 
 test('today the end is an hour after the start unless now is at least one step after it', async () => {
@@ -47,9 +47,9 @@ test('today the end is an hour after the start unless now is at least one step a
     return app.newEntry(TODAY).end;
   };
 
-  expect(endAt(6, 30)).toBe('09:00');
-  expect(endAt(8, 4)).toBe('09:00');
-  expect(endAt(8, 5)).toBe('08:05');
+  expect(endAt(6, 30)).toBe('10:00');
+  expect(endAt(9, 4)).toBe('10:00');
+  expect(endAt(9, 5)).toBe('09:05');
 
   // From 8:02, 8:05 is less than a step away
   await app.saveEntry(range(TODAY, '07:00', '08:02'));
@@ -59,7 +59,7 @@ test('today the end is an hour after the start unless now is at least one step a
 
 test('a future Day has the same defaults as any other', async () => {
   const { app } = await startApp();
-  expect(app.newEntry('2027-01-15')).toMatchObject({ start: '08:00', end: '09:00', minutes: 60 });
+  expect(app.newEntry('2027-01-15')).toMatchObject({ start: '09:00', end: '10:00', minutes: 60 });
   await app.saveEntry(range('2027-01-15', '10:00', '12:30'));
   expect(app.newEntry('2027-01-15')).toMatchObject({ start: '12:30', end: '13:30' });
   expect(app.recentDescriptions('')).toEqual(['meeting']);
