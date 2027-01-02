@@ -12,15 +12,17 @@ type Props = {
   headingRef: Ref<HostInstance> | null;
   onAdd: () => void;
   onEdit: (id: string) => void;
+  onStartTimer: () => void;
 };
 
-/** A Day: its Entries and "+ Add Entry". Memoized for swipes. */
+/** A Day: its Entries, "+ Add Entry", and on today "▶ Start Timer" while none runs. Memoized for swipes. */
 export const DayEntries = memo(function DayEntries({
-  day: { day, totalMinutes, entries }, headingRef, onAdd, onEdit,
+  day: { day, totalMinutes, entries }, headingRef, onAdd, onEdit, onStartTimer,
 }: Props) {
   const t = useTexts();
   const colors = useColors();
-  const today = useApp().today() === day;
+  const app = useApp();
+  const today = app.today() === day;
 
   return (
     <View style={styles.section}>
@@ -52,10 +54,18 @@ export const DayEntries = memo(function DayEntries({
           </Text>
         </Pressable>
       ))}
-      <Pressable accessibilityRole="button" onPress={onAdd} style={styles.add}>
-        <Icon name="plus" size={18} color={colors.accent} />
-        <Text style={[styles.addText, { color: colors.accent }]}>{t.addEntry}</Text>
-      </Pressable>
+      <View style={styles.adds}>
+        <Pressable accessibilityRole="button" onPress={onAdd} style={styles.add}>
+          <Icon name="plus" size={18} color={colors.accent} />
+          <Text style={[styles.addText, { color: colors.accent }]}>{t.addEntry}</Text>
+        </Pressable>
+        {today && !app.timer() && (
+          <Pressable accessibilityRole="button" onPress={onStartTimer} style={styles.add}>
+            <Icon name="play" size={18} color={colors.accent} />
+            <Text style={[styles.addText, { color: colors.accent }]}>{t.startTimer}</Text>
+          </Pressable>
+        )}
+      </View>
     </View>
   );
 });
@@ -96,6 +106,7 @@ const styles = StyleSheet.create({
   times: { ...fonts.running, fontSize: 14 },
   superscript: { ...fonts.running, fontSize: 10, lineHeight: 12, fontWeight: '600', paddingLeft: 1 },
   duration: { ...fonts.condensed, fontSize: 22, fontWeight: '700' },
+  adds: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 26 },
   add: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 48 },
   addText: { ...fonts.condensed, fontSize: 19, fontWeight: '700' },
 });

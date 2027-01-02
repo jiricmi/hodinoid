@@ -1,4 +1,4 @@
-import type { Currency, Day, ExpenseOrDeduction, MonthId } from '../core';
+import type { Currency, Day, ExpenseOrDeduction, MonthId, TimerView } from '../core';
 import { dayOf, weekdayOf } from '../core/calendar';
 import { signedAmount } from '../core/money';
 import type { Texts } from './index';
@@ -14,6 +14,10 @@ export const formatMonth = (t: Texts, month: MonthId) =>
 /** `2026-12-28` → `Mon 28 Dec` */
 export const formatDay = (t: Texts, day: Day) =>
   t.day(weekdayOf(day), Number(day.slice(8)), Number(day.slice(5, 7)));
+
+/** When a Timer started: `08:12`, or `Mon 28 Dec 08:12` when it wasn't today */
+export const formatStart = (t: Texts, { day, start }: Pick<TimerView, 'day' | 'start'>, today: Day) =>
+  day === today ? start : `${formatDay(t, day)} ${start}`;
 
 /** `2026-12-28T17:20:00Z` → `Mon 28 Dec 18:20`, in the phone's time zone */
 export function formatMoment(t: Texts, moment: string) {

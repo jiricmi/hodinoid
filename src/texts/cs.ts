@@ -93,6 +93,14 @@ export const cs: Texts = {
   overlapping: 'překrývá se',
   overlaps: 'Překrývá se s (uložit jde i tak):',
 
+  timer: 'Měření',
+  startTimer: 'Začít měřit',
+  noDescription: 'Bez popisu',
+  since: (start) => `od ${start}`,
+  discard: 'Zahodit',
+  discardTimer: 'Zahodit měření?',
+  discardTimerExplained: 'Naměřený čas se neuloží.',
+
   dayInvalid: 'Takový den neexistuje.',
   dayTooLate: 'Záznam může být nejpozději na konci příštího měsíce.',
   descriptionMissing: 'Vyplň popis.',
