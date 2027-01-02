@@ -6,7 +6,7 @@ import { isOvernight, minutesOf, minutesOfTime, timeOf } from './time';
 /** The form's times in both modes; only those of its `mode` are saved */
 export type FormTimes = { mode: EntryMode; start: Time; end: Time; minutes: number };
 
-const DEFAULT_START: Time = '08:00';
+const DEFAULT_START: Time = '09:00';
 const DEFAULT_MINUTES = 60;
 
 /** What the times of a new Entry on `day` start at */
