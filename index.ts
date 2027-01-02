@@ -1,4 +1,4 @@
 import { registerRootComponent } from 'expo';
-import { Root } from './src/ui/Root';
+import { Prototype } from './src/ui/prototype-timer/Notification';
 
-registerRootComponent(Root);
+registerRootComponent(Prototype);

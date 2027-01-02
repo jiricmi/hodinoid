@@ -1,0 +1,13 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+  <Chronometer android:id="@+id/time" style="@style/TextAppearance.Compat.Notification.Title"
+    android:layout_width="wrap_content" android:layout_height="wrap_content"
+    android:includeFontPadding="false" android:textSize="40sp" android:fontFeatureSettings="tnum" />
+  <TextView android:id="@+id/description" style="@style/TextAppearance.Compat.Notification"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:maxLines="3" android:ellipsize="end" />
+  <TextView android:id="@+id/stop"
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="44dp"
+    android:layout_marginTop="12dp" android:background="@drawable/timer_stop" android:gravity="center"
+    android:textColor="@color/timer_on_accent" android:textSize="14sp" android:textStyle="bold" />
+</LinearLayout>

@@ -1,0 +1,15 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'hodinoid.timernotification'
+version = '1.0.0'
+
+android {
+  namespace "hodinoid.timernotification"
+}
+
+dependencies {
+  implementation 'androidx.core:core-ktx:1.18.0'
+}
