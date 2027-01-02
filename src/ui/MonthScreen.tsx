@@ -9,6 +9,7 @@ import {
   type ScrollViewInstance,
   StyleSheet,
   Text,
+  ToastAndroid,
   useWindowDimensions,
   View,
 } from 'react-native';
@@ -29,6 +30,8 @@ import { MonthList } from './MonthList';
 import { Blends, Pages, usePagers, type Direction, type Kind } from './pagers';
 import { SettingsSheet } from './SettingsSheet';
 import { SplashClock, type SplashParts } from './splashClock';
+import { TimerSheet } from './TimerSheet';
+import { TimerStrip } from './TimerStrip';
 import { TimesheetSheet } from './TimesheetSheet';
 import { fonts, useColors } from './theme';
 import { stepByMonth, useMonths, useMonthTurn } from './useMonths';
@@ -54,10 +57,11 @@ export function MonthScreen({ splash }: { splash: SplashParts | null }) {
   const [form, setForm] = useState<{ id?: string } | null>(null);
   const [listOpen, setListOpen] = useState(false);
   const [timesheetOpen, setTimesheetOpen] = useState(false);
+  const [timerOpen, setTimerOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const heading = useRef<HostInstance>(null);
   useReturn((left) => {
-    if (!form && !timesheetOpen && returnsToToday(left, app.now())) go(app.today());
+    if (!form && !timesheetOpen && !timerOpen && returnsToToday(left, app.now())) go(app.today());
   });
 
   const month = months(monthOf(selected));
@@ -77,6 +81,10 @@ export function MonthScreen({ splash }: { splash: SplashParts | null }) {
   }, [go]);
   const add = useCallback(() => setForm({}), []);
   const edit = useCallback((id: string) => setForm({ id }), []);
+  const startTimer = useCallback(async () => {
+    const result = await app.startTimer();
+    if (!result.ok) ToastAndroid.show(t[result.reason], ToastAndroid.LONG);
+  }, [app, t]);
 
   const isToday = selected === app.today();
   /** "Today" was pressed: it can't be seen any more, but keeps the screen reader's focus until the heading takes it */
@@ -167,6 +175,7 @@ export function MonthScreen({ splash }: { splash: SplashParts | null }) {
                     headingRef={current ? heading : null}
                     onAdd={add}
                     onEdit={edit}
+                    onStartTimer={startTimer}
                   />
                 )}
               </Pages>
@@ -174,6 +183,7 @@ export function MonthScreen({ splash }: { splash: SplashParts | null }) {
           </View>
         </GestureDetector>
       </ScrollView>
+      {app.timer() && <TimerStrip onOpen={() => setTimerOpen(true)} />}
       <BottomBar
         months={pagers.months}
         view={months}
@@ -194,6 +204,7 @@ export function MonthScreen({ splash }: { splash: SplashParts | null }) {
         />
       )}
       {settingsOpen && <SettingsSheet onClose={() => setSettingsOpen(false)} />}
+      {timerOpen && <TimerSheet onClose={() => setTimerOpen(false)} />}
       {timesheetOpen && <TimesheetSheet month={month} onClose={() => setTimesheetOpen(false)} />}
       {form && (
         <EntryForm

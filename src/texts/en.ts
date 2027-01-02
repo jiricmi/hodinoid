@@ -102,6 +102,15 @@ export const en = {
   overlapping: 'overlapping',
   overlaps: 'Overlaps (you can still save):',
 
+  timer: 'Timer',
+  startTimer: 'Start Timer',
+  noDescription: 'No Description',
+  /** `start` is its time, with the Day when it isn't today */
+  since: (start: string) => `since ${start}`,
+  discard: 'Discard',
+  discardTimer: 'Discard the Timer?',
+  discardTimerExplained: 'The measured time will not be saved.',
+
   dayInvalid: 'This Day does not exist.',
   dayTooLate: 'An Entry can be at the latest at the end of the next Month.',
   descriptionMissing: 'Enter a Description.',

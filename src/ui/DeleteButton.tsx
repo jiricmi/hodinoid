@@ -3,10 +3,15 @@ import { useTexts } from './AppContext';
 import { Icon } from './Icon';
 import { fonts, useColors } from './theme';
 
-type Props = { disabled: boolean; onPress: () => void };
+type Props = {
+  /** "Delete" unless given */
+  text?: string;
+  disabled: boolean;
+  onPress: () => void;
+};
 
 /** Under the Save of a form. Ask before deleting. */
-export function DeleteButton({ disabled, onPress }: Props) {
+export function DeleteButton({ text, disabled, onPress }: Props) {
   const t = useTexts();
   const colors = useColors();
   return (
@@ -20,7 +25,7 @@ export function DeleteButton({ disabled, onPress }: Props) {
       }}
       style={styles.button}>
       <Icon name="trash" size={18} color={colors.error} />
-      <Text style={[styles.text, { color: colors.error }]}>{t.delete}</Text>
+      <Text style={[styles.text, { color: colors.error }]}>{text ?? t.delete}</Text>
     </Pressable>
   );
 }
